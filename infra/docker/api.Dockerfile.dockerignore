@@ -1,0 +1,5 @@
+**
+!apps/api/.mvn
+!apps/api/mvnw
+!apps/api/pom.xml
+!apps/api/src
