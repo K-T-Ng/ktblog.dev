@@ -24,7 +24,7 @@ class PostService(
         size: Int,
     ): PostPage =
         observe("posts.list") {
-            val pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "publishedAt"))
+            val pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "publishedAt", "id"))
             val result = postRepository.findByPublishedAtLessThanEqual(Instant.now(), pageable)
             PostPage(
                 items = result.content.map { it.toSummaryResponse() },

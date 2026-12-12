@@ -46,6 +46,7 @@ Required variables have no default; a missing value fails startup. `infra/compos
 | `DATABASE_URL` | `api` | JDBC URL of PostgreSQL |
 | `DATABASE_USERNAME` | `api` | Database user |
 | `DATABASE_PASSWORD` | `api` | Database password |
+| `SPRING_LIQUIBASE_CONTEXTS` | `api` | Optional; Liquibase contexts to run, default `prod`. `infra/compose.dev.yaml` sets `dev`, which also loads sample posts |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | `api` | Base OTLP/HTTP endpoint of the OpenTelemetry Collector, e.g. `http://otel-collector:4318`. The `api` appends `/v1/traces`, `/v1/metrics` and `/v1/logs`. |
 | `OTEL_SERVICE_NAME` | `api` | Optional. Overrides the `service.name` resource attribute; defaults to `spring.application.name` (`ktblog-api`). |
 | `OTEL_RESOURCE_ATTRIBUTES` | `api` | Optional. Comma-separated extra resource attributes, e.g. `deployment.environment.name=dev`. |
