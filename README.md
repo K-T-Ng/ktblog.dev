@@ -12,6 +12,10 @@ Personal site of K-T-Ng: a portfolio plus technical articles. The site is itself
 
 Design rationale lives in [`docs/adr/`](docs/adr/). Contributor and agent guidance is in [`AGENTS.md`](AGENTS.md) and [`CODING_STANDARDS.md`](CODING_STANDARDS.md).
 
+## Local development
+
+From `infra/`, run `docker compose -f compose.dev.yaml up`, then open `http://localhost:8080`. Grafana (traces, metrics, logs) is at `http://localhost:3000`. See [`AGENTS.md`](AGENTS.md) for overriding the database.
+
 ## Licensing
 
 - Code: [MIT](LICENSE).
