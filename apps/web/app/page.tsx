@@ -1,3 +1,6 @@
+import { Suspense } from "react";
+import { ApiHealth } from "@/components/api-health";
+
 export default function HomePage() {
   return (
     <section>
@@ -5,6 +8,10 @@ export default function HomePage() {
       <p className="text-muted-foreground mt-4">
         Posts and projects coming soon.
       </p>
+      <h2 className="mt-8 text-xl font-semibold">API health</h2>
+      <Suspense fallback={<p className="mt-2">Checking API…</p>}>
+        <ApiHealth />
+      </Suspense>
     </section>
   );
 }

@@ -36,6 +36,18 @@ Filled in as each app lands. Each app documents its lint, test and build command
 
 Lint, tests and build must pass locally before a PR is opened. If database tests cannot run locally because `TEST_DATABASE_URL` is unavailable, say so in the PR body and rely on CI for them.
 
+## Environment variables
+
+Required variables have no default; a missing value fails startup. `infra/compose.dev.yaml` sets every runtime variable for the local stack (the `TEST_DATABASE_*` test variables are provided by your shell or CI). When you add or remove a variable, update this table and `infra/compose.dev.yaml` in the same PR; also update `infra/.env.example` if the value can be overridden there.
+
+| Variable | App | Meaning |
+| --- | --- | --- |
+| `API_INTERNAL_URL` | `web` | Base URL the Next.js server uses to call the API, e.g. `http://api:8080`. Read in `apps/web/lib/env.ts`; checked at startup by `apps/web/instrumentation.ts`. Needed for `pnpm dev` and `pnpm start`, not for `pnpm build` or `pnpm test`. |
+| `DATABASE_URL` | `api` | JDBC URL of PostgreSQL |
+| `DATABASE_USERNAME` | `api` | Database user |
+| `DATABASE_PASSWORD` | `api` | Database password |
+| `TEST_DATABASE_URL`, `TEST_DATABASE_USERNAME`, `TEST_DATABASE_PASSWORD` | `api` tests | Database used by tests, see Testing |
+
 ## Testing
 
 - Tests that need a database read `TEST_DATABASE_URL` (JDBC URL), `TEST_DATABASE_USERNAME` and `TEST_DATABASE_PASSWORD`.
