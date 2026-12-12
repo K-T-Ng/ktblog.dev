@@ -21,7 +21,7 @@ Filled in as each app lands. Each app documents its lint, test and build command
 - `apps/api` (run from `apps/api`; needs `TEST_DATABASE_*`, see Testing):
   - `./mvnw ktlint:format` — auto-fix formatting
   - `./mvnw verify` — ktlint, compile, tests, regenerate `api/openapi.yaml`, detekt (the full gate; commit the regenerated contract)
-  - Running the app needs `DATABASE_URL`, `DATABASE_USERNAME` and `DATABASE_PASSWORD`; startup fails without them.
+  - Running the app needs `DATABASE_URL`, `DATABASE_USERNAME` and `DATABASE_PASSWORD`; startup fails without them. It also needs `OTEL_EXPORTER_OTLP_ENDPOINT`, e.g. `http://localhost:4318`.
   - `./mvnw test` — unit and database tests only
 - `apps/web` (run from `apps/web`; install with `pnpm install`):
   - `pnpm lint` / `pnpm typecheck` / `pnpm test` / `pnpm build` — the full gate
@@ -46,8 +46,12 @@ Required variables have no default; a missing value fails startup. `infra/compos
 | `DATABASE_URL` | `api` | JDBC URL of PostgreSQL |
 | `DATABASE_USERNAME` | `api` | Database user |
 | `DATABASE_PASSWORD` | `api` | Database password |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | `api` | Base OTLP/HTTP endpoint of the OpenTelemetry Collector, e.g. `http://otel-collector:4318`. The `api` appends `/v1/traces`, `/v1/metrics` and `/v1/logs`. |
+| `OTEL_SERVICE_NAME` | `api` | Optional. Overrides the `service.name` resource attribute; defaults to `spring.application.name` (`ktblog-api`). |
+| `OTEL_RESOURCE_ATTRIBUTES` | `api` | Optional. Comma-separated extra resource attributes, e.g. `deployment.environment.name=dev`. |
 | `IMAGE_TAG` | production compose | Commit SHA of the `ktblog-api` and `ktblog-web` images to run |
 | `GRAFANA_CLOUD_OTLP_ENDPOINT`, `GRAFANA_CLOUD_INSTANCE_ID`, `GRAFANA_CLOUD_API_TOKEN` | production OTel Collector | Grafana Cloud OTLP endpoint and credentials (`infra/compose.prod.yaml`, see `infra/.env.production.example`) |
+
 | `TEST_DATABASE_URL`, `TEST_DATABASE_USERNAME`, `TEST_DATABASE_PASSWORD` | `api` tests | Database used by tests, see Testing |
 
 ## Testing

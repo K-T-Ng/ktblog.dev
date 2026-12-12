@@ -40,3 +40,6 @@ Judgement rules only. Anything a tool can enforce (ktlint/detekt, ESLint/Prettie
 - Meaningful business operations (e.g. publish article, post comment) get an Observation/span and metrics with consistent names.
 - Instrumentation is asserted in tests (`TestObservationRegistry` or an in-memory exporter).
 - Propagate W3C trace context end to end; do not add custom propagation formats.
+- Observation names are lowercase, dot-separated and low-cardinality (`post.publish`, `comment.create`); put variable data in key values, not in the name. Metric and span names derive from the observation name.
+- Resource attributes (`service.name`, `deployment.environment.name`) come from `OTEL_SERVICE_NAME` / `OTEL_RESOURCE_ATTRIBUTES`; code never hard-codes them.
+- Telemetry is exported over OTLP to the endpoint in `OTEL_EXPORTER_OTLP_ENDPOINT`; there is no default.
