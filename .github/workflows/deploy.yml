@@ -17,7 +17,11 @@ concurrency:
 jobs:
   deploy:
     name: deploy to production
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     environment: production
     env:
@@ -51,12 +55,12 @@ jobs:
           GRAFANA_CLOUD_API_TOKEN: ${{ secrets.GRAFANA_CLOUD_API_TOKEN }}
         run: |
           {
-            printf 'IMAGE_TAG=%s\n' "$DEPLOY_SHA"
-            printf 'DATABASE_USERNAME=%s\n' "$DATABASE_USERNAME"
-            printf 'DATABASE_PASSWORD=%s\n' "$DATABASE_PASSWORD"
-            printf 'GRAFANA_CLOUD_OTLP_ENDPOINT=%s\n' "$GRAFANA_CLOUD_OTLP_ENDPOINT"
-            printf 'GRAFANA_CLOUD_INSTANCE_ID=%s\n' "$GRAFANA_CLOUD_INSTANCE_ID"
-            printf 'GRAFANA_CLOUD_API_TOKEN=%s\n' "$GRAFANA_CLOUD_API_TOKEN"
+            printf \"IMAGE_TAG='%s'\n\" "$DEPLOY_SHA"
+            printf \"DATABASE_USERNAME='%s'\n\" "$DATABASE_USERNAME"
+            printf \"DATABASE_PASSWORD='%s'\n\" "$DATABASE_PASSWORD"
+            printf \"GRAFANA_CLOUD_OTLP_ENDPOINT='%s'\n\" "$GRAFANA_CLOUD_OTLP_ENDPOINT"
+            printf \"GRAFANA_CLOUD_INSTANCE_ID='%s'\n\" "$GRAFANA_CLOUD_INSTANCE_ID"
+            printf \"GRAFANA_CLOUD_API_TOKEN='%s'\n\" "$GRAFANA_CLOUD_API_TOKEN"
           } | ssh "$DEPLOY_TARGET" "umask 077 && cat > $DEPLOY_DIR/.env"
       - name: Pull and restart
         run: ssh "$DEPLOY_TARGET" "cd $DEPLOY_DIR && docker compose -f compose.prod.yaml pull && docker compose -f compose.prod.yaml up -d --remove-orphans"

@@ -16,30 +16,27 @@ On your machine, generate a key used only by GitHub Actions:
 ssh-keygen -t ed25519 -f ktblog-deploy -C "ktblog-deploy" -N ""
 ```
 
-Add `ktblog-deploy.pub` to `~/.ssh/authorized_keys` of the `deploy` user (step 3). The private key goes into the GitHub Environment (step 8); delete the local copy afterwards.
+Install `ktblog-deploy.pub` as the `deploy` user's `authorized_keys` (step 3). The private key goes into the GitHub Environment (step 8); delete the local copy afterwards.
 
-## 3. Harden the server
+## 3. Create users
 
-As root over SSH:
+As root over SSH. `deploy` is used only by GitHub Actions; `admin` is your sudo-capable login for later steps.
 
 ```sh
 adduser --disabled-password --gecos "" deploy
+adduser --disabled-password --gecos "" admin
+usermod -aG sudo admin
+echo 'admin ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/admin && chmod 440 /etc/sudoers.d/admin
+install -d -m 700 -o admin -g admin /home/admin/.ssh
+cp ~/.ssh/authorized_keys /home/admin/.ssh/authorized_keys    # your personal key
+chown admin:admin /home/admin/.ssh/authorized_keys
 install -d -m 700 -o deploy -g deploy /home/deploy/.ssh
-cp ~/.ssh/authorized_keys /home/deploy/.ssh/authorized_keys   # your personal key
-cat ktblog-deploy.pub >> /home/deploy/.ssh/authorized_keys    # the deploy key
+cat ktblog-deploy.pub > /home/deploy/.ssh/authorized_keys     # the deploy key (copy the file to the server first)
 chown deploy:deploy /home/deploy/.ssh/authorized_keys
 install -d -o deploy -g deploy /opt/ktblog
 ```
 
-Disable password and root login in `/etc/ssh/sshd_config.d/10-hardening.conf`:
-
-```
-PasswordAuthentication no
-PermitRootLogin no
-KbdInteractiveAuthentication no
-```
-
-Verify you can log in as `deploy` in a second terminal, then `systemctl restart ssh`.
+SSH hardening happens last (step 11), so steps 4–10 still run as root.
 
 ## 4. Firewall (22, 80, 443)
 
@@ -73,7 +70,7 @@ usermod -aG docker deploy
 
 1. Add the `ktblog.dev` zone and point the registrar nameservers to Cloudflare.
 2. DNS: `A` (and `AAAA`) record `ktblog.dev` → the VPS address, proxy status **Proxied**.
-3. SSL/TLS mode: **Full (strict)**. Caddy obtains its own certificate for `ktblog.dev` (HTTP-01/TLS-ALPN through the proxy works; if issuance fails, create a Cloudflare Origin CA certificate and mount it in Caddy).
+3. SSL/TLS mode: **Full (strict)**. Caddy obtains its own certificate for `ktblog.dev` (only the HTTP-01 challenge works through the proxy, because Cloudflare terminates TLS; if issuance fails, create a Cloudflare Origin CA certificate and mount it in Caddy).
 
 ## 8. Grafana Cloud and GitHub Environment
 
@@ -112,8 +109,26 @@ PostgreSQL data lives in the `postgres-data` volume on a single VPS, so back it 
 2. Additionally take a logical dump (run `mkdir -p /opt/ktblog/backups` once), for example from a cron job as `deploy`:
 
 ```sh
-docker compose -f /opt/ktblog/compose.prod.yaml exec -T postgres \
-  pg_dump -U "$DATABASE_USERNAME" ktblog | gzip > /opt/ktblog/backups/ktblog-$(date +%F).sql.gz
+#!/bin/sh
+# /opt/ktblog/backup.sh
+set -eu
+cd /opt/ktblog
+docker compose -f compose.prod.yaml exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" ktblog' \
+  | gzip > "backups/ktblog-$(date +%F).sql.gz"
 ```
 
-   and copy the dumps off the server (for example to object storage). Test a restore at least once with `gunzip -c <dump> | docker compose exec -T postgres psql -U <user> ktblog`.
+   Make it executable and schedule it with `crontab -e` as `deploy`: `0 3 * * * /opt/ktblog/backup.sh`.
+
+   and copy the dumps off the server (for example to object storage). Test a restore at least once with `cd /opt/ktblog && gunzip -c <dump> | docker compose -f compose.prod.yaml exec -T postgres sh -c 'psql -U "$POSTGRES_USER" ktblog'` against a scratch database.
+
+## 11. Lock down SSH
+
+Last, so earlier steps keep root access. From a second terminal confirm `ssh admin@<host>` and `sudo -n true` work, then, as `admin`, create `/etc/ssh/sshd_config.d/10-hardening.conf` with `sudo tee`:
+
+```
+PasswordAuthentication no
+PermitRootLogin no
+KbdInteractiveAuthentication no
+```
+
+Run `sudo systemctl restart ssh` and confirm that `ssh root@<host>` is refused while `ssh admin@<host>` and the `deploy` key still work.
