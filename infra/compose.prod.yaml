@@ -1,5 +1,5 @@
 # Production stack for ktblog.dev on a single VPS behind Cloudflare (ADR 0008).
-# Every variable below is required; see production.env.example.
+# Every variable below is required; see .env.production.example.
 name: ktblog
 
 services:

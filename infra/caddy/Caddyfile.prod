@@ -6,6 +6,8 @@
 }
 
 ktblog.dev {
+	request_header CF-Connecting-IP {client_ip}
+
 	handle /api/* {
 		reverse_proxy api:8080
 	}
