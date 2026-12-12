@@ -109,7 +109,7 @@ Rollback: re-run the `deploy` workflow from an earlier successful `images` run, 
 PostgreSQL data lives in the `postgres-data` volume on a single VPS, so back it up off the machine.
 
 1. Enable Hetzner server backups (daily snapshots, about 20% of the server price).
-2. Additionally take a logical dump, for example from a cron job as `deploy`:
+2. Additionally take a logical dump (run `mkdir -p /opt/ktblog/backups` once), for example from a cron job as `deploy`:
 
 ```sh
 docker compose -f /opt/ktblog/compose.prod.yaml exec -T postgres \
