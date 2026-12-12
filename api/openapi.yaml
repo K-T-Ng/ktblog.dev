@@ -5,6 +5,54 @@ info:
 servers:
 - url: /
 paths:
+  /api/posts:
+    get:
+      tags:
+      - post-controller
+      operationId: list
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 10
+          maximum: 50
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PostPage"
+  /api/posts/{slug}:
+    get:
+      tags:
+      - post-controller
+      operationId: get
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PostResponse"
   /api/health:
     get:
       tags:
@@ -19,6 +67,68 @@ paths:
                 $ref: "#/components/schemas/HealthResponse"
 components:
   schemas:
+    PostPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PostSummaryResponse"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+      required:
+      - items
+      - page
+      - size
+      - totalItems
+      - totalPages
+    PostSummaryResponse:
+      type: object
+      properties:
+        slug:
+          type: string
+        title:
+          type: string
+        summary:
+          type: string
+        publishedAt:
+          type: string
+          format: date-time
+      required:
+      - publishedAt
+      - slug
+      - summary
+      - title
+    PostResponse:
+      type: object
+      properties:
+        slug:
+          type: string
+        title:
+          type: string
+        summary:
+          type: string
+        body:
+          type: string
+        publishedAt:
+          type: string
+          format: date-time
+      required:
+      - body
+      - publishedAt
+      - slug
+      - summary
+      - title
     HealthResponse:
       type: object
       properties:

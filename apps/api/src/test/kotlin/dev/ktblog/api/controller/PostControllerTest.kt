@@ -1,0 +1,83 @@
+package dev.ktblog.api.controller
+
+import dev.ktblog.api.entity.Post
+import dev.ktblog.api.repository.PostRepository
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.http.MediaType
+import org.springframework.test.web.servlet.assertj.MockMvcTester
+import java.time.Instant
+import java.time.temporal.ChronoUnit
+
+@SpringBootTest
+@AutoConfigureMockMvc
+class PostControllerTest(
+    @Autowired private val mvc: MockMvcTester,
+    @Autowired private val postRepository: PostRepository,
+) {
+    @BeforeEach
+    fun seed() {
+        postRepository.deleteAll()
+        val now = Instant.now()
+        postRepository.saveAll(
+            listOf(
+                post("older", now.minus(2, ChronoUnit.DAYS)),
+                post("newer", now.minus(1, ChronoUnit.DAYS)),
+                post("draft", null),
+                post("scheduled", now.plus(1, ChronoUnit.DAYS)),
+            ),
+        )
+    }
+
+    @Test
+    fun `GET api posts lists published posts newest first`() {
+        val response = mvc.get().uri("/api/posts")
+
+        assertThat(response).hasStatusOk()
+        assertThat(response).bodyJson().extractingPath("$.items[*].slug").isEqualTo(listOf("newer", "older"))
+        assertThat(response).bodyJson().extractingPath("$.totalItems").isEqualTo(2)
+    }
+
+    @Test
+    fun `GET api posts paginates`() {
+        val response = mvc.get().uri("/api/posts?page=1&size=1")
+
+        assertThat(response).hasStatusOk()
+        assertThat(response).bodyJson().extractingPath("$.items[*].slug").isEqualTo(listOf("older"))
+        assertThat(response).bodyJson().extractingPath("$.totalPages").isEqualTo(2)
+    }
+
+    @Test
+    fun `GET api posts rejects an invalid page size as problem details`() {
+        val response = mvc.get().uri("/api/posts?size=0")
+
+        assertThat(response).hasStatus(400).hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
+    }
+
+    @Test
+    fun `GET api posts by slug returns the post with its body`() {
+        val response = mvc.get().uri("/api/posts/newer")
+
+        assertThat(response).hasStatusOk()
+        assertThat(response).bodyJson().extractingPath("$.body").isEqualTo("Body of newer")
+    }
+
+    @Test
+    fun `GET api posts by an unknown or unpublished slug returns 404 problem details`() {
+        listOf("missing", "draft", "scheduled").forEach { slug ->
+            val response = mvc.get().uri("/api/posts/$slug")
+
+            assertThat(response).hasStatus(404).hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
+            assertThat(response).bodyJson().extractingPath("$.status").isEqualTo(404)
+        }
+    }
+
+    private fun post(
+        slug: String,
+        publishedAt: Instant?,
+    ) = Post("Title $slug", slug, "Summary of $slug", "Body of $slug", publishedAt)
+}
