@@ -47,8 +47,8 @@ Required variables have no default; a missing value fails startup. `infra/compos
 | `DATABASE_USERNAME` | `api` | Database user |
 | `DATABASE_PASSWORD` | `api` | Database password |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | `web`, `api` | Base OTLP/HTTP endpoint of the OpenTelemetry Collector, e.g. `http://otel-collector:4318`. The SDKs append `/v1/traces` (and, in `api`, `/v1/metrics` and `/v1/logs`). Checked at startup in `web` by `apps/web/instrumentation.ts`. |
-| `OTEL_SERVICE_NAME` | `api` | Optional. Overrides the `service.name` resource attribute; defaults to `spring.application.name` (`ktblog-api`). |
-| `OTEL_RESOURCE_ATTRIBUTES` | `api` | Optional. Comma-separated extra resource attributes, e.g. `deployment.environment.name=dev`. |
+| `OTEL_SERVICE_NAME` | `web`, `api` | Sets the `service.name` resource attribute, e.g. `ktblog-web`. Optional in `api` (defaults to `spring.application.name`, `ktblog-api`); `web` has no default, so compose sets it. |
+| `OTEL_RESOURCE_ATTRIBUTES` | `web`, `api` | Optional. Comma-separated extra resource attributes, e.g. `deployment.environment.name=dev`. |
 | `IMAGE_TAG` | production compose | Commit SHA of the `ktblog-api` and `ktblog-web` images to run |
 | `GRAFANA_CLOUD_OTLP_ENDPOINT`, `GRAFANA_CLOUD_INSTANCE_ID`, `GRAFANA_CLOUD_API_TOKEN` | production OTel Collector | Grafana Cloud OTLP endpoint and credentials (`infra/compose.prod.yaml`, see `infra/.env.production.example`) |
 

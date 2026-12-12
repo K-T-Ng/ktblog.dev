@@ -4,10 +4,12 @@ import {
   InMemorySpanExporter,
   SimpleSpanProcessor,
 } from "@opentelemetry/sdk-trace-node";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { SpanKind } from "@opentelemetry/api";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { startTelemetry } from "./instrumentation.node";
 
 describe("startTelemetry", () => {
+  vi.stubEnv("OTEL_SERVICE_NAME", "ktblog-web");
   const exporter = new InMemorySpanExporter();
   const sdk = startTelemetry(new SimpleSpanProcessor(exporter));
   let server: Server;
@@ -34,6 +36,7 @@ describe("startTelemetry", () => {
     await (await fetch(serverUrl)).text();
 
     const [span] = exporter.getFinishedSpans();
+    expect(span.kind).toBe(SpanKind.CLIENT);
     expect(span.resource.attributes["service.name"]).toBe("ktblog-web");
     expect(receivedTraceparent).toContain(span.spanContext().traceId);
   });
