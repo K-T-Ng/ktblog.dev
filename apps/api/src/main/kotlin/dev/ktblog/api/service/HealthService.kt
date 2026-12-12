@@ -1,6 +1,5 @@
 package dev.ktblog.api.service
 
-import dev.ktblog.api.repository.DatabaseProbe
 import org.springframework.dao.DataAccessException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.TransactionException
@@ -14,10 +13,10 @@ data class HealthReport(
 
 @Service
 class HealthService(
-    private val databaseProbe: DatabaseProbe,
+    private val databaseConnectivityService: DatabaseConnectivityService,
 ) {
     // Not @Transactional: with an unreachable database, opening the transaction would throw
-    // before this method could answer DEGRADED. The probe owns its own read-only transaction.
+    // before this method could answer DEGRADED. DatabaseConnectivityService owns the read-only transaction.
     fun check(): HealthReport {
         val databaseReachable = isDatabaseReachable()
         val status = if (databaseReachable) HealthStatus.UP else HealthStatus.DEGRADED
@@ -26,7 +25,7 @@ class HealthService(
 
     private fun isDatabaseReachable(): Boolean =
         try {
-            databaseProbe.ping()
+            databaseConnectivityService.verifyReachable()
             true
         } catch (_: DataAccessException) {
             false
