@@ -38,7 +38,7 @@ Lint, tests and build must pass locally before a PR is opened. If database tests
 
 ## Environment variables
 
-Required variables have no default; a missing value fails startup. `infra/compose.dev.yaml` sets all of them for the local stack. When you add or remove a variable, update this table, `infra/compose.dev.yaml` and `infra/.env.example` in the same PR.
+Required variables have no default; a missing value fails startup. `infra/compose.dev.yaml` sets every runtime variable for the local stack (the `TEST_DATABASE_*` test variables are provided by your shell or CI). When you add or remove a variable, update this table and `infra/compose.dev.yaml` in the same PR; also update `infra/.env.example` if the value can be overridden there.
 
 | Variable | App | Meaning |
 | --- | --- | --- |

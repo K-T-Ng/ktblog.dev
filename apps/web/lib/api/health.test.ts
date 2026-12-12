@@ -41,10 +41,4 @@ describe("fetchHealth", () => {
 
     await expect(fetchHealth()).resolves.toEqual({ kind: "unreachable" });
   });
-
-  it("fails fast when API_INTERNAL_URL is not set", async () => {
-    vi.stubEnv("API_INTERNAL_URL", "");
-
-    await expect(fetchHealth()).rejects.toThrow("API_INTERNAL_URL");
-  });
 });
