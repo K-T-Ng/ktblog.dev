@@ -37,18 +37,21 @@ install -d -o deploy -g deploy /opt/ktblog
 
 SSH hardening happens last (step 11), so steps 4–10 still run as root.
 
-## 4. Firewall (22, 80, 443)
+## 4. Firewall (custom SSH port, 80, 443)
+
+Choose an uncommon SSH port in 1024–65535 (`<ssh-port>` below) and keep it out of the repo and issues. Port 22 stays open until step 11 has been verified, so you cannot lock yourself out.
 
 ```sh
 ufw default deny incoming
 ufw default allow outgoing
 ufw allow 22/tcp
+ufw allow <ssh-port>/tcp
 ufw allow 80/tcp
 ufw allow 443/tcp
 ufw enable
 ```
 
-Optionally also add a Hetzner Cloud Firewall with the same three inbound rules. Docker publishes ports around `ufw`; only Caddy publishes ports in `compose.prod.yaml`, so 80/443 are the only exposed ones.
+Optionally also add a Hetzner Cloud Firewall with inbound rules for 22 (temporarily), `<ssh-port>`, 80 and 443. Docker publishes ports around `ufw`; only Caddy publishes ports in `compose.prod.yaml`, so 80/443 are the only exposed ones.
 
 ## 5. Unattended upgrades
 
@@ -80,9 +83,10 @@ usermod -aG docker deploy
 | Secret | Value |
 | --- | --- |
 | `DEPLOY_HOST` | VPS hostname or IP |
+| `DEPLOY_PORT` | `<ssh-port>` |
 | `DEPLOY_USER` | `deploy` |
 | `DEPLOY_SSH_KEY` | contents of `ktblog-deploy` (private key) |
-| `DEPLOY_KNOWN_HOSTS` | output of `ssh-keyscan -t ed25519 <host>`, verified against the server's fingerprint in the Hetzner console |
+| `DEPLOY_KNOWN_HOSTS` | output of `ssh-keyscan -p <ssh-port> -t ed25519 <host>` (entries look like `[<host>]:<ssh-port> ssh-ed25519 …`; `<host>` must equal `DEPLOY_HOST`), verified against the server's fingerprint in the Hetzner console |
 | `DATABASE_USERNAME` | e.g. `ktblog` |
 | `DATABASE_PASSWORD` | a strong random password without `'` (values are single-quoted in `.env`); PostgreSQL reads it only when the data volume is first created |
 | `GRAFANA_CLOUD_OTLP_ENDPOINT` | OTLP endpoint from Grafana Cloud |
@@ -130,14 +134,29 @@ gunzip -c backups/<dump>.sql.gz | docker compose -f compose.prod.yaml exec -T po
 docker compose -f compose.prod.yaml exec -T postgres sh -c 'dropdb -U "$POSTGRES_USER" ktblog_restore_test'
 ```
 
-## 11. Lock down SSH
+## 11. Lock down SSH and move it off port 22
 
 Last, so earlier steps keep root access. From a second terminal confirm `ssh admin@<host>` and `sudo -n true` work, then, as `admin`, create `/etc/ssh/sshd_config.d/10-hardening.conf` with `sudo tee`:
 
 ```
+Port <ssh-port>
 PasswordAuthentication no
 PermitRootLogin no
 KbdInteractiveAuthentication no
 ```
 
-Run `sudo systemctl restart ssh` and confirm that `ssh root@<host>` is refused while `ssh admin@<host>` and the `deploy` key still work.
+Ubuntu 24.04 starts SSH through a systemd socket, which owns the listening port, so reload both:
+
+```sh
+sudo systemctl daemon-reload
+sudo systemctl restart ssh.socket ssh
+sudo ss -tlnp | grep -E 'ssh|:<ssh-port>'
+```
+
+Keep your current session open. In a second terminal confirm that `ssh -p <ssh-port> admin@<host>` works and `ssh root@<host>` is refused. Only then close port 22:
+
+```sh
+sudo ufw delete allow 22/tcp
+```
+
+Also remove the port 22 rule from the Hetzner Cloud Firewall. Finally confirm that `ss -tlnp` no longer lists port 22 and that port 22 is unreachable from outside. Run the `deploy` workflow once to confirm that the `deploy` key works on the new port.
