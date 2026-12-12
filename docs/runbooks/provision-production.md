@@ -25,7 +25,6 @@ As root over SSH. `deploy` is used only by GitHub Actions; `admin` is your sudo-
 ```sh
 adduser --disabled-password --gecos "" deploy
 adduser --disabled-password --gecos "" admin
-usermod -aG sudo admin
 echo 'admin ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/admin && chmod 440 /etc/sudoers.d/admin
 install -d -m 700 -o admin -g admin /home/admin/.ssh
 cp ~/.ssh/authorized_keys /home/admin/.ssh/authorized_keys    # your personal key
@@ -70,7 +69,7 @@ usermod -aG docker deploy
 
 1. Add the `ktblog.dev` zone and point the registrar nameservers to Cloudflare.
 2. DNS: `A` (and `AAAA`) record `ktblog.dev` → the VPS address, proxy status **Proxied**.
-3. SSL/TLS mode: **Full (strict)**. Caddy obtains its own certificate for `ktblog.dev` (only the HTTP-01 challenge works through the proxy, because Cloudflare terminates TLS; if issuance fails, create a Cloudflare Origin CA certificate and mount it in Caddy).
+3. SSL/TLS mode: **Full (strict)**. Caddy obtains its own certificate for `ktblog.dev` (only the HTTP-01 challenge works through the proxy, because Cloudflare terminates TLS; if issuance fails, create a Cloudflare Origin CA certificate and mount it in Caddy). Leave Cloudflare's "Always Use HTTPS" off until Caddy has issued its certificate, otherwise the HTTP-01 challenge is redirected and fails.
 
 ## 8. Grafana Cloud and GitHub Environment
 
@@ -106,20 +105,30 @@ Rollback: re-run the `deploy` workflow from an earlier successful `images` run, 
 PostgreSQL data lives in the `postgres-data` volume on a single VPS, so back it up off the machine.
 
 1. Enable Hetzner server backups (daily snapshots, about 20% of the server price).
-2. Additionally take a logical dump (run `mkdir -p /opt/ktblog/backups` once), for example from a cron job as `deploy`:
+2. Additionally take a logical dump every night with a script run by cron as `deploy`. As root, create the directory and the script:
 
 ```sh
-#!/bin/sh
-# /opt/ktblog/backup.sh
-set -eu
+install -d -o deploy -g deploy /opt/ktblog/backups
+install -m 755 -o deploy -g deploy /dev/stdin /opt/ktblog/backup.sh <<'SCRIPT'
+#!/bin/bash
+set -euo pipefail
 cd /opt/ktblog
 docker compose -f compose.prod.yaml exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" ktblog' \
   | gzip > "backups/ktblog-$(date +%F).sql.gz"
+SCRIPT
 ```
 
-   Make it executable and schedule it with `crontab -e` as `deploy`: `0 3 * * * /opt/ktblog/backup.sh`.
+   Schedule it with `crontab -e` as `deploy`: `0 3 * * * /opt/ktblog/backup.sh`. Because of `pipefail`, a failed dump exits non-zero (cron mails or logs it); delete the partial file named in that run if one remains.
+3. Copy the dumps off the server, for example to object storage.
+4. Test a restore at least once, into a scratch database, never into `ktblog`:
 
-   and copy the dumps off the server (for example to object storage). Test a restore at least once with `cd /opt/ktblog && gunzip -c <dump> | docker compose -f compose.prod.yaml exec -T postgres sh -c 'psql -U "$POSTGRES_USER" ktblog'` against a scratch database.
+```sh
+cd /opt/ktblog
+docker compose -f compose.prod.yaml exec -T postgres sh -c 'createdb -U "$POSTGRES_USER" ktblog_restore_test'
+gunzip -c backups/<dump>.sql.gz | docker compose -f compose.prod.yaml exec -T postgres \
+  sh -c 'psql -U "$POSTGRES_USER" -v ON_ERROR_STOP=1 ktblog_restore_test'
+docker compose -f compose.prod.yaml exec -T postgres sh -c 'dropdb -U "$POSTGRES_USER" ktblog_restore_test'
+```
 
 ## 11. Lock down SSH
 
