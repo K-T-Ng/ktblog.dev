@@ -85,7 +85,7 @@ usermod -aG docker deploy
 | `DEPLOY_SSH_KEY` | contents of `ktblog-deploy` (private key) |
 | `DEPLOY_KNOWN_HOSTS` | output of `ssh-keyscan -t ed25519 <host>`, verified against the server's fingerprint in the Hetzner console |
 | `DATABASE_USERNAME` | e.g. `ktblog` |
-| `DATABASE_PASSWORD` | a strong random password; PostgreSQL reads it only when the data volume is first created |
+| `DATABASE_PASSWORD` | a strong random password without `'` (values are single-quoted in `.env`); PostgreSQL reads it only when the data volume is first created |
 | `GRAFANA_CLOUD_OTLP_ENDPOINT` | OTLP endpoint from Grafana Cloud |
 | `GRAFANA_CLOUD_INSTANCE_ID` | Grafana Cloud instance ID |
 | `GRAFANA_CLOUD_API_TOKEN` | token from step 1 |
