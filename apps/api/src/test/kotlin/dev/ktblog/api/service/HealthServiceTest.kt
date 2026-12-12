@@ -1,5 +1,7 @@
 package dev.ktblog.api.service
 
+import dev.ktblog.api.dto.HealthReport
+import dev.ktblog.api.dto.HealthStatus
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.`when`

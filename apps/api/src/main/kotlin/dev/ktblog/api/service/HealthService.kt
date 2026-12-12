@@ -1,15 +1,10 @@
 package dev.ktblog.api.service
 
+import dev.ktblog.api.dto.HealthReport
+import dev.ktblog.api.dto.HealthStatus
 import org.springframework.dao.DataAccessException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.TransactionException
-
-enum class HealthStatus { UP, DEGRADED }
-
-data class HealthReport(
-    val status: HealthStatus,
-    val databaseReachable: Boolean,
-)
 
 @Service
 class HealthService(
