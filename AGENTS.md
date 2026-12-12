@@ -46,6 +46,7 @@ Required variables have no default; a missing value fails startup. `infra/compos
 | `DATABASE_URL` | `api` | JDBC URL of PostgreSQL |
 | `DATABASE_USERNAME` | `api` | Database user |
 | `DATABASE_PASSWORD` | `api` | Database password |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | `api` | Base OTLP/HTTP endpoint of the OpenTelemetry Collector, e.g. `http://otel-collector:4318`. The `api` appends `/v1/traces`, `/v1/metrics` and `/v1/logs`. |
 | `TEST_DATABASE_URL`, `TEST_DATABASE_USERNAME`, `TEST_DATABASE_PASSWORD` | `api` tests | Database used by tests, see Testing |
 
 ## Testing
