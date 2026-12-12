@@ -13,5 +13,5 @@ Run a Next.js frontend, a Kotlin/Spring Boot API and PostgreSQL as separate serv
 ## Consequences
 
 - No CORS configuration; cookies are first-party.
-- Dev and production behave the same way.
+- Dev and production share the same topology (Caddy, same-origin routing); only telemetry exporters differ (ADR 0006).
 - Server-side calls must forward cookies explicitly.

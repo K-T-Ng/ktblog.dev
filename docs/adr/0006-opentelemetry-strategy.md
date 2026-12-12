@@ -12,6 +12,6 @@ Emit traces, metrics and logs from Next.js and Spring through an OTel Collector,
 
 ## Consequences
 
-- The same pipeline runs everywhere; only the exporter changes.
+- Local dev and production use the same collector pipeline; only the exporter changes. Tests use an in-memory exporter instead.
 - Instrumentation is testable and asserted.
 - Browser-side performance is not observed yet.

@@ -13,5 +13,5 @@ Run everything on one Hetzner Cloud VPS (4 GB, Singapore) with docker compose: C
 ## Consequences
 
 - Simple and cheap; the VPS is a single point of failure.
-- Production secrets live only in GitHub Environments.
+- No secrets in the repo; the deploy SSH key lives in the `production` Environment.
 - Every deploy needs the owner's approval.

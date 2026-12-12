@@ -12,6 +12,6 @@ Spring is the OAuth2 client (Authorization Code + PKCE) for GitHub and Google an
 
 ## Consequences
 
-- Tokens never reach browser JavaScript.
+- OAuth and session tokens never reach browser JavaScript; only the CSRF token cookie is readable by it.
 - Same-origin routing (ADR 0002) makes SameSite=Lax cookies work.
 - Adding a provider means backend configuration only.

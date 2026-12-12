@@ -13,5 +13,5 @@ Tests needing a database read `TEST_DATABASE_URL` (JDBC), `TEST_DATABASE_USERNAM
 ## Consequences
 
 - Local database tests require a reachable PostgreSQL configured through the variables.
-- Behaviour is identical locally and in CI.
+- Database tests run the same way locally and in CI, given a reachable PostgreSQL; e2e tests run in CI only.
 - No Docker dependency in the test code.

@@ -21,7 +21,7 @@ Filled in as each app lands. Each app documents its lint, test and build command
 - `apps/api`: `./mvnw` (commands TBD)
 - `apps/web`: `pnpm` (commands TBD)
 
-Lint, tests and build must pass locally before a PR is opened.
+Lint, tests and build must pass locally before a PR is opened. If database tests cannot run locally because `TEST_DATABASE_URL` is unavailable, say so in the PR body and rely on CI for them.
 
 ## Testing
 
@@ -48,6 +48,6 @@ Lint, tests and build must pass locally before a PR is opened.
 ## Never
 
 - Merge PRs, push to `main`, force-push shared branches, or change repository settings.
-- Commit secrets. Production secrets live in GitHub Environments only.
+- Commit secrets. The deploy SSH key lives in the `production` GitHub Environment.
 - Hand-edit generated files (`api/openapi.yaml`, generated API client types).
 - Use SSH access to the VPS; agents have none. Deploys run only through the `production` GitHub Environment.
