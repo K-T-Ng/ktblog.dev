@@ -43,6 +43,7 @@ Required variables have no default; a missing value fails startup. `infra/compos
 | Variable | App | Meaning |
 | --- | --- | --- |
 | `API_INTERNAL_URL` | `web` | Base URL the Next.js server uses to call the API, e.g. `http://api:8080`. Read in `apps/web/lib/env.ts`; checked at startup by `apps/web/instrumentation.ts`. Needed for `pnpm dev` and `pnpm start`, not for `pnpm build` or `pnpm test`. |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | `web`, `api` | Base URL of the OpenTelemetry Collector's OTLP/HTTP receiver, e.g. `http://otel-collector:4318`. Read by the OTel SDK itself (`apps/web/instrumentation.node.ts`); when unset the SDK exports to `localhost:4318`. |
 | `DATABASE_URL` | `api` | JDBC URL of PostgreSQL |
 | `DATABASE_USERNAME` | `api` | Database user |
 | `DATABASE_PASSWORD` | `api` | Database password |
