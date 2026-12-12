@@ -39,7 +39,7 @@ SSH hardening happens last (step 11), so steps 4–10 still run as root.
 
 ## 4. Firewall (custom SSH port, 80, 443)
 
-Choose an uncommon SSH port in 1024–65535 (`<ssh-port>` below) and keep it out of the repo and issues. Port 22 stays open until step 11 has been verified, so you cannot lock yourself out.
+Choose an uncommon SSH port in 1024–65535 (`<ssh-port>` below) and keep it out of the repo and issues. The same value must be used in `ufw`, the Hetzner Cloud Firewall, sshd (steps 4 and 11), the `DEPLOY_KNOWN_HOSTS` keyscan and the `DEPLOY_PORT` secret (step 8). sshd listens on both 22 and `<ssh-port>` until step 11 has been verified, so you cannot lock yourself out.
 
 ```sh
 ufw default deny incoming
@@ -52,6 +52,17 @@ ufw enable
 ```
 
 Optionally also add a Hetzner Cloud Firewall with inbound rules for 22 (temporarily), `<ssh-port>`, 80 and 443. Docker publishes ports around `ufw`; only Caddy publishes ports in `compose.prod.yaml`, so 80/443 are the only exposed ones.
+
+Make sshd listen on both ports now, so steps 8 and 9 can already use `<ssh-port>`. Ubuntu 24.04 starts SSH through a systemd socket that owns the listening ports; check that `systemctl is-active ssh.socket` prints `active`. If it does not, sshd owns the ports itself and `systemctl restart ssh` is enough.
+
+```sh
+printf 'Port 22\nPort <ssh-port>\n' > /etc/ssh/sshd_config.d/05-port.conf
+systemctl daemon-reload
+systemctl restart ssh.socket ssh
+ss -tlnp | grep -E ':22 |:<ssh-port> '
+```
+
+Confirm that both ports are listed. Once step 3 is done, also confirm from a second terminal that `ssh -p <ssh-port> admin@<host>` works.
 
 ## 5. Unattended upgrades
 
@@ -134,29 +145,23 @@ gunzip -c backups/<dump>.sql.gz | docker compose -f compose.prod.yaml exec -T po
 docker compose -f compose.prod.yaml exec -T postgres sh -c 'dropdb -U "$POSTGRES_USER" ktblog_restore_test'
 ```
 
-## 11. Lock down SSH and move it off port 22
+## 11. Lock down SSH and close port 22
 
-Last, so earlier steps keep root access. From a second terminal confirm `ssh admin@<host>` and `sudo -n true` work, then, as `admin`, create `/etc/ssh/sshd_config.d/10-hardening.conf` with `sudo tee`:
-
-```
-Port <ssh-port>
-PasswordAuthentication no
-PermitRootLogin no
-KbdInteractiveAuthentication no
-```
-
-Ubuntu 24.04 starts SSH through a systemd socket, which owns the listening port, so reload both:
+Last, so earlier steps keep root access. From a second terminal confirm that `ssh -p <ssh-port> admin@<host>` and `sudo -n true` work and that the `deploy` workflow succeeded in step 9. Then, as `admin`, replace the temporary port file with the final configuration:
 
 ```sh
+sudo rm /etc/ssh/sshd_config.d/05-port.conf
+printf 'Port <ssh-port>\nPasswordAuthentication no\nPermitRootLogin no\nKbdInteractiveAuthentication no\n' \
+  | sudo tee /etc/ssh/sshd_config.d/10-hardening.conf
 sudo systemctl daemon-reload
 sudo systemctl restart ssh.socket ssh
-sudo ss -tlnp | grep -E 'ssh|:<ssh-port>'
+sudo ss -tlnp | grep -E ':22 |:<ssh-port> '
 ```
 
-Keep your current session open. In a second terminal confirm that `ssh -p <ssh-port> admin@<host>` works and `ssh root@<host>` is refused. Only then close port 22:
+Only `<ssh-port>` must be listed. Keep your current session open. In a second terminal confirm that `ssh -p <ssh-port> admin@<host>` still works, that `ssh -p <ssh-port> root@<host>` is refused, and that `ssh -p <ssh-port> -o PubkeyAuthentication=no admin@<host>` is refused. Only then close port 22:
 
 ```sh
 sudo ufw delete allow 22/tcp
 ```
 
-Also remove the port 22 rule from the Hetzner Cloud Firewall. Finally confirm that `ss -tlnp` no longer lists port 22 and that port 22 is unreachable from outside. Run the `deploy` workflow once to confirm that the `deploy` key works on the new port.
+Also remove the port 22 rule from the Hetzner Cloud Firewall and confirm that port 22 is unreachable from outside.
