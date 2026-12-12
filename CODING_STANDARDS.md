@@ -13,11 +13,13 @@ Judgement rules only. Anything a tool can enforce (ktlint/detekt, ESLint/Prettie
 - Constructor injection only.
 - Prefer immutability (`val`, data classes). No `!!`.
 - DTOs and JPA entities are separate. Entities never leave the service layer through a controller.
+- API request/response DTOs live together in the `dto/` package, not next to the controller that uses them.
 - Transactions live at the service layer; read-only operations use `@Transactional(readOnly = true)`.
 - Validate input at the API boundary with Bean Validation.
 - All errors use RFC 9457 Problem Details.
 - No N+1 queries (fetch join or entity graph). List endpoints are paginated.
 - Merged Liquibase changesets are immutable; changes go in new changesets.
+- Configuration has no default for credentials or connection URLs; a missing value must fail startup.
 - Structured logs carry the trace id. Never log personal data or tokens.
 
 ## Frontend
