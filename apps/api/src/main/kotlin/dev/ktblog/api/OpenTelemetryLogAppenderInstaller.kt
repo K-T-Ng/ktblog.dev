@@ -4,7 +4,6 @@ import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.LoggerContext
 import io.opentelemetry.api.OpenTelemetry
 import io.opentelemetry.instrumentation.logback.appender.v1_0.OpenTelemetryAppender
-import org.slf4j.ILoggerFactory
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.InitializingBean
 import org.springframework.stereotype.Component
@@ -16,10 +15,9 @@ import org.springframework.stereotype.Component
 @Component
 class OpenTelemetryLogAppenderInstaller(
     private val openTelemetry: OpenTelemetry,
-    private val loggerFactory: ILoggerFactory = LoggerFactory.getILoggerFactory(),
 ) : InitializingBean {
     override fun afterPropertiesSet() {
-        val context = loggerFactory as? LoggerContext ?: return
+        val context = LoggerFactory.getILoggerFactory() as LoggerContext
         val appender =
             OpenTelemetryAppender().apply {
                 this.context = context

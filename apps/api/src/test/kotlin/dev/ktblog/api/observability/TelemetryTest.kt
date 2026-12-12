@@ -1,5 +1,6 @@
 package dev.ktblog.api.observability
 
+import io.micrometer.core.instrument.MeterRegistry
 import io.micrometer.tracing.Tracer
 import io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter
 import io.opentelemetry.sdk.trace.SpanProcessor
@@ -42,22 +43,25 @@ class TelemetryTest(
     fun resetSpans() = spanExporter.reset()
 
     @Test
-    fun `a request produces an HTTP server span with a JDBC span in the same trace`() {
+    fun `a SQL query span is a descendant of the HTTP server span`() {
         assertThat(mvc.get().uri("/api/health")).hasStatusOk()
 
         val spans = spanExporter.finishedSpanItems
         val serverSpan = spans.single { it.name == "http get /api/health" }
-        val jdbcSpans = spans.filter { it.traceId == serverSpan.traceId && it !== serverSpan && it.isDatabaseSpan() }
-        assertThat(jdbcSpans).isNotEmpty()
+        val querySpan = spans.first { it.isSqlQuery() }
+        assertThat(ancestorIds(querySpan, spans)).contains(serverSpan.spanId)
     }
 
     @Test
     fun `log lines written inside a span carry its trace and span ids`(output: CapturedOutput) {
         val span = tracer.nextSpan().name("test-span").start()
-        tracer.withSpan(span).use {
-            LoggerFactory.getLogger(TelemetryTest::class.java).info("inside span")
+        try {
+            tracer.withSpan(span).use {
+                LoggerFactory.getLogger(TelemetryTest::class.java).info("inside span")
+            }
+        } finally {
+            span.end()
         }
-        span.end()
 
         val logLine = output.all.lines().single { it.contains("inside span") }
         assertThat(logLine)
@@ -67,14 +71,21 @@ class TelemetryTest(
 
     @Test
     fun `HTTP server metrics are recorded`(
-        @Autowired meterRegistry: io.micrometer.core.instrument.MeterRegistry,
+        @Autowired meterRegistry: MeterRegistry,
     ) {
         assertThat(mvc.get().uri("/api/health")).hasStatusOk()
 
         assertThat(meterRegistry.find("http.server.requests").timer()).isNotNull
     }
 
-    private fun SpanData.isDatabaseSpan() =
-        attributes.asMap().keys.any { it.key.startsWith("db.") || it.key.startsWith("jdbc") } ||
-            name.startsWith("query")
+    private fun SpanData.isSqlQuery() =
+        name == "query" && attributes.asMap().keys.any { it.key.startsWith("jdbc.query") }
+
+    private fun ancestorIds(
+        span: SpanData,
+        spans: List<SpanData>,
+    ): List<String> {
+        val parent = spans.firstOrNull { it.spanId == span.parentSpanId } ?: return emptyList()
+        return listOf(parent.spanId) + ancestorIds(parent, spans)
+    }
 }
