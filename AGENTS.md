@@ -23,7 +23,10 @@ Filled in as each app lands. Each app documents its lint, test and build command
   - `./mvnw verify` — ktlint, compile, tests, regenerate `api/openapi.yaml`, detekt (the full gate; commit the regenerated contract)
   - Running the app needs `DATABASE_URL`, `DATABASE_USERNAME` and `DATABASE_PASSWORD`; startup fails without them.
   - `./mvnw test` — unit and database tests only
-- `apps/web`: `pnpm` (commands TBD)
+- `apps/web` (run from `apps/web`; install with `pnpm install`):
+  - `pnpm lint` / `pnpm typecheck` / `pnpm test` / `pnpm build` — the full gate
+  - `pnpm format` — Prettier auto-fix (`pnpm format:check` verifies)
+  - `pnpm generate:api` — regenerate `lib/api/schema.d.ts` from `api/openapi.yaml` (commit the result)
 
 Lint, tests and build must pass locally before a PR is opened. If database tests cannot run locally because `TEST_DATABASE_URL` is unavailable, say so in the PR body and rely on CI for them.
 
