@@ -19,6 +19,8 @@
     <properties>
         <java.version>25</java.version>
         <kotlin.compiler.jvmTarget>25</kotlin.compiler.jvmTarget>
+        <datasource-micrometer.version>2.2.0</datasource-micrometer.version>
+        <otel-logback-appender.version>2.34.0-alpha</otel-logback-appender.version>
         <springdoc.version>3.2.1</springdoc.version>
         <springdoc-maven-plugin.version>1.6</springdoc-maven-plugin.version>
         <ktlint-maven-plugin.version>3.7.1</ktlint-maven-plugin.version>
@@ -49,6 +51,20 @@
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
         <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-opentelemetry</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.opentelemetry.instrumentation</groupId>
+            <artifactId>opentelemetry-logback-appender-1.0</artifactId>
+            <version>${otel-logback-appender.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>net.ttddyy.observation</groupId>
+            <artifactId>datasource-micrometer-spring-boot</artifactId>
+            <version>${datasource-micrometer.version}</version>
+        </dependency>
+        <dependency>
             <groupId>org.jetbrains.kotlin</groupId>
             <artifactId>kotlin-reflect</artifactId>
         </dependency>
@@ -75,6 +91,11 @@
         <dependency>
             <groupId>org.jetbrains.kotlin</groupId>
             <artifactId>kotlin-test-junit5</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.opentelemetry</groupId>
+            <artifactId>opentelemetry-sdk-testing</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>
@@ -125,6 +146,7 @@
                                 <DATABASE_URL>${env.TEST_DATABASE_URL}</DATABASE_URL>
                                 <DATABASE_USERNAME>${env.TEST_DATABASE_USERNAME}</DATABASE_USERNAME>
                                 <DATABASE_PASSWORD>${env.TEST_DATABASE_PASSWORD}</DATABASE_PASSWORD>
+                                <OTEL_EXPORTER_OTLP_ENDPOINT>http://localhost:4318</OTEL_EXPORTER_OTLP_ENDPOINT>
                             </environmentVariables>
                             <arguments>
                                 <argument>--server.port=${openapi.server.port}</argument>
