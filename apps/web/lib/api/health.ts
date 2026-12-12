@@ -1,20 +1,17 @@
 import type { components } from "./schema";
+import { createApiClient } from "./client";
 
 export type HealthResponse = components["schemas"]["HealthResponse"];
 
-const DEFAULT_API_INTERNAL_URL = "http://api:8080";
+export type HealthResult =
+  { kind: "ok"; health: HealthResponse } | { kind: "unreachable" };
 
-export async function fetchHealth(): Promise<HealthResponse | null> {
-  const baseUrl = process.env.API_INTERNAL_URL ?? DEFAULT_API_INTERNAL_URL;
+export async function fetchHealth(): Promise<HealthResult> {
+  const client = createApiClient();
   try {
-    const response = await fetch(`${baseUrl}/api/health`, {
-      cache: "no-store",
-    });
-    if (!response.ok) {
-      return null;
-    }
-    return (await response.json()) as HealthResponse;
+    const { data } = await client.GET("/api/health");
+    return data ? { kind: "ok", health: data } : { kind: "unreachable" };
   } catch {
-    return null;
+    return { kind: "unreachable" };
   }
 }

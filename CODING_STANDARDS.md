@@ -6,6 +6,7 @@ Judgement rules only. Anything a tool can enforce (ktlint/detekt, ESLint/Prettie
 
 - Clean code: intention-revealing names, small focused functions and components, no dead or commented-out code, no speculative abstraction (YAGNI).
 - New dependencies need a justification in the PR body.
+- Configuration has no default for credentials or connection URLs; a missing value must fail startup (backend: startup fails; web: `instrumentation.ts` exits the server). Every required environment variable is listed in `AGENTS.md` under Environment variables; add new ones there in the same PR.
 
 ## Backend
 
@@ -19,7 +20,6 @@ Judgement rules only. Anything a tool can enforce (ktlint/detekt, ESLint/Prettie
 - All errors use RFC 9457 Problem Details.
 - No N+1 queries (fetch join or entity graph). List endpoints are paginated.
 - Merged Liquibase changesets are immutable; changes go in new changesets.
-- Configuration has no default for credentials or connection URLs; a missing value must fail startup.
 - Structured logs carry the trace id. Never log personal data or tokens.
 
 ## Frontend

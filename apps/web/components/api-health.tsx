@@ -1,15 +1,19 @@
+import { connection } from "next/server";
 import { fetchHealth } from "@/lib/api/health";
 
 export async function ApiHealth() {
-  const health = await fetchHealth();
+  await connection();
+  const result = await fetchHealth();
 
-  if (!health) {
+  if (result.kind === "unreachable") {
     return (
       <p role="status" className="mt-2">
-        API unavailable (degraded).
+        API unreachable.
       </p>
     );
   }
+
+  const { health } = result;
 
   return (
     <dl className="mt-2">

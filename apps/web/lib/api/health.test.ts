@@ -1,14 +1,17 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fetchHealth } from "./health";
 
 describe("fetchHealth", () => {
+  beforeEach(() => {
+    vi.stubEnv("API_INTERNAL_URL", "http://example.test:9000");
+  });
+
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
   });
 
   it("returns the parsed body from the configured internal URL", async () => {
-    vi.stubEnv("API_INTERNAL_URL", "http://example.test:9000");
     const fetchMock = vi
       .fn()
       .mockResolvedValue(
@@ -17,27 +20,31 @@ describe("fetchHealth", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     await expect(fetchHealth()).resolves.toEqual({
-      status: "UP",
-      databaseReachable: true,
+      kind: "ok",
+      health: { status: "UP", databaseReachable: true },
     });
-    expect(fetchMock).toHaveBeenCalledWith(
-      "http://example.test:9000/api/health",
-      expect.anything(),
-    );
+    const request: Request = fetchMock.mock.calls[0][0];
+    expect(request.url).toBe("http://example.test:9000/api/health");
   });
 
-  it("returns null when the API is unreachable", async () => {
+  it("reports unreachable when the request fails", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("down")));
 
-    await expect(fetchHealth()).resolves.toBeNull();
+    await expect(fetchHealth()).resolves.toEqual({ kind: "unreachable" });
   });
 
-  it("returns null on a non-OK response", async () => {
+  it("reports unreachable on a non-OK response", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue(new Response("boom", { status: 502 })),
     );
 
-    await expect(fetchHealth()).resolves.toBeNull();
+    await expect(fetchHealth()).resolves.toEqual({ kind: "unreachable" });
+  });
+
+  it("fails fast when API_INTERNAL_URL is not set", async () => {
+    vi.stubEnv("API_INTERNAL_URL", "");
+
+    await expect(fetchHealth()).rejects.toThrow("API_INTERNAL_URL");
   });
 });
