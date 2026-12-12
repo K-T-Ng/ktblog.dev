@@ -1,0 +1,40 @@
+# Coding Standards
+
+Judgement rules only. Anything a tool can enforce (ktlint/detekt, ESLint/Prettier) belongs in CI tooling, not here. Reviewers enforce this document.
+
+## General
+
+- Clean code: intention-revealing names, small focused functions and components, no dead or commented-out code, no speculative abstraction (YAGNI).
+- New dependencies need a justification in the PR body.
+
+## Backend
+
+- Global layering: `controller/` → `service/` → `repository/`. Controllers hold no business logic.
+- Constructor injection only.
+- Prefer immutability (`val`, data classes). No `!!`.
+- DTOs and JPA entities are separate. Entities never leave the service layer through a controller.
+- Transactions live at the service layer; read-only operations use `@Transactional(readOnly = true)`.
+- Validate input at the API boundary with Bean Validation.
+- All errors use RFC 9457 Problem Details.
+- No N+1 queries (fetch join or entity graph). List endpoints are paginated.
+- Merged Liquibase changesets are immutable; changes go in new changesets.
+- Structured logs carry the trace id. Never log personal data or tokens.
+
+## Frontend
+
+- Server Components by default; `'use client'` only where interaction is needed, as low in the tree as possible.
+- Fetch data on the server. The browser calls same-origin `/api/*` only for user actions (likes, comments, admin edits).
+- TypeScript strict, no `any`.
+- Semantic, accessible HTML; every page sets metadata.
+- Styling with Tailwind and shadcn/ui only.
+
+## Security
+
+- Every state-changing request carries a CSRF token. The session cookie is `httpOnly; Secure; SameSite=Lax`.
+- No secrets in the repo.
+
+## Observability
+
+- Meaningful business operations (e.g. publish article, post comment) get an Observation/span and metrics with consistent names.
+- Instrumentation is asserted in tests (`TestObservationRegistry` or an in-memory exporter).
+- Propagate W3C trace context end to end; do not add custom propagation formats.
