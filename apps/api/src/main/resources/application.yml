@@ -1,0 +1,13 @@
+spring:
+  application:
+    name: ktblog-api
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/ktblog}
+    username: ${DATABASE_USERNAME:ktblog}
+    password: ${DATABASE_PASSWORD:ktblog}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml

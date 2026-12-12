@@ -1,0 +1,4 @@
+# The Spring Boot entry point forwards its arguments with a spread; that cost is irrelevant at startup.
+performance:
+  SpreadOperator:
+    active: false

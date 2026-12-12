@@ -18,7 +18,10 @@ Read [`CODING_STANDARDS.md`](CODING_STANDARDS.md) before writing code and [`docs
 
 Filled in as each app lands. Each app documents its lint, test and build commands here once scaffolded.
 
-- `apps/api`: `./mvnw` (commands TBD)
+- `apps/api` (run from `apps/api`; needs `TEST_DATABASE_*`, see Testing):
+  - `./mvnw ktlint:format` — auto-fix formatting
+  - `./mvnw verify` — ktlint, compile, tests, regenerate `api/openapi.yaml`, detekt (the full gate; commit the regenerated contract)
+  - `./mvnw test` — unit and database tests only
 - `apps/web`: `pnpm` (commands TBD)
 
 Lint, tests and build must pass locally before a PR is opened. If database tests cannot run locally because `TEST_DATABASE_URL` is unavailable, say so in the PR body and rely on CI for them.
