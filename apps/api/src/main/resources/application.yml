@@ -2,9 +2,9 @@ spring:
   application:
     name: ktblog-api
   datasource:
-    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/ktblog}
-    username: ${DATABASE_USERNAME:ktblog}
-    password: ${DATABASE_PASSWORD:ktblog}
+    url: ${DATABASE_URL}
+    username: ${DATABASE_USERNAME}
+    password: ${DATABASE_PASSWORD}
   jpa:
     open-in-view: false
     hibernate:

@@ -21,6 +21,7 @@ Filled in as each app lands. Each app documents its lint, test and build command
 - `apps/api` (run from `apps/api`; needs `TEST_DATABASE_*`, see Testing):
   - `./mvnw ktlint:format` — auto-fix formatting
   - `./mvnw verify` — ktlint, compile, tests, regenerate `api/openapi.yaml`, detekt (the full gate; commit the regenerated contract)
+  - Running the app needs `DATABASE_URL`, `DATABASE_USERNAME` and `DATABASE_PASSWORD`; startup fails without them.
   - `./mvnw test` — unit and database tests only
 - `apps/web`: `pnpm` (commands TBD)
 
