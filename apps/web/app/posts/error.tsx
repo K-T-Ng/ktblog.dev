@@ -1,0 +1,19 @@
+"use client";
+
+import { Button } from "../../components/ui/button";
+
+export default function PostsError({ retry }: { retry: () => void }) {
+  return (
+    <section role="alert" className="py-8">
+      <h1 className="text-3xl font-semibold tracking-tight">
+        Posts are temporarily unavailable
+      </h1>
+      <p className="text-muted-foreground mt-4">
+        Something went wrong while loading posts. Please try again in a moment.
+      </p>
+      <Button className="mt-6" onClick={() => retry()}>
+        Try again
+      </Button>
+    </section>
+  );
+}
