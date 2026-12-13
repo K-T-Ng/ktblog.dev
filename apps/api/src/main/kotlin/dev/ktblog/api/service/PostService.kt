@@ -4,6 +4,7 @@ import dev.ktblog.api.dto.PostPage
 import dev.ktblog.api.dto.PostResponse
 import dev.ktblog.api.dto.PostSummaryResponse
 import dev.ktblog.api.entity.Post
+import dev.ktblog.api.exception.PostNotFoundException
 import dev.ktblog.api.repository.PostRepository
 import io.micrometer.observation.Observation
 import io.micrometer.observation.ObservationRegistry

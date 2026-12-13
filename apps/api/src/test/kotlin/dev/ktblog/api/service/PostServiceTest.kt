@@ -1,6 +1,7 @@
 package dev.ktblog.api.service
 
 import dev.ktblog.api.entity.Post
+import dev.ktblog.api.exception.PostNotFoundException
 import dev.ktblog.api.repository.PostRepository
 import io.micrometer.observation.tck.TestObservationRegistry
 import io.micrometer.observation.tck.TestObservationRegistryAssert.assertThat
