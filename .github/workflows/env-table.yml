@@ -1,0 +1,26 @@
+name: env-table
+
+on:
+  pull_request:
+    paths:
+      - "infra/compose.*.yaml"
+      - "AGENTS.md"
+      - "scripts/check-env-table.py"
+      - ".github/workflows/env-table.yml"
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: env-table-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  env-table:
+    name: env-table
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 scripts/check-env-table.py
