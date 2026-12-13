@@ -13,6 +13,7 @@ Judgement rules only. Anything a tool can enforce (ktlint/detekt, ESLint/Prettie
 - Global layering: `controller/` → `service/` → `repository/`. Controllers hold no business logic.
 - Constructor injection only.
 - Prefer immutability (`val`, data classes). No `!!`.
+- JPA entities declare their generated `id` in the class body (`val id: Long? = null`), not as a constructor parameter.
 - DTOs and JPA entities are separate. Entities never leave the service layer through a controller.
 - API request/response DTOs live together in the `dto/` package, not next to the controller that uses them.
 - Application exceptions live together in the `exception/` package, not next to the service that throws them.
@@ -39,6 +40,7 @@ Judgement rules only. Anything a tool can enforce (ktlint/detekt, ESLint/Prettie
 ## Observability
 
 - Meaningful business operations (e.g. publish article, post comment) get an Observation/span and metrics with consistent names.
+- Wrap each business operation in a service method with `observationRegistry.observeOperation("<name>") { ... }` (`service/Observations.kt`); do not call `Observation.createNotStarted` directly or write a per-service helper.
 - Instrumentation is asserted in tests (`TestObservationRegistry` or an in-memory exporter).
 - Propagate W3C trace context end to end; do not add custom propagation formats.
 - Observation names are lowercase, dot-separated and low-cardinality (`post.publish`, `comment.create`); put variable data in key values, not in the name. Metric and span names derive from the observation name.
