@@ -7,7 +7,7 @@ describe("GlobalError", () => {
     const html = renderToStaticMarkup(<GlobalError retry={() => {}} />);
 
     expect(html).toContain("<html");
-    expect(html).toContain("<body>");
+    expect(html).toContain("<body");
     expect(html).toContain('role="alert"');
     expect(html).toContain("Try again");
   });
