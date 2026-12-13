@@ -8,7 +8,7 @@ describe("SiteHeader", () => {
     const html = renderToStaticMarkup(<SiteHeader />);
 
     expect(html).toContain('aria-label="Main"');
-    for (const path of ["/posts", "/projects", "/about"]) {
+    for (const path of ["/", "/posts", "/projects", "/about"]) {
       expect(html).toContain(`href="${path}"`);
     }
   });
