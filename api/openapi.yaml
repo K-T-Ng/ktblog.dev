@@ -9,7 +9,7 @@ paths:
     get:
       tags:
       - project-controller
-      operationId: list
+      operationId: listProjects
       parameters:
       - name: page
         in: query
@@ -39,7 +39,7 @@ paths:
     get:
       tags:
       - post-controller
-      operationId: list_1
+      operationId: list
       parameters:
       - name: page
         in: query

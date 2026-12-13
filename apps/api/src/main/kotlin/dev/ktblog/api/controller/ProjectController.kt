@@ -2,6 +2,7 @@ package dev.ktblog.api.controller
 
 import dev.ktblog.api.dto.ProjectPage
 import dev.ktblog.api.service.ProjectService
+import io.swagger.v3.oas.annotations.Operation
 import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.Min
 import org.springframework.http.MediaType
@@ -18,6 +19,7 @@ class ProjectController(
     private val projectService: ProjectService,
 ) {
     @GetMapping
+    @Operation(operationId = "listProjects")
     fun list(
         @RequestParam(defaultValue = "0") @Min(0) page: Int,
         @RequestParam(defaultValue = "10") @Min(1) @Max(MAX_PAGE_SIZE.toLong()) size: Int,
