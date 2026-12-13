@@ -1,0 +1,37 @@
+import { cacheLife } from "next/cache";
+import { createApiClient } from "./client";
+import type { components } from "./schema";
+
+export type PostPage = components["schemas"]["PostPage"];
+export type Post = components["schemas"]["PostResponse"];
+
+const POST_REVALIDATE_SECONDS = 300;
+
+export async function fetchPostPage(page: number): Promise<PostPage> {
+  "use cache";
+  cacheLife({ revalidate: POST_REVALIDATE_SECONDS });
+
+  const { data } = await createApiClient().GET("/api/posts", {
+    params: { query: { page } },
+  });
+  if (!data) {
+    throw new Error("Failed to load posts");
+  }
+  return data;
+}
+
+export async function fetchPost(slug: string): Promise<Post | null> {
+  "use cache";
+  cacheLife({ revalidate: POST_REVALIDATE_SECONDS });
+
+  const { data, response } = await createApiClient().GET("/api/posts/{slug}", {
+    params: { path: { slug } },
+  });
+  if (response.status === 404) {
+    return null;
+  }
+  if (!data) {
+    throw new Error(`Failed to load post ${slug}`);
+  }
+  return data;
+}
