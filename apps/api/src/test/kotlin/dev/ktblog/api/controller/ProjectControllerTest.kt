@@ -55,8 +55,8 @@ class ProjectControllerTest(
     }
 
     @Test
-    fun `GET api projects rejects a page above the maximum or overflowing int as problem details`() {
-        listOf("100001", "3000000000").forEach { page ->
+    fun `GET api projects rejects a negative, too large or overflowing int as problem details`() {
+        listOf("-1", "100001", "3000000000").forEach { page ->
             val response = mvc.get().uri("/api/projects?page=$page")
 
             assertThat(response).hasStatus(400).hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
@@ -65,9 +65,11 @@ class ProjectControllerTest(
 
     @Test
     fun `GET api projects rejects an invalid page size as problem details`() {
-        val response = mvc.get().uri("/api/projects?size=0")
+        listOf("0", "51").forEach { size ->
+            val response = mvc.get().uri("/api/projects?size=$size")
 
-        assertThat(response).hasStatus(400).hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
+            assertThat(response).hasStatus(400).hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
+        }
     }
 
     private fun project(
