@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { DateLabel } from "@/components/date-label";
 import { Pagination } from "@/components/pagination";
@@ -10,6 +11,8 @@ export const metadata: Metadata = {
   description: "Articles by K-T-Ng.",
   openGraph: { title: "Posts", description: "Articles by K-T-Ng." },
 };
+
+const MAX_PAGE_NUMBER = 2_147_483_647;
 
 function parsePageNumber(raw: string | string[] | undefined): number {
   const page = Number(Array.isArray(raw) ? raw[0] : raw);
@@ -22,7 +25,14 @@ async function PostList({
   searchParams: PageProps<"/posts">["searchParams"];
 }) {
   const page = parsePageNumber((await searchParams).page);
+  if (page > MAX_PAGE_NUMBER) {
+    notFound();
+  }
   const { items, totalPages } = await fetchPostPage(page);
+
+  if (page > 0 && page >= totalPages) {
+    notFound();
+  }
 
   if (items.length === 0) {
     return <p className="text-muted-foreground mt-6">No posts yet.</p>;

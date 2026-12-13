@@ -47,7 +47,7 @@ async function PostArticle({
   );
 }
 
-export default function PostPage({ params }: PageProps<"/posts/[slug]">) {
+export default function PostDetailPage({ params }: PageProps<"/posts/[slug]">) {
   return (
     <Suspense fallback={<p>Loading post…</p>}>
       <PostArticle params={params} />

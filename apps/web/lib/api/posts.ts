@@ -3,7 +3,6 @@ import { createApiClient } from "./client";
 import type { components } from "./schema";
 
 export type PostPage = components["schemas"]["PostPage"];
-export type PostSummary = components["schemas"]["PostSummaryResponse"];
 export type Post = components["schemas"]["PostResponse"];
 
 const POST_REVALIDATE_SECONDS = 300;
