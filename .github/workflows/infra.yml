@@ -1,0 +1,45 @@
+name: infra
+
+on:
+  pull_request:
+    paths:
+      - "infra/**"
+      - ".github/workflows/**"
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: infra-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  infra:
+    name: infra
+    runs-on: ubuntu-latest
+    env:
+      # Placeholders so compose can interpolate the required variables of compose.prod.yaml.
+      IMAGE_TAG: ci
+      DATABASE_USERNAME: ci
+      DATABASE_PASSWORD: ci
+      GRAFANA_CLOUD_OTLP_ENDPOINT: https://example.invalid/otlp
+      GRAFANA_CLOUD_INSTANCE_ID: ci
+      GRAFANA_CLOUD_API_TOKEN: ci
+    steps:
+      - uses: actions/checkout@v7
+      - name: Validate compose files
+        working-directory: infra
+        run: |
+          docker compose -f compose.dev.yaml config --quiet
+          docker compose -f compose.prod.yaml config --quiet
+      - name: Validate Caddyfiles
+        working-directory: infra/caddy
+        run: |
+          for file in Caddyfile Caddyfile.prod; do
+            docker run --rm -v "$PWD/$file:/etc/caddy/Caddyfile:ro" caddy:2 \
+              caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+          done
+      - name: Lint workflows
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:latest -color
