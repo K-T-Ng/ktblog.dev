@@ -18,6 +18,7 @@ paths:
           type: integer
           format: int32
           default: 0
+          maximum: 100000
           minimum: 0
       - name: size
         in: query

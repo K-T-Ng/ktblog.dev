@@ -52,6 +52,24 @@ class PostControllerTest(
     }
 
     @Test
+    fun `GET api posts returns an empty page past the last page`() {
+        val response = mvc.get().uri("/api/posts?page=100000")
+
+        assertThat(response).hasStatusOk()
+        assertThat(response).bodyJson().extractingPath("$.items").isEqualTo(emptyList<Any>())
+        assertThat(response).bodyJson().extractingPath("$.page").isEqualTo(100000)
+    }
+
+    @Test
+    fun `GET api posts rejects a page above the maximum or overflowing int as problem details`() {
+        listOf("100001", "3000000000").forEach { page ->
+            val response = mvc.get().uri("/api/posts?page=$page")
+
+            assertThat(response).hasStatus(400).hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
+        }
+    }
+
+    @Test
     fun `GET api posts rejects an invalid page size as problem details`() {
         val response = mvc.get().uri("/api/posts?size=0")
 
