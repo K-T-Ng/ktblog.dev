@@ -1,14 +1,14 @@
 package dev.ktblog.api.controller
 
+import dev.ktblog.api.dto.PageQuery
 import dev.ktblog.api.dto.ProjectPage
 import dev.ktblog.api.service.ProjectService
 import io.swagger.v3.oas.annotations.Operation
-import jakarta.validation.constraints.Max
-import jakarta.validation.constraints.Min
+import jakarta.validation.Valid
+import org.springdoc.core.annotations.ParameterObject
 import org.springframework.http.MediaType
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestMapping
-import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 
 @RestController
@@ -19,7 +19,6 @@ class ProjectController(
     @GetMapping
     @Operation(operationId = "listProjects")
     fun list(
-        @RequestParam(defaultValue = "0") @Min(0) @Max(MAX_PAGE_NUMBER) page: Int,
-        @RequestParam(defaultValue = "10") @Min(1) @Max(MAX_PAGE_SIZE) size: Int,
-    ): ProjectPage = projectService.list(page, size)
+        @Valid @ParameterObject query: PageQuery,
+    ): ProjectPage = projectService.list(query.pageNumber(), query.pageSize())
 }

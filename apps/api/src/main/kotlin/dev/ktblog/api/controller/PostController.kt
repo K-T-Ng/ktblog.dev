@@ -1,15 +1,15 @@
 package dev.ktblog.api.controller
 
+import dev.ktblog.api.dto.PageQuery
 import dev.ktblog.api.dto.PostPage
 import dev.ktblog.api.dto.PostResponse
 import dev.ktblog.api.service.PostService
-import jakarta.validation.constraints.Max
-import jakarta.validation.constraints.Min
+import jakarta.validation.Valid
+import org.springdoc.core.annotations.ParameterObject
 import org.springframework.http.MediaType
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestMapping
-import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 
 @RestController
@@ -19,9 +19,8 @@ class PostController(
 ) {
     @GetMapping
     fun list(
-        @RequestParam(defaultValue = "0") @Min(0) @Max(MAX_PAGE_NUMBER) page: Int,
-        @RequestParam(defaultValue = "10") @Min(1) @Max(MAX_PAGE_SIZE) size: Int,
-    ): PostPage = postService.listPublished(page, size)
+        @Valid @ParameterObject query: PageQuery,
+    ): PostPage = postService.listPublished(query.pageNumber(), query.pageSize())
 
     @GetMapping("/{slug}")
     fun get(
