@@ -4,6 +4,7 @@ import { fetchHealth } from "./health";
 describe("fetchHealth", () => {
   beforeEach(() => {
     vi.stubEnv("API_INTERNAL_URL", "http://example.test:9000");
+    vi.stubEnv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://otel.test:4318");
   });
 
   afterEach(() => {

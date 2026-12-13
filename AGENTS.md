@@ -42,14 +42,14 @@ Required variables have no default; a missing value fails startup. `infra/compos
 
 | Variable | App | Meaning |
 | --- | --- | --- |
-| `API_INTERNAL_URL` | `web` | Base URL the Next.js server uses to call the API, e.g. `http://api:8080`. Read in `apps/web/lib/env.ts`; checked at startup by `apps/web/instrumentation.ts`. Needed for `pnpm dev` and `pnpm start`, not for `pnpm build` or `pnpm test`. |
+| `API_INTERNAL_URL` | `web` | Base URL the Next.js server uses to call the API, e.g. `http://api:8080`. Read in `apps/web/lib/env.ts`; checked at startup by `apps/web/instrumentation.ts`. Needed for `pnpm dev` and `pnpm start` (as is `OTEL_EXPORTER_OTLP_ENDPOINT`), not for `pnpm build` or `pnpm test`. |
 | `DATABASE_URL` | `api` | JDBC URL of PostgreSQL |
 | `DATABASE_USERNAME` | `api` | Database user |
 | `DATABASE_PASSWORD` | `api` | Database password |
 | `SPRING_LIQUIBASE_CONTEXTS` | `api` | Optional; Liquibase contexts to run, default `prod`. `infra/compose.dev.yaml` sets `dev`, which also loads sample posts |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | `api` | Base OTLP/HTTP endpoint of the OpenTelemetry Collector, e.g. `http://otel-collector:4318`. The `api` appends `/v1/traces`, `/v1/metrics` and `/v1/logs`. |
-| `OTEL_SERVICE_NAME` | `api` | Optional. Overrides the `service.name` resource attribute; defaults to `spring.application.name` (`ktblog-api`). |
-| `OTEL_RESOURCE_ATTRIBUTES` | `api` | Optional. Comma-separated extra resource attributes, e.g. `deployment.environment.name=dev`. |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | `web`, `api` | Base OTLP/HTTP endpoint of the OpenTelemetry Collector, e.g. `http://otel-collector:4318`. The SDKs append `/v1/traces` (and, in `api`, `/v1/metrics` and `/v1/logs`). Checked at startup in `web` by `apps/web/instrumentation.ts`. |
+| `OTEL_SERVICE_NAME` | `web`, `api` | Sets the `service.name` resource attribute, e.g. `ktblog-web`. Optional in `api` (defaults to `spring.application.name`, `ktblog-api`); `web` has no default, so compose sets it. |
+| `OTEL_RESOURCE_ATTRIBUTES` | `web`, `api` | Optional. Comma-separated extra resource attributes, e.g. `deployment.environment.name=dev`. |
 | `IMAGE_TAG` | production compose | Commit SHA of the `ktblog-api` and `ktblog-web` images to run |
 | `GRAFANA_CLOUD_OTLP_ENDPOINT`, `GRAFANA_CLOUD_INSTANCE_ID`, `GRAFANA_CLOUD_API_TOKEN` | production OTel Collector | Grafana Cloud OTLP endpoint and credentials (`infra/compose.prod.yaml`, see `infra/.env.production.example`) |
 

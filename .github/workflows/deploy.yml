@@ -1,0 +1,68 @@
+name: deploy
+
+on:
+  workflow_run:
+    workflows: [images]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: deploy to production
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      DEPLOY_TARGET: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
+      DEPLOY_DIR: /opt/ktblog
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.DEPLOY_SHA }}
+      - name: Configure SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+        run: |
+          : "${DEPLOY_PORT:?DEPLOY_PORT secret is not set}"
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf 'Host *\n  Port %s\n  IdentityFile ~/.ssh/id_deploy\n  IdentitiesOnly yes\n  StrictHostKeyChecking yes\n' "$DEPLOY_PORT" > ~/.ssh/config
+      - name: Upload stack files
+        run: |
+          tar -C infra -czf - compose.prod.yaml caddy/Caddyfile.prod otel/collector.prod.yaml \
+            | ssh "$DEPLOY_TARGET" "mkdir -p $DEPLOY_DIR && tar -C $DEPLOY_DIR -xzf -"
+      - name: Write environment file
+        env:
+          DATABASE_USERNAME: ${{ secrets.DATABASE_USERNAME }}
+          DATABASE_PASSWORD: ${{ secrets.DATABASE_PASSWORD }}
+          GRAFANA_CLOUD_OTLP_ENDPOINT: ${{ secrets.GRAFANA_CLOUD_OTLP_ENDPOINT }}
+          GRAFANA_CLOUD_INSTANCE_ID: ${{ secrets.GRAFANA_CLOUD_INSTANCE_ID }}
+          GRAFANA_CLOUD_API_TOKEN: ${{ secrets.GRAFANA_CLOUD_API_TOKEN }}
+        run: |
+          {
+            printf "IMAGE_TAG='%s'\n" "$DEPLOY_SHA"
+            printf "DATABASE_USERNAME='%s'\n" "$DATABASE_USERNAME"
+            printf "DATABASE_PASSWORD='%s'\n" "$DATABASE_PASSWORD"
+            printf "GRAFANA_CLOUD_OTLP_ENDPOINT='%s'\n" "$GRAFANA_CLOUD_OTLP_ENDPOINT"
+            printf "GRAFANA_CLOUD_INSTANCE_ID='%s'\n" "$GRAFANA_CLOUD_INSTANCE_ID"
+            printf "GRAFANA_CLOUD_API_TOKEN='%s'\n" "$GRAFANA_CLOUD_API_TOKEN"
+          } | ssh "$DEPLOY_TARGET" "umask 077 && cat > $DEPLOY_DIR/.env"
+      - name: Pull and restart
+        run: ssh "$DEPLOY_TARGET" "cd $DEPLOY_DIR && docker compose -f compose.prod.yaml pull && docker compose -f compose.prod.yaml up -d --remove-orphans"

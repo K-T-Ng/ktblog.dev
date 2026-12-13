@@ -17,4 +17,11 @@ describe("env", () => {
 
     expect(() => readServerEnv()).toThrow("API_INTERNAL_URL");
   });
+
+  it("fails fast when the OTLP endpoint is missing", () => {
+    vi.stubEnv("API_INTERNAL_URL", "http://api:8080");
+    vi.stubEnv("OTEL_EXPORTER_OTLP_ENDPOINT", "");
+
+    expect(() => readServerEnv()).toThrow("OTEL_EXPORTER_OTLP_ENDPOINT");
+  });
 });
