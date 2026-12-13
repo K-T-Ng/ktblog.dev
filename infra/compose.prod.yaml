@@ -22,6 +22,8 @@ services:
     environment:
       API_INTERNAL_URL: http://api:8080
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_SERVICE_NAME: ktblog-web
+      OTEL_RESOURCE_ATTRIBUTES: deployment.environment.name=production
 
   api:
     image: ghcr.io/k-t-ng/ktblog-api:${IMAGE_TAG:?}
