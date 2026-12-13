@@ -35,6 +35,10 @@ describe("startTelemetry", () => {
   it("records a client span named ktblog-web and propagates its trace id", async () => {
     await (await fetch(serverUrl)).text();
 
+    // The undici instrumentation ends the client span from a diagnostics-channel
+    // event that may fire after the response body has already resolved.
+    await vi.waitFor(() => expect(exporter.getFinishedSpans()).toHaveLength(1));
+
     const [span] = exporter.getFinishedSpans();
     expect(span.kind).toBe(SpanKind.CLIENT);
     expect(span.resource.attributes["service.name"]).toBe("ktblog-web");
