@@ -5,6 +5,36 @@ info:
 servers:
 - url: /
 paths:
+  /api/projects:
+    get:
+      tags:
+      - project-controller
+      operationId: listProjects
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 10
+          maximum: 50
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectPage"
   /api/posts:
     get:
       tags:
@@ -67,6 +97,54 @@ paths:
                 $ref: "#/components/schemas/HealthResponse"
 components:
   schemas:
+    ProjectPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProjectResponse"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+      required:
+      - items
+      - page
+      - size
+      - totalItems
+      - totalPages
+    ProjectResponse:
+      type: object
+      properties:
+        name:
+          type: string
+        summary:
+          type: string
+        description:
+          type: string
+        techTags:
+          type: array
+          items:
+            type: string
+        links:
+          type: array
+          items:
+            type: string
+      required:
+      - description
+      - links
+      - name
+      - summary
+      - techTags
     PostPage:
       type: object
       properties:

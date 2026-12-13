@@ -21,7 +21,8 @@ class Post(
     val body: String,
     @Column(name = "published_at")
     val publishedAt: Instant?,
+) {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    val id: Long? = null,
-)
+    val id: Long? = null
+}
