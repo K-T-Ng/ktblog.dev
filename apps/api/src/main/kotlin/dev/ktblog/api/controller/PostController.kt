@@ -1,5 +1,6 @@
 package dev.ktblog.api.controller
 
+import dev.ktblog.api.dto.PageQuery
 import dev.ktblog.api.dto.PostPage
 import dev.ktblog.api.dto.PostResponse
 import dev.ktblog.api.service.PostService
@@ -19,7 +20,7 @@ class PostController(
     @GetMapping
     fun list(
         @Valid @ParameterObject query: PageQuery,
-    ): PostPage = postService.listPublished(query.page, query.size)
+    ): PostPage = postService.listPublished(query.pageNumber(), query.pageSize())
 
     @GetMapping("/{slug}")
     fun get(

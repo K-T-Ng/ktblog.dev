@@ -1,5 +1,6 @@
 package dev.ktblog.api.controller
 
+import dev.ktblog.api.dto.PageQuery
 import dev.ktblog.api.dto.ProjectPage
 import dev.ktblog.api.service.ProjectService
 import io.swagger.v3.oas.annotations.Operation
@@ -19,5 +20,5 @@ class ProjectController(
     @Operation(operationId = "listProjects")
     fun list(
         @Valid @ParameterObject query: PageQuery,
-    ): ProjectPage = projectService.list(query.page, query.size)
+    ): ProjectPage = projectService.list(query.pageNumber(), query.pageSize())
 }
