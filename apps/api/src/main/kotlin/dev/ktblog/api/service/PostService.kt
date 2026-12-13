@@ -6,7 +6,6 @@ import dev.ktblog.api.dto.PostSummaryResponse
 import dev.ktblog.api.entity.Post
 import dev.ktblog.api.exception.PostNotFoundException
 import dev.ktblog.api.repository.PostRepository
-import io.micrometer.observation.Observation
 import io.micrometer.observation.ObservationRegistry
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
@@ -24,7 +23,7 @@ class PostService(
         page: Int,
         size: Int,
     ): PostPage =
-        observe("posts.list") {
+        observationRegistry.observeOperation("posts.list") {
             val pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "publishedAt", "id"))
             val result = postRepository.findByPublishedAtLessThanEqual(Instant.now(), pageable)
             PostPage(
@@ -38,17 +37,12 @@ class PostService(
 
     @Transactional(readOnly = true)
     fun getPublishedBySlug(slug: String): PostResponse =
-        observe("posts.get") {
+        observationRegistry.observeOperation("posts.get") {
             postRepository
                 .findBySlugAndPublishedAtLessThanEqual(slug, Instant.now())
                 ?.toResponse()
                 ?: throw PostNotFoundException(slug)
         }
-
-    private fun <T> observe(
-        name: String,
-        operation: () -> T,
-    ): T = Observation.createNotStarted(name, observationRegistry).observe<T>(operation)
 
     // Published posts always have publishedAt; the repository queries guarantee it.
     private fun Post.publishedInstant(): Instant = requireNotNull(publishedAt) { "Post $slug is not published" }

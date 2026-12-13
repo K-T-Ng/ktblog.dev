@@ -1,0 +1,66 @@
+package dev.ktblog.api.controller
+
+import dev.ktblog.api.entity.Project
+import dev.ktblog.api.repository.ProjectRepository
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.http.MediaType
+import org.springframework.test.web.servlet.assertj.MockMvcTester
+
+@SpringBootTest
+@AutoConfigureMockMvc
+class ProjectControllerTest(
+    @Autowired private val mvc: MockMvcTester,
+    @Autowired private val projectRepository: ProjectRepository,
+) {
+    @BeforeEach
+    fun seed() {
+        projectRepository.deleteAll()
+        projectRepository.saveAll(listOf(project("second", 2), project("first", 1)))
+    }
+
+    @Test
+    fun `GET api projects lists projects in sort order with their fields`() {
+        val response = mvc.get().uri("/api/projects")
+
+        assertThat(response).hasStatusOk()
+        assertThat(response).bodyJson().extractingPath("$.items[*].name").isEqualTo(listOf("first", "second"))
+        assertThat(response).bodyJson().extractingPath("$.items[0].techTags").isEqualTo(listOf("Kotlin", "Spring"))
+        assertThat(
+            response,
+        ).bodyJson().extractingPath("$.items[0].links").isEqualTo(listOf("https://example.com/first"))
+        assertThat(response).bodyJson().extractingPath("$.totalItems").isEqualTo(2)
+    }
+
+    @Test
+    fun `GET api projects paginates`() {
+        val response = mvc.get().uri("/api/projects?page=1&size=1")
+
+        assertThat(response).hasStatusOk()
+        assertThat(response).bodyJson().extractingPath("$.items[*].name").isEqualTo(listOf("second"))
+        assertThat(response).bodyJson().extractingPath("$.totalPages").isEqualTo(2)
+    }
+
+    @Test
+    fun `GET api projects rejects an invalid page size as problem details`() {
+        val response = mvc.get().uri("/api/projects?size=0")
+
+        assertThat(response).hasStatus(400).hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
+    }
+
+    private fun project(
+        name: String,
+        sortOrder: Int,
+    ) = Project(
+        name,
+        "Summary of $name",
+        "Description of $name",
+        listOf("Kotlin", "Spring"),
+        listOf("https://example.com/$name"),
+        sortOrder,
+    )
+}
