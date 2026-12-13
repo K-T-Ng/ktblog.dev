@@ -33,6 +33,7 @@ services:
       DATABASE_URL: ${DATABASE_URL:-jdbc:postgresql://postgres:5432/ktblog}
       DATABASE_USERNAME: ${DATABASE_USERNAME:-ktblog}
       DATABASE_PASSWORD: ${DATABASE_PASSWORD:-ktblog-dev-only}
+      SPRING_LIQUIBASE_CONTEXTS: dev
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
       OTEL_SERVICE_NAME: ktblog-api
       OTEL_RESOURCE_ATTRIBUTES: deployment.environment.name=dev
