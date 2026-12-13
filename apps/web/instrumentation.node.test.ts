@@ -11,7 +11,8 @@ import { startTelemetry } from "./instrumentation.node";
 describe("startTelemetry", () => {
   vi.stubEnv("OTEL_SERVICE_NAME", "ktblog-web");
   const exporter = new InMemorySpanExporter();
-  const sdk = startTelemetry(new SimpleSpanProcessor(exporter));
+  const spanProcessor = new SimpleSpanProcessor(exporter);
+  const sdk = startTelemetry(spanProcessor);
   let server: Server;
   let receivedTraceparent: string | undefined;
   let serverUrl: string;
@@ -35,9 +36,10 @@ describe("startTelemetry", () => {
   it("records a client span named ktblog-web and propagates its trace id", async () => {
     await (await fetch(serverUrl)).text();
 
-    // The undici instrumentation ends the client span from a diagnostics-channel
-    // event that may fire after the response body has already resolved.
-    await vi.waitFor(() => expect(exporter.getFinishedSpans()).toHaveLength(1));
+    // The span has ended by now, but SimpleSpanProcessor holds it back until the
+    // resource's async attributes (e.g. host.id read from /etc/machine-id) have
+    // resolved. forceFlush waits for those exports to finish.
+    await spanProcessor.forceFlush();
 
     const [span] = exporter.getFinishedSpans();
     expect(span.kind).toBe(SpanKind.CLIENT);
