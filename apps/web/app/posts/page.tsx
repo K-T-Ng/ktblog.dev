@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { DateLabel } from "@/components/date-label";
 import { Pagination } from "@/components/pagination";
 import { fetchPostPage } from "@/lib/api/posts";
+import { isPageNumberAllowed, parsePageNumber } from "@/lib/page-number";
 
 export const metadata: Metadata = {
   title: "Posts",
@@ -12,20 +13,13 @@ export const metadata: Metadata = {
   openGraph: { title: "Posts", description: "Articles by K-T-Ng." },
 };
 
-const MAX_PAGE_NUMBER = 2_147_483_647;
-
-function parsePageNumber(raw: string | string[] | undefined): number {
-  const page = Number(Array.isArray(raw) ? raw[0] : raw);
-  return Number.isInteger(page) && page > 0 ? page : 0;
-}
-
 async function PostList({
   searchParams,
 }: {
   searchParams: PageProps<"/posts">["searchParams"];
 }) {
   const page = parsePageNumber((await searchParams).page);
-  if (page > MAX_PAGE_NUMBER) {
+  if (!isPageNumberAllowed(page)) {
     notFound();
   }
   const { items, totalPages } = await fetchPostPage(page);
