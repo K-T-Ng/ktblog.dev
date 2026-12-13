@@ -1,7 +1,7 @@
 import type { components } from "./schema";
 import { createApiClient } from "./client";
 
-export type HealthResponse = components["schemas"]["HealthResponse"];
+type HealthResponse = components["schemas"]["HealthResponse"];
 
 export type HealthResult =
   { kind: "ok"; health: HealthResponse } | { kind: "unreachable" };
