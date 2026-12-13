@@ -18,7 +18,7 @@ Judgement rules only. Anything a tool can enforce (ktlint/detekt, ESLint/Prettie
 - Application exceptions live together in the `exception/` package, not next to the service that throws them.
 - Transactions live at the service layer; read-only operations use `@Transactional(readOnly = true)`.
 - Validate input at the API boundary with Bean Validation.
-- All errors use RFC 9457 Problem Details.
+- Services throw domain exceptions that extend `ApiException` (in `exception/`, no web-layer types beyond `HttpStatus`). Only the `@RestControllerAdvice` turns exceptions into RFC 9457 Problem Details, including a catch-all that hides internal messages; controllers and services never build error responses.
 - No N+1 queries (fetch join or entity graph). List endpoints are paginated.
 - Merged Liquibase changesets are immutable; changes go in new changesets.
 - Structured logs carry the trace id. Never log personal data or tokens.
