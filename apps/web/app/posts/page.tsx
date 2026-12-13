@@ -12,7 +12,9 @@ export const metadata: Metadata = {
   openGraph: { title: "Posts", description: "Articles by K-T-Ng." },
 };
 
-const MAX_PAGE_NUMBER = 2_147_483_647;
+// Mirrors the `maximum` of the `page` query parameter in api/openapi.yaml,
+// which openapi-typescript does not emit. Larger values are rejected by the API.
+const MAX_PAGE_NUMBER = 100_000;
 
 function parsePageNumber(raw: string | string[] | undefined): number {
   const page = Number(Array.isArray(raw) ? raw[0] : raw);
