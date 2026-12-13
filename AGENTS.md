@@ -36,7 +36,7 @@ Filled in as each app lands. Each app documents its lint, test and build command
 - Infra and workflow validation (run from the repo root; CI job `infra` runs these on changes to `infra/**` or `.github/workflows/**`; needs Docker, which agents lack, so rely on CI):
   - `docker compose -f infra/compose.dev.yaml config --quiet` and the same for `infra/compose.prod.yaml` (set the variables from `infra/.env.production.example` for the latter)
   - `docker run --rm -v "$PWD/infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile` (and `Caddyfile.prod`)
-  - `docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:latest` — lint the workflows
+  - `docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7` — lint the workflows
 
 Lint, tests and build must pass locally before a PR is opened. If database tests cannot run locally because `TEST_DATABASE_URL` is unavailable, say so in the PR body and rely on CI for them.
 

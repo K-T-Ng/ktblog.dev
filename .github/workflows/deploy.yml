@@ -46,6 +46,7 @@ jobs:
           printf 'Host *\n  Port %s\n  IdentityFile ~/.ssh/id_deploy\n  IdentitiesOnly yes\n  StrictHostKeyChecking yes\n' "$DEPLOY_PORT" > ~/.ssh/config
       - name: Upload stack files
         run: |
+          # shellcheck disable=SC2029 # DEPLOY_DIR is deliberately expanded on the runner
           tar -C infra -czf - compose.prod.yaml caddy/Caddyfile.prod otel/collector.prod.yaml \
             | ssh "$DEPLOY_TARGET" "mkdir -p $DEPLOY_DIR && tar -C $DEPLOY_DIR -xzf -"
       - name: Write environment file
@@ -56,6 +57,7 @@ jobs:
           GRAFANA_CLOUD_INSTANCE_ID: ${{ secrets.GRAFANA_CLOUD_INSTANCE_ID }}
           GRAFANA_CLOUD_API_TOKEN: ${{ secrets.GRAFANA_CLOUD_API_TOKEN }}
         run: |
+          # shellcheck disable=SC2029 # DEPLOY_DIR is deliberately expanded on the runner
           {
             printf "IMAGE_TAG='%s'\n" "$DEPLOY_SHA"
             printf "DATABASE_USERNAME='%s'\n" "$DATABASE_USERNAME"
@@ -65,4 +67,6 @@ jobs:
             printf "GRAFANA_CLOUD_API_TOKEN='%s'\n" "$GRAFANA_CLOUD_API_TOKEN"
           } | ssh "$DEPLOY_TARGET" "umask 077 && cat > $DEPLOY_DIR/.env"
       - name: Pull and restart
-        run: ssh "$DEPLOY_TARGET" "cd $DEPLOY_DIR && docker compose -f compose.prod.yaml pull && docker compose -f compose.prod.yaml up -d --remove-orphans"
+        run: |
+          # shellcheck disable=SC2029 # DEPLOY_DIR is deliberately expanded on the runner
+          ssh "$DEPLOY_TARGET" "cd $DEPLOY_DIR && docker compose -f compose.prod.yaml pull && docker compose -f compose.prod.yaml up -d --remove-orphans"
