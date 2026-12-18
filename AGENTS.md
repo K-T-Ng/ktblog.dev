@@ -28,6 +28,7 @@ Filled in as each app lands. Each app documents its lint, test and build command
   - `pnpm format` — Prettier auto-fix (`pnpm format:check` verifies)
   - `pnpm generate:api` — regenerate `lib/api/schema.d.ts` from `api/openapi.yaml` (commit the result)
 
+- Environment table check (run from the repo root): `python3 scripts/check-env-table.py` — fails if a variable set for `web` or `api` in `infra/compose.*.yaml` has no row in the table below (CI job `env-table`)
 - Local stack (run from `infra/`; needs Docker, which agents lack):
   - `docker compose -f compose.dev.yaml up` — starts Caddy, web, api, PostgreSQL, OTel Collector and grafana/otel-lgtm
   - Open `http://localhost:8080` (site and `/api/*` through Caddy) and `http://localhost:3000` (Grafana)
@@ -56,7 +57,6 @@ Required variables have no default; a missing value fails startup. `infra/compos
 | `OTEL_RESOURCE_ATTRIBUTES` | `web`, `api` | Optional. Comma-separated extra resource attributes, e.g. `deployment.environment.name=dev`. |
 | `IMAGE_TAG` | production compose | Commit SHA of the `ktblog-api` and `ktblog-web` images to run |
 | `GRAFANA_CLOUD_OTLP_ENDPOINT`, `GRAFANA_CLOUD_INSTANCE_ID`, `GRAFANA_CLOUD_API_TOKEN` | production OTel Collector | Grafana Cloud OTLP endpoint and credentials (`infra/compose.prod.yaml`, see `infra/.env.production.example`) |
-
 | `TEST_DATABASE_URL`, `TEST_DATABASE_USERNAME`, `TEST_DATABASE_PASSWORD` | `api` tests | Database used by tests, see Testing |
 
 ## Testing
