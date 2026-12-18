@@ -17,8 +17,10 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
  * Ruleset:
  * 1. every handler method declares `@Operation(operationId = "...")`;
  * 2. operationIds are unique;
- * 3. an operationId is a verb from [VERBS] followed by a capitalised camelCase name (e.g. `listPosts`);
- * 4. an operationId does not end in a digit (no `list_1`, no `getPost2`).
+ * 3. an operationId is a verb from [VERBS] followed by one or more capitalised words (e.g. `listPosts`);
+ * 4. an operationId does not end in a digit (no `list_1`, no `getPost2`);
+ * 5. a handler maps exactly one path and one HTTP method, because springdoc renames an operationId that
+ *    appears on more than one operation to `x_1`.
  */
 @SpringBootTest
 class OpenApiContractLintTest(
@@ -27,14 +29,23 @@ class OpenApiContractLintTest(
     private data class Endpoint(
         val handler: String,
         val operationId: String?,
+        val operations: Int,
     )
 
     private val endpoints: List<Endpoint> =
-        handlerMapping.handlerMethods.values
-            .filter { it.beanType.packageName.startsWith("dev.ktblog.api") }
-            .map {
-                val operation = AnnotatedElementUtils.findMergedAnnotation(it.method, Operation::class.java)
-                Endpoint("${it.beanType.simpleName}.${it.method.name}", operation?.operationId?.ifBlank { null })
+        handlerMapping.handlerMethods.entries
+            .filter {
+                it.value.beanType.packageName
+                    .startsWith("dev.ktblog.api")
+            }.map { (mapping, method) ->
+                val operation = AnnotatedElementUtils.findMergedAnnotation(method.method, Operation::class.java)
+                val paths = mapping.pathPatternsCondition?.patterns?.size ?: 0
+                val verbs = mapping.methodsCondition.methods.size
+                Endpoint(
+                    "${method.beanType.simpleName}.${method.method.name}",
+                    operation?.operationId?.ifBlank { null },
+                    paths * verbs,
+                )
             }
 
     @Test
@@ -64,8 +75,13 @@ class OpenApiContractLintTest(
         assertThat(offenders).isEmpty()
     }
 
+    @Test
+    fun `every handler maps exactly one path and one HTTP method`() {
+        assertThat(endpoints.filter { it.operations != 1 }.map { it.handler }).isEmpty()
+    }
+
     private companion object {
         const val VERBS = "list|get|create|update|delete|publish"
-        val NAME_RULE = Regex("^($VERBS)[A-Z][A-Za-z0-9]*[A-Za-z]$")
+        val NAME_RULE = Regex("^($VERBS)([A-Z][a-z0-9]*)+(?<!\\d)$")
     }
 }
