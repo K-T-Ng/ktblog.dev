@@ -24,7 +24,7 @@ Filled in as each app lands. Each app documents its lint, test and build command
   - Running the app needs `DATABASE_URL`, `DATABASE_USERNAME` and `DATABASE_PASSWORD`; startup fails without them. It also needs `OTEL_EXPORTER_OTLP_ENDPOINT`, e.g. `http://localhost:4318`.
   - `./mvnw test` — unit and database tests only
 - `apps/web` (run from `apps/web`; install with `pnpm install`):
-  - `pnpm lint` / `pnpm typecheck` / `pnpm test` / `pnpm build` — the full gate
+  - `pnpm lint` (ESLint + knip: unused exports, files, dependencies) / `pnpm typecheck` / `pnpm test` / `pnpm build` — the full gate
   - `pnpm format` — Prettier auto-fix (`pnpm format:check` verifies)
   - `pnpm generate:api` — regenerate `lib/api/schema.d.ts` from `api/openapi.yaml` (commit the result)
 
