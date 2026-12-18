@@ -13,7 +13,7 @@ services:
       - api
 
   web:
-    image: node:24
+    image: node:25
     working_dir: /workspace/apps/web
     command: sh -c "corepack enable && pnpm install --frozen-lockfile && pnpm dev --hostname 0.0.0.0"
     environment:
