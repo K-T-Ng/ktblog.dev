@@ -27,7 +27,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list"];
+        get: operations["listPosts"];
         put?: never;
         post?: never;
         delete?: never;
@@ -43,7 +43,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get"];
+        get: operations["getPost"];
         put?: never;
         post?: never;
         delete?: never;
@@ -59,7 +59,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["health"];
+        get: operations["getHealth"];
         put?: never;
         post?: never;
         delete?: never;
@@ -153,7 +153,7 @@ export interface operations {
             };
         };
     };
-    list: {
+    listPosts: {
         parameters: {
             query?: {
                 page?: number;
@@ -176,7 +176,7 @@ export interface operations {
             };
         };
     };
-    get: {
+    getPost: {
         parameters: {
             query?: never;
             header?: never;
@@ -198,7 +198,7 @@ export interface operations {
             };
         };
     };
-    health: {
+    getHealth: {
         parameters: {
             query?: never;
             header?: never;
