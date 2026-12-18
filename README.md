@@ -16,6 +16,19 @@ Design rationale lives in [`docs/adr/`](docs/adr/). Contributor and agent guidan
 
 From `infra/`, run `docker compose -f compose.dev.yaml up`, then open `http://localhost:8080`. Grafana (traces, metrics, logs) is at `http://localhost:3000`. See [`AGENTS.md`](AGENTS.md) for overriding the database.
 
+## Agent image tools
+
+The coding-agent image has no Docker daemon, so infra changes are checked with static validators (run from the repo root):
+
+| Tool | Version | Use |
+| --- | --- | --- |
+| `docker-compose` (standalone Compose, no `docker` CLI) | v5.6.0 | `docker-compose -f infra/compose.dev.yaml config --quiet` |
+| `caddy` | v2.11.9 | `caddy validate --config infra/caddy/Caddyfile --adapter caddyfile` (and `Caddyfile.prod`) |
+| `actionlint` | 1.7.12 | `actionlint` lints `.github/workflows/` |
+| `hadolint` | 2.16.1 | `hadolint --failure-threshold warning infra/docker/*.Dockerfile` |
+
+CI still runs the full `infra` job with Docker; these tools only catch errors earlier.
+
 ## Licensing
 
 - Code: [MIT](LICENSE).

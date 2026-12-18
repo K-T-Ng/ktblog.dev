@@ -34,7 +34,7 @@ Filled in as each app lands. Each app documents its lint, test and build command
   - Open `http://localhost:8080` (site and `/api/*` through Caddy) and `http://localhost:3000` (Grafana)
   - Spring publishes no port; Caddy routes `/api/*` to `api:8080` and everything else to `web:3000`
   - To use an external database, set `DATABASE_URL`, `DATABASE_USERNAME` and `DATABASE_PASSWORD` (see `infra/.env.example`); the bundled `postgres` service still starts (`api` waits for it) but is not used. `DATABASE_USERNAME`/`DATABASE_PASSWORD` also set the bundled database's `POSTGRES_USER`/`POSTGRES_PASSWORD`, which PostgreSQL reads only when the `postgres-data` volume is first created; after changing them, run `docker compose -f compose.dev.yaml down -v` to reset the volume
-- Infra and workflow validation (run from the repo root; CI job `infra` runs these on changes to `infra/**` or `.github/workflows/**`; needs Docker, which agents lack, so rely on CI):
+- Infra and workflow validation (run from the repo root; CI job `infra` runs these on changes to `infra/**` or `.github/workflows/**`; agents have no Docker, but the agent image ships static validators, listed in the README, so run them locally and rely on CI for the rest):
   - `docker compose -f infra/compose.dev.yaml config --quiet` and the same for `infra/compose.prod.yaml` (set the variables from `infra/.env.production.example` for the latter)
   - `docker run --rm -v "$PWD/infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile` (and `Caddyfile.prod`)
   - `docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7` — lint the workflows
