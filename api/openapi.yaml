@@ -40,7 +40,7 @@ paths:
     get:
       tags:
       - post-controller
-      operationId: list
+      operationId: listPosts
       parameters:
       - name: page
         in: query
@@ -71,7 +71,7 @@ paths:
     get:
       tags:
       - post-controller
-      operationId: get
+      operationId: getPost
       parameters:
       - name: slug
         in: path
@@ -89,7 +89,7 @@ paths:
     get:
       tags:
       - health-controller
-      operationId: health
+      operationId: getHealth
       responses:
         "200":
           description: OK

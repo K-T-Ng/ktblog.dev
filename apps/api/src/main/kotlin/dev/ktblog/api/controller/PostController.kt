@@ -4,6 +4,7 @@ import dev.ktblog.api.dto.PageQuery
 import dev.ktblog.api.dto.PostPage
 import dev.ktblog.api.dto.PostResponse
 import dev.ktblog.api.service.PostService
+import io.swagger.v3.oas.annotations.Operation
 import jakarta.validation.Valid
 import org.springdoc.core.annotations.ParameterObject
 import org.springframework.http.MediaType
@@ -18,11 +19,13 @@ class PostController(
     private val postService: PostService,
 ) {
     @GetMapping
+    @Operation(operationId = "listPosts")
     fun list(
         @Valid @ParameterObject query: PageQuery,
     ): PostPage = postService.listPublished(query.pageNumber(), query.pageSize())
 
     @GetMapping("/{slug}")
+    @Operation(operationId = "getPost")
     fun get(
         @PathVariable slug: String,
     ): PostResponse = postService.getPublishedBySlug(slug)
