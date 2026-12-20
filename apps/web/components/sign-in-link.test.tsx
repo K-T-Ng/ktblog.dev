@@ -32,4 +32,12 @@ describe("SignInLink", () => {
       'href="/login?next=%2Fabout"',
     );
   });
+
+  it("renders a plain anchor, not a button", () => {
+    const html = renderToStaticMarkup(<SignInLink />);
+
+    expect(html).toMatch(/^<a /);
+    expect(html).not.toContain("role=");
+    expect(html).not.toContain("<button");
+  });
 });
