@@ -10,35 +10,27 @@ import { ProjectCard } from "./project-card";
 const LATEST_POST_COUNT = 5;
 const FEATURED_PROJECT_COUNT = 3;
 
-function SectionHeader({
+function HomeSection({
   title,
   href,
   linkLabel,
+  children,
 }: {
   title: string;
   href: string;
   linkLabel: string;
-}) {
-  return (
-    <div className="flex items-baseline justify-between gap-4">
-      <h2 className="font-heading text-2xl font-bold">{title}</h2>
-      <Link href={href} className="text-primary text-sm hover:underline">
-        {linkLabel}
-      </Link>
-    </div>
-  );
-}
-
-function HomeSection({
-  header,
-  children,
-}: {
-  header: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <section className="mt-12">
-      {header}
+    <section className="mt-12 max-w-3xl">
+      <div className="flex items-baseline justify-between gap-4">
+        <h2 className="font-heading text-2xl font-bold tracking-tight">
+          {title}
+        </h2>
+        <Link href={href} className="text-primary text-sm hover:underline">
+          {linkLabel}
+        </Link>
+      </div>
       {children}
     </section>
   );
@@ -48,15 +40,7 @@ export async function LatestPosts() {
   await connection();
   const { items } = await fetchPostPage(0, LATEST_POST_COUNT);
   return (
-    <HomeSection
-      header={
-        <SectionHeader
-          title="Latest posts"
-          href="/posts"
-          linkLabel="All posts →"
-        />
-      }
-    >
+    <HomeSection title="Latest posts" href="/posts" linkLabel="All posts →">
       {items.length === 0 ? (
         <EmptyState>No posts yet. The author is probably napping.</EmptyState>
       ) : (
@@ -76,15 +60,7 @@ export async function FeaturedProjects() {
   await connection();
   const projects = (await fetchProjects()).slice(0, FEATURED_PROJECT_COUNT);
   return (
-    <HomeSection
-      header={
-        <SectionHeader
-          title="Projects"
-          href="/projects"
-          linkLabel="All projects →"
-        />
-      }
-    >
+    <HomeSection title="Projects" href="/projects" linkLabel="All projects →">
       {projects.length === 0 ? (
         <EmptyState>No projects yet. Something is brewing at 2 a.m.</EmptyState>
       ) : (

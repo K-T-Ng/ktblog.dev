@@ -40,6 +40,6 @@ describe("home sections", () => {
     const html = renderToStaticMarkup(await FeaturedProjects());
     expect(html).toContain("Projects");
     expect(html).toContain('href="/projects"');
-    expect(html).toContain("border-dashed");
+    expect(html).toContain("No projects yet");
   });
 });
