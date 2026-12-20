@@ -23,7 +23,7 @@ Judgement rules only. Anything a tool can enforce (ktlint/detekt, ESLint/Prettie
 - Services throw domain exceptions that extend `ApiException` (in `exception/`, no web-layer types beyond `HttpStatus`). Only the `@RestControllerAdvice` turns exceptions into RFC 9457 Problem Details, including a catch-all that hides internal messages; controllers and services never build error responses.
 - No N+1 queries (fetch join or entity graph). List endpoints are paginated.
 - Merged Liquibase changesets are immutable; changes go in new changesets.
-- Structured logs carry the trace id. Never log personal data or tokens.
+- Structured logs carry the trace id. Never log personal data or tokens. The internal user id (`users.id`) may appear in logs and traces; names, email addresses, avatar URLs, provider user ids and session ids may not.
 
 ## Frontend
 
