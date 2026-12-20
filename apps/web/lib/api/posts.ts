@@ -4,6 +4,7 @@ import type { components } from "./schema";
 
 export type PostPage = components["schemas"]["PostPage"];
 export type Post = components["schemas"]["PostResponse"];
+export type PostSummary = components["schemas"]["PostSummaryResponse"];
 
 const POST_REVALIDATE_SECONDS = 300;
 

@@ -1,13 +1,9 @@
 import Link from "next/link";
+import type { PostSummary } from "@/lib/api/posts";
 import { DateLabel } from "./date-label";
 
 type PostListItemProps = {
-  post: {
-    slug: string;
-    title: string;
-    summary: string;
-    publishedAt: string;
-  };
+  post: PostSummary;
   headingLevel?: 2 | 3;
 };
 

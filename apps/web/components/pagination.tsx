@@ -32,7 +32,9 @@ export function Pagination({ page, totalPages, basePath }: PaginationProps) {
           ← Newer
         </Link>
       ) : (
-        <span className={dimmed}>← Newer</span>
+        <span className={dimmed} aria-hidden="true">
+          ← Newer
+        </span>
       )}
       <span className="text-muted-foreground">
         page {page + 1} / {totalPages}
@@ -46,7 +48,9 @@ export function Pagination({ page, totalPages, basePath }: PaginationProps) {
           Older →
         </Link>
       ) : (
-        <span className={dimmed}>Older →</span>
+        <span className={dimmed} aria-hidden="true">
+          Older →
+        </span>
       )}
     </nav>
   );
