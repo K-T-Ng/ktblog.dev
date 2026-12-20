@@ -1,6 +1,6 @@
 package dev.ktblog.api.security
 
-import dev.ktblog.api.service.Provider
+import dev.ktblog.api.domain.Provider
 import dev.ktblog.api.service.ReturnPath
 import dev.ktblog.api.service.SignInFailure
 import dev.ktblog.api.service.SignInService

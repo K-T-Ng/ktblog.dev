@@ -1,5 +1,6 @@
 package dev.ktblog.api.service
 
+import dev.ktblog.api.domain.Provider
 import java.io.Serializable
 
 /** What the session knows about the caller: internal id, provider and admin flag. Nothing personal. */

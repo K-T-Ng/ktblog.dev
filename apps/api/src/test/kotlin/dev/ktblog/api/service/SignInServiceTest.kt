@@ -3,6 +3,7 @@ package dev.ktblog.api.service
 import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
+import dev.ktblog.api.domain.Provider
 import dev.ktblog.api.repository.UserRepository
 import io.micrometer.observation.tck.TestObservationRegistry
 import io.micrometer.observation.tck.TestObservationRegistryAssert.assertThat
@@ -38,7 +39,9 @@ class SignInServiceTest {
 
     @Test
     fun `GitHub sign-in stores name and avatar, and the numeric id as the provider user id`() {
-        `when`(userRepository.upsert("github", "1001", "The Octocat", "https://avatars.example/1001")).thenReturn(7L)
+        `when`(
+            userRepository.upsert(Provider.GITHUB, "1001", "The Octocat", "https://avatars.example/1001"),
+        ).thenReturn(7L)
 
         val user =
             service.signIn(
@@ -56,7 +59,7 @@ class SignInServiceTest {
 
     @Test
     fun `GitHub display name falls back to login when name is missing or blank`() {
-        `when`(userRepository.upsert("github", "55", "octocat", null)).thenReturn(8L)
+        `when`(userRepository.upsert(Provider.GITHUB, "55", "octocat", null)).thenReturn(8L)
 
         val missing = service.signIn(Provider.GITHUB, mapOf("id" to 55, "login" to "octocat"))
         val blank = service.signIn(Provider.GITHUB, mapOf("id" to 55, "login" to "octocat", "name" to " "))
@@ -67,14 +70,14 @@ class SignInServiceTest {
 
     @Test
     fun `a GitHub id not on the allowlist is not admin`() {
-        `when`(userRepository.upsert("github", "55", "Someone", null)).thenReturn(9L)
+        `when`(userRepository.upsert(Provider.GITHUB, "55", "Someone", null)).thenReturn(9L)
 
         assertFalse(service.signIn(Provider.GITHUB, mapOf("id" to 55, "login" to "x", "name" to "Someone")).admin)
     }
 
     @Test
     fun `Google sign-in maps name, picture and sub and is never admin, even for an allowlisted id`() {
-        `when`(userRepository.upsert("google", "1001", "Gina", "https://pics.example/g")).thenReturn(10L)
+        `when`(userRepository.upsert(Provider.GOOGLE, "1001", "Gina", "https://pics.example/g")).thenReturn(10L)
 
         val user =
             service.signIn(
@@ -91,7 +94,7 @@ class SignInServiceTest {
 
     @Test
     fun `success records auth login tags and keeps the user id out of the low cardinality ones`() {
-        `when`(userRepository.upsert("github", "1001", "Octo", null)).thenReturn(7L)
+        `when`(userRepository.upsert(Provider.GITHUB, "1001", "Octo", null)).thenReturn(7L)
 
         service.signIn(Provider.GITHUB, mapOf("id" to 1001, "name" to "Octo"))
 
@@ -106,7 +109,7 @@ class SignInServiceTest {
 
     @Test
     fun `success logs one INFO line with the user id and no name or provider id`() {
-        `when`(userRepository.upsert("github", "1001", "Secret Name", null)).thenReturn(7L)
+        `when`(userRepository.upsert(Provider.GITHUB, "1001", "Secret Name", null)).thenReturn(7L)
 
         service.signIn(Provider.GITHUB, mapOf("id" to 1001, "name" to "Secret Name"))
 

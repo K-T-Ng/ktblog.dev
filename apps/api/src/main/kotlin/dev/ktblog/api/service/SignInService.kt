@@ -1,5 +1,6 @@
 package dev.ktblog.api.service
 
+import dev.ktblog.api.domain.Provider
 import dev.ktblog.api.repository.UserRepository
 import io.micrometer.observation.Observation
 import io.micrometer.observation.ObservationRegistry
@@ -53,7 +54,7 @@ class SignInService(
         val profile = profileOf(provider, attributes)
         val userId =
             userRepository.upsert(
-                provider.registrationId,
+                provider,
                 profile.providerUserId,
                 profile.displayName,
                 profile.avatarUrl,

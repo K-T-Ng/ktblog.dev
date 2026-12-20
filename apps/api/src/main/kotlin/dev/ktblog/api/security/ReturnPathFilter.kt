@@ -1,7 +1,7 @@
 package dev.ktblog.api.security
 
+import dev.ktblog.api.domain.Provider
 import dev.ktblog.api.exception.ProviderNotFoundException
-import dev.ktblog.api.service.Provider
 import dev.ktblog.api.service.ReturnPath
 import jakarta.servlet.FilterChain
 import jakarta.servlet.http.HttpServletRequest

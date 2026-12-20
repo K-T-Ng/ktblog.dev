@@ -1,5 +1,6 @@
 package dev.ktblog.api.repository
 
+import dev.ktblog.api.domain.Provider
 import dev.ktblog.api.entity.User
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
@@ -19,10 +20,18 @@ interface UserRepository : JpaRepository<User, Long> {
         """,
         nativeQuery = true,
     )
-    fun upsert(
+    fun upsertByRegistrationId(
         @Param("provider") provider: String,
         @Param("providerUserId") providerUserId: String,
         @Param("displayName") displayName: String,
         @Param("avatarUrl") avatarUrl: String?,
     ): Long
+
+    /** Same as [upsertByRegistrationId], taking the typed [provider]. */
+    fun upsert(
+        provider: Provider,
+        providerUserId: String,
+        displayName: String,
+        avatarUrl: String?,
+    ): Long = upsertByRegistrationId(provider.registrationId, providerUserId, displayName, avatarUrl)
 }
