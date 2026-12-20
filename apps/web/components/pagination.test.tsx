@@ -17,7 +17,8 @@ describe("Pagination", () => {
     );
 
     expect(html).toContain('href="/posts?page=1"');
-    expect(html).not.toContain("Newer posts");
+    expect(html).toContain("page 1 / 3");
+    expect(html).not.toContain(`rel="prev"`);
   });
 
   it("links back to the bare path from the second page", () => {
@@ -26,6 +27,6 @@ describe("Pagination", () => {
     );
 
     expect(html).toContain('href="/posts"');
-    expect(html).not.toContain("Older posts");
+    expect(html).not.toContain(`rel="next"`);
   });
 });
