@@ -61,7 +61,7 @@ describe("renderArticle", { timeout: 20_000 }, () => {
         "```kotlin\nval x = 1\nval y = 2\n```",
       );
 
-      expect(html).toContain('class="code-window"');
+      expect(html).toContain('<figure class="code-window">');
       expect(html).toContain('data-slot="code-window-lang"');
       expect(html).toMatch(/data-slot="code-window-lang"[^>]*>kotlin</);
       expect(html).toContain("data-copy");

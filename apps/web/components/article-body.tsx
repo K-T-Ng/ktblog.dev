@@ -2,13 +2,25 @@
 
 import { useRef } from "react";
 
-const COPIED_LABEL_MS = 1200;
+const FEEDBACK_MS = 1200;
 
 export function ArticleBody({ html }: { html: string }) {
   const timers = useRef(new WeakMap<HTMLElement, number>());
 
+  function showFeedback(button: HTMLElement, label: string) {
+    button.dataset.label ??= button.textContent;
+    button.textContent = label;
+    window.clearTimeout(timers.current.get(button));
+    timers.current.set(
+      button,
+      window.setTimeout(() => {
+        button.textContent = button.dataset.label ?? "";
+      }, FEEDBACK_MS),
+    );
+  }
+
   // One delegated listener serves every copy button inside the article.
-  function handleClick(event: React.MouseEvent<HTMLDivElement>) {
+  async function handleClick(event: React.MouseEvent<HTMLDivElement>) {
     const button = (event.target as HTMLElement).closest<HTMLElement>(
       "button[data-copy]",
     );
@@ -16,15 +28,12 @@ export function ArticleBody({ html }: { html: string }) {
     if (!button || !code) return;
 
     // Line numbers are CSS counters, so the text content has none.
-    void navigator.clipboard.writeText(code.textContent.replace(/\n$/, ""));
-    button.textContent = "copied ✓";
-    window.clearTimeout(timers.current.get(button));
-    timers.current.set(
-      button,
-      window.setTimeout(() => {
-        button.textContent = "copy";
-      }, COPIED_LABEL_MS),
-    );
+    try {
+      await navigator.clipboard.writeText(code.textContent.replace(/\n$/, ""));
+      showFeedback(button, "copied ✓");
+    } catch {
+      showFeedback(button, "copy failed");
+    }
   }
 
   return (

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ArticleBody } from "@/components/article-body";
+import { DateLabel } from "@/components/date-label";
 import { ArticleSkeleton } from "@/components/article-skeleton";
 import { fetchPost } from "@/lib/api/posts";
 import { renderArticle } from "@/lib/markdown";
@@ -35,16 +36,13 @@ async function PostArticle({
     notFound();
   }
   const { html, readingMinutes } = await renderArticle(post.body);
-  const published = new Date(post.publishedAt).toISOString().slice(0, 10);
 
   return (
-    // The layout column is max-w-3xl; break out to max-w-6xl, centred on it.
-    <article className="relative left-1/2 w-[min(72rem,100vw-2rem)] -translate-x-1/2">
+    <article>
       <p className="text-muted-foreground font-mono text-sm">
-        <time dateTime={post.publishedAt}>{published}</time> · {readingMinutes}{" "}
-        min read
+        <DateLabel isoDate={post.publishedAt} /> · {readingMinutes} min read
       </p>
-      <h1 className="font-heading mt-2 max-w-[70ch] text-3xl font-extrabold tracking-tight">
+      <h1 className="font-heading mt-2 max-w-[70ch] text-4xl leading-[1.05] font-extrabold tracking-tight sm:text-5xl">
         {post.title}
       </h1>
       <ArticleBody html={html} />

@@ -183,31 +183,20 @@
   outline-offset: 2px;
 }
 
-/* Shiki CSS-variable theme (spec 3.2): tokens follow .dark automatically */
+/* Shiki CSS-variable theme (spec 3.2): maps onto the theme tokens, so code
+   follows .dark with no duplicated colours */
 :root {
-  --shiki-foreground: #1f2133;
-  --shiki-background: transparent;
-  --shiki-token-constant: #8f5a00;
-  --shiki-token-string: #1b7a4b;
-  --shiki-token-comment: #7a7c92;
-  --shiki-token-keyword: #5546c8;
-  --shiki-token-parameter: #1f2133;
-  --shiki-token-function: #0b6aa8;
-  --shiki-token-string-expression: #1b7a4b;
-  --shiki-token-punctuation: #5e6078;
-  --shiki-token-link: #0b6aa8;
-}
-.dark {
-  --shiki-foreground: #ece8dc;
-  --shiki-token-constant: #ffc857;
-  --shiki-token-string: #9be3b0;
-  --shiki-token-comment: #7d84a6;
-  --shiki-token-keyword: #b4a7ff;
-  --shiki-token-parameter: #ece8dc;
-  --shiki-token-function: #8fd3ff;
-  --shiki-token-string-expression: #9be3b0;
-  --shiki-token-punctuation: #a3a6bd;
-  --shiki-token-link: #8fd3ff;
+  --shiki-foreground: var(--foreground);
+  --shiki-background: var(--code-bg);
+  --shiki-token-keyword: var(--secondary);
+  --shiki-token-string: var(--primary);
+  --shiki-token-string-expression: var(--primary);
+  --shiki-token-comment: var(--muted-foreground);
+  --shiki-token-function: var(--foreground);
+  --shiki-token-constant: var(--secondary);
+  --shiki-token-parameter: var(--secondary);
+  --shiki-token-punctuation: var(--muted-foreground);
+  --shiki-token-link: var(--primary);
 }
 
 /* Window frame shared by code blocks and (later) the table of contents */
@@ -220,7 +209,27 @@
   border-bottom: 1px solid var(--border);
 }
 
-.code-window {
+@utility window-dots {
+  display: flex;
+  gap: 0.375rem;
+}
+@utility window-dot {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 9999px;
+  border: 1px solid
+    color-mix(in oklab, var(--muted-foreground) 60%, transparent);
+}
+@utility window-dot-active {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+@utility window-label {
+  color: var(--muted-foreground);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+@utility code-window {
   margin-block: 1.5rem;
   overflow: hidden;
   border: 1px solid var(--border);
@@ -267,7 +276,19 @@
 }
 
 /* Heading anchors: shown on hover or keyboard focus */
-.prose :where(h2, h3):hover .heading-anchor,
-.prose :where(h2, h3) .heading-anchor:focus-visible {
+.heading-anchor {
+  margin-left: 0.5rem;
+  color: var(--primary);
+  text-decoration: none;
+  opacity: 0;
+}
+:is(h2, h3):hover .heading-anchor,
+.heading-anchor:focus-visible {
   opacity: 1;
+}
+.code-window .line span[style*="--shiki-token-function"] {
+  font-weight: 500;
+}
+.code-window .line span[style*="--shiki-token-comment"] {
+  font-style: italic;
 }

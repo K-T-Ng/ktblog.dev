@@ -10,6 +10,7 @@ import { unified, type Plugin } from "unified";
 import { visit } from "unist-util-visit";
 import { buttonVariants } from "@/components/ui/button";
 
+const COPY_LABEL = "copy";
 const WORDS_PER_MINUTE = 200;
 const NO_LINE_NUMBER_LANGUAGES = new Set(["text", "plaintext", "txt"]);
 
@@ -64,20 +65,10 @@ const addHeadingAnchors: Plugin<[], Root> = () => (tree) => {
       properties: {
         href: `#${node.properties.id}`,
         ariaLabel: "Link to section",
-        className: [
-          "heading-anchor",
-          "text-primary",
-          "ml-2",
-          "no-underline",
-          "opacity-0",
-          "hover:opacity-100",
-          "focus-visible:opacity-100",
-          "group-hover:opacity-100",
-        ],
+        className: ["heading-anchor"],
       },
       children: [{ type: "text", value: "#" }],
     });
-    node.properties.className = ["group"];
   });
 };
 
@@ -90,12 +81,7 @@ function dot(filled: boolean): Element {
     type: "element",
     tagName: "span",
     properties: {
-      className: [
-        "size-2.5",
-        "rounded-full",
-        "border",
-        filled ? "bg-primary border-primary" : "border-muted-foreground/60",
-      ],
+      className: ["window-dot", ...(filled ? ["window-dot-active"] : [])],
     },
     children: [],
   };
@@ -110,7 +96,7 @@ function codeWindow(pre: Element, language: string): Element {
       {
         type: "element",
         tagName: "span",
-        properties: { className: ["flex", "gap-1.5"], ariaHidden: "true" },
+        properties: { className: ["window-dots"], ariaHidden: "true" },
         children: [dot(false), dot(false), dot(true)],
       },
       {
@@ -118,7 +104,7 @@ function codeWindow(pre: Element, language: string): Element {
         tagName: "span",
         properties: {
           "data-slot": "code-window-lang",
-          className: ["text-muted-foreground", "font-mono", "text-xs"],
+          className: ["window-label"],
         },
         children: [text(language)],
       },
@@ -133,17 +119,33 @@ function codeWindow(pre: Element, language: string): Element {
             "ml-auto",
           ],
         },
-        children: [text("copy")],
+        children: [text(COPY_LABEL)],
       },
     ],
   };
   return {
     type: "element",
-    tagName: "div",
+    tagName: "figure",
     properties: { className: ["code-window"] },
     children: [bar, pre],
   };
 }
+
+// Shiki skips blocks without a language; they get the same frame.
+const wrapCodeWindows: Plugin<[], Root> = () => (tree) => {
+  visit(tree, "element", (node, index, parent) => {
+    if (node.tagName !== "pre" || !parent || index === undefined) return;
+    if (node.properties["data-language"] === undefined) {
+      node.properties["data-language"] = "text";
+      node.properties["data-line-numbers"] = "false";
+    }
+    parent.children[index] = codeWindow(
+      node,
+      String(node.properties["data-language"]),
+    );
+    return "skip";
+  });
+};
 
 export async function renderArticle(
   markdown: string,
@@ -171,21 +173,7 @@ export async function renderArticle(
         },
       ],
     })
-    .use(() => (tree: Root) => {
-      visit(tree, "element", (node, index, parent) => {
-        if (node.tagName !== "pre" || !parent || index === undefined) return;
-        // Shiki skips blocks without a language; give them the same frame.
-        if (node.properties["data-language"] === undefined) {
-          node.properties["data-language"] = "text";
-          node.properties["data-line-numbers"] = "false";
-        }
-        parent.children[index] = codeWindow(
-          node,
-          String(node.properties["data-language"]),
-        );
-        return "skip";
-      });
-    })
+    .use(wrapCodeWindows)
     .use(rehypeStringify)
     .process(markdown);
 

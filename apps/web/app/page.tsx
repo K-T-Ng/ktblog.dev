@@ -3,7 +3,7 @@ import { ApiHealth } from "@/components/api-health";
 
 export default function HomePage() {
   return (
-    <section>
+    <section className="max-w-3xl">
       <h1 className="font-heading text-3xl font-extrabold tracking-tight">
         ktblog.dev
       </h1>
