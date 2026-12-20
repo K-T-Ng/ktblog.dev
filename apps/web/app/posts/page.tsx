@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { DateLabel } from "@/components/date-label";
+import { EmptyState } from "@/components/empty-state";
 import { Pagination } from "@/components/pagination";
+import { PostListItem } from "@/components/post-list-item";
+import { PostListSkeleton } from "@/components/post-list-skeleton";
 import { fetchPostPage } from "@/lib/api/posts";
 import { isPageNumberAllowed, parsePageNumber } from "@/lib/page-number";
 
@@ -29,23 +30,17 @@ async function PostList({
   }
 
   if (items.length === 0) {
-    return <p className="text-muted-foreground mt-6">No posts yet.</p>;
+    return (
+      <EmptyState>No posts yet. The author is probably napping.</EmptyState>
+    );
   }
 
   return (
     <>
-      <ul className="mt-6 space-y-8">
+      <ul className="mt-6 divide-y border-y">
         {items.map((post) => (
           <li key={post.slug}>
-            <article>
-              <h2 className="font-heading text-xl font-bold">
-                <Link href={`/posts/${post.slug}`} className="hover:underline">
-                  {post.title}
-                </Link>
-              </h2>
-              <DateLabel isoDate={post.publishedAt} />
-              <p className="mt-2">{post.summary}</p>
-            </article>
+            <PostListItem post={post} />
           </li>
         ))}
       </ul>
@@ -57,10 +52,11 @@ async function PostList({
 export default function PostsPage({ searchParams }: PageProps<"/posts">) {
   return (
     <section>
-      <h1 className="font-heading text-3xl font-extrabold tracking-tight">
+      <p className="text-muted-foreground font-mono text-sm">~/posts</p>
+      <h1 className="font-heading text-4xl font-extrabold tracking-tight md:text-5xl">
         Posts
       </h1>
-      <Suspense fallback={<p className="mt-6">Loading posts…</p>}>
+      <Suspense fallback={<PostListSkeleton count={5} />}>
         <PostList searchParams={searchParams} />
       </Suspense>
     </section>
