@@ -49,6 +49,7 @@ class SecurityRulesTest(
         assertThat(response).hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON)
         assertThat(response).bodyJson().extractingPath("$.status").isEqualTo(401)
         assertThat(response).bodyJson().extractingPath("$.title").isEqualTo("Unauthorized")
+        assertThat(response).bodyJson().extractingPath("$.instance").isEqualTo("/api/probe")
         assertThat(response).headers().doesNotContainHeader(HttpHeaders.WWW_AUTHENTICATE)
     }
 
@@ -88,5 +89,6 @@ class SecurityRulesTest(
         assertThat(response).hasStatus(403)
         assertThat(response).hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON)
         assertThat(response).bodyJson().extractingPath("$.detail").isEqualTo("Invalid CSRF token")
+        assertThat(response).bodyJson().extractingPath("$.instance").isEqualTo("/api/probe")
     }
 }

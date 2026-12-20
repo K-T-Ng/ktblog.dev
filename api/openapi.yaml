@@ -110,12 +110,6 @@ paths:
       tags:
       - auth-controller
       operationId: getCsrfToken
-      parameters:
-      - name: token
-        in: query
-        required: true
-        schema:
-          $ref: "#/components/schemas/CsrfToken"
       responses:
         "200":
           description: OK
@@ -248,15 +242,6 @@ components:
       required:
       - databaseReachable
       - status
-    CsrfToken:
-      type: object
-      properties:
-        parameterName:
-          type: string
-        token:
-          type: string
-        headerName:
-          type: string
     CsrfTokenResponse:
       type: object
       properties:

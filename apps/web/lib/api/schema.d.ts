@@ -153,11 +153,6 @@ export interface components {
             status: "UP" | "DEGRADED";
             databaseReachable: boolean;
         };
-        CsrfToken: {
-            parameterName?: string;
-            token?: string;
-            headerName?: string;
-        };
         CsrfTokenResponse: {
             headerName: string;
             token: string;
@@ -279,9 +274,7 @@ export interface operations {
     };
     getCsrfToken: {
         parameters: {
-            query: {
-                token: components["schemas"]["CsrfToken"];
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;

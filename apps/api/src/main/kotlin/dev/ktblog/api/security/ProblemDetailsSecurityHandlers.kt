@@ -11,6 +11,7 @@ import org.springframework.security.web.AuthenticationEntryPoint
 import org.springframework.security.web.access.AccessDeniedHandler
 import org.springframework.security.web.csrf.CsrfException
 import tools.jackson.databind.json.JsonMapper
+import java.net.URI
 
 /**
  * Renders 401 and 403 as RFC 9457 Problem Details, like `ProblemDetailsAdvice`.
@@ -24,25 +25,29 @@ class ProblemDetailsSecurityHandlers(
         request: HttpServletRequest,
         response: HttpServletResponse,
         authException: AuthenticationException,
-    ) = write(response, HttpStatus.UNAUTHORIZED, "Authentication required")
+    ) = write(request, response, HttpStatus.UNAUTHORIZED, "Authentication required")
 
     override fun handle(
         request: HttpServletRequest,
         response: HttpServletResponse,
         accessDeniedException: AccessDeniedException,
     ) = write(
+        request,
         response,
         HttpStatus.FORBIDDEN,
         if (accessDeniedException is CsrfException) "Invalid CSRF token" else "Access denied",
     )
 
     private fun write(
+        request: HttpServletRequest,
         response: HttpServletResponse,
         status: HttpStatus,
         detail: String,
     ) {
         response.status = status.value()
         response.contentType = MediaType.APPLICATION_PROBLEM_JSON_VALUE
-        response.writer.write(jsonMapper.writeValueAsString(ProblemDetail.forStatusAndDetail(status, detail)))
+        val problem = ProblemDetail.forStatusAndDetail(status, detail)
+        problem.instance = URI.create(request.requestURI)
+        response.writer.write(jsonMapper.writeValueAsString(problem))
     }
 }
