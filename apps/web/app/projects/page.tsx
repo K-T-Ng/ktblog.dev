@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { EmptyState } from "@/components/empty-state";
+import { ProjectCard } from "@/components/project-card";
+import { ProjectGridSkeleton } from "@/components/project-grid-skeleton";
 import { fetchProjects } from "@/lib/api/projects";
 
 export const metadata: Metadata = {
@@ -14,47 +17,16 @@ async function ProjectList() {
   const projects = await fetchProjects();
 
   if (projects.length === 0) {
-    return <p className="text-muted-foreground mt-6">No projects yet.</p>;
+    return (
+      <EmptyState>No projects yet. Something is brewing at 2 a.m.</EmptyState>
+    );
   }
 
   return (
-    <ul className="mt-6 space-y-8">
+    <ul className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
       {projects.map((project) => (
         <li key={project.name}>
-          <article>
-            <h2 className="font-heading text-xl font-bold">{project.name}</h2>
-            <p className="mt-2">{project.summary}</p>
-            <p className="text-muted-foreground mt-2 text-sm">
-              {project.description}
-            </p>
-            {project.techTags.length > 0 && (
-              <ul
-                aria-label="Technologies"
-                className="mt-2 flex flex-wrap gap-2 text-xs"
-              >
-                {project.techTags.map((tag) => (
-                  <li key={tag} className="rounded-md border px-2 py-0.5">
-                    {tag}
-                  </li>
-                ))}
-              </ul>
-            )}
-            {project.links.length > 0 && (
-              <ul className="mt-2 space-y-1 text-sm">
-                {project.links.map((link) => (
-                  <li key={link}>
-                    <a
-                      href={link}
-                      rel="noopener noreferrer"
-                      className="hover:underline"
-                    >
-                      {link}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </article>
+          <ProjectCard project={project} />
         </li>
       ))}
     </ul>
@@ -64,10 +36,11 @@ async function ProjectList() {
 export default function ProjectsPage() {
   return (
     <section>
-      <h1 className="font-heading text-3xl font-extrabold tracking-tight">
+      <p className="text-muted-foreground font-mono text-sm">~/projects</p>
+      <h1 className="font-heading text-4xl font-extrabold tracking-tight md:text-5xl">
         Projects
       </h1>
-      <Suspense fallback={<p className="mt-6">Loading projects…</p>}>
+      <Suspense fallback={<ProjectGridSkeleton count={4} />}>
         <ProjectList />
       </Suspense>
     </section>
