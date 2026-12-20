@@ -11,7 +11,7 @@ interface UserRepository : JpaRepository<User, Long> {
     @Query(
         value = """
             INSERT INTO users (provider, provider_user_id, display_name, avatar_url)
-            VALUES (:provider, :providerUserId, :displayName, :avatarUrl)
+            VALUES (:#{#provider.registrationId}, :providerUserId, :displayName, :avatarUrl)
             ON CONFLICT (provider, provider_user_id) DO UPDATE
             SET display_name = EXCLUDED.display_name,
                 avatar_url = EXCLUDED.avatar_url,
@@ -20,18 +20,10 @@ interface UserRepository : JpaRepository<User, Long> {
         """,
         nativeQuery = true,
     )
-    fun upsertByRegistrationId(
-        @Param("provider") provider: String,
+    fun upsert(
+        @Param("provider") provider: Provider,
         @Param("providerUserId") providerUserId: String,
         @Param("displayName") displayName: String,
         @Param("avatarUrl") avatarUrl: String?,
     ): Long
-
-    /** Same as [upsertByRegistrationId], taking the typed [provider]. */
-    fun upsert(
-        provider: Provider,
-        providerUserId: String,
-        displayName: String,
-        avatarUrl: String?,
-    ): Long = upsertByRegistrationId(provider.registrationId, providerUserId, displayName, avatarUrl)
 }
