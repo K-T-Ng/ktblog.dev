@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import { ThemeMenu } from "@/components/theme-menu";
+
 const NAV_LINKS = [
   { href: "/", label: "Home" },
   { href: "/posts", label: "Posts" },
@@ -14,17 +16,20 @@ export function SiteHeader() {
         <Link href="/" className="font-heading font-extrabold">
           ktblog.dev
         </Link>
-        <nav aria-label="Main">
-          <ul className="flex gap-4 text-sm">
-            {NAV_LINKS.map(({ href, label }) => (
-              <li key={href}>
-                <Link href={href} className="hover:underline">
-                  {label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
+        <div className="flex items-center gap-4">
+          <nav aria-label="Main">
+            <ul className="flex gap-4 text-sm">
+              {NAV_LINKS.map(({ href, label }) => (
+                <li key={href}>
+                  <Link href={href} className="hover:underline">
+                    {label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          <ThemeMenu />
+        </div>
       </div>
     </header>
   );

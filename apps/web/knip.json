@@ -1,4 +1,5 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "ignore": ["lib/utils.ts"]
+  "ignore": ["lib/utils.ts"],
+  "ignoreIssues": { "components/ui/**": ["exports"] }
 }
