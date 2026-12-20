@@ -336,3 +336,30 @@
 .code-window .line span[style*="--shiki-token-comment"] {
   font-style: italic;
 }
+
+/* Home intro: CSS-only motion (switched off with motion-reduce:animate-none) */
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 0.2;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.4);
+  }
+}
+@keyframes blink {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+@theme inline {
+  --animate-twinkle: twinkle 3.6s ease-in-out infinite;
+  --animate-blink: blink 1.1s step-end infinite;
+}

@@ -1,19 +1,19 @@
 import { Suspense } from "react";
-import { ApiHealth } from "@/components/api-health";
+import { FeaturedProjects, LatestPosts } from "@/components/home-sections";
+import { IntroBand } from "@/components/intro-band";
+import { PostListSkeleton } from "@/components/post-list-skeleton";
+import { ProjectGridSkeleton } from "@/components/project-grid-skeleton";
 
 export default function HomePage() {
   return (
-    <section className="max-w-3xl">
-      <h1 className="font-heading text-3xl font-extrabold tracking-tight">
-        ktblog.dev
-      </h1>
-      <p className="text-muted-foreground mt-4">
-        Posts and projects coming soon.
-      </p>
-      <h2 className="font-heading mt-8 text-xl font-bold">API health</h2>
-      <Suspense fallback={<p className="mt-2">Checking API…</p>}>
-        <ApiHealth />
+    <>
+      <IntroBand />
+      <Suspense fallback={<PostListSkeleton count={3} />}>
+        <LatestPosts />
       </Suspense>
-    </section>
+      <Suspense fallback={<ProjectGridSkeleton count={2} />}>
+        <FeaturedProjects />
+      </Suspense>
+    </>
   );
 }

@@ -8,12 +8,15 @@ export type PostSummary = components["schemas"]["PostSummaryResponse"];
 
 export const POST_REVALIDATE_SECONDS = 300;
 
-export async function fetchPostPage(page: number): Promise<PostPage> {
+export async function fetchPostPage(
+  page: number,
+  size?: number,
+): Promise<PostPage> {
   "use cache";
   cacheLife({ revalidate: POST_REVALIDATE_SECONDS });
 
   const { data } = await createApiClient().GET("/api/posts", {
-    params: { query: { page } },
+    params: { query: { page, size } },
   });
   if (!data) {
     throw new Error("Failed to load posts");

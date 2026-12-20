@@ -33,6 +33,18 @@ describe("posts api", () => {
     expect(request.url).toBe("http://example.test:9000/api/posts?page=2");
   });
 
+  it("requests a custom page size when given", async () => {
+    const page = { items: [], page: 0, size: 5, totalItems: 0, totalPages: 0 };
+    const fetchMock = vi.fn().mockResolvedValue(Response.json(page));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await fetchPostPage(0, 5);
+    const request: Request = fetchMock.mock.calls[0][0];
+    expect(request.url).toBe(
+      "http://example.test:9000/api/posts?page=0&size=5",
+    );
+  });
+
   it("throws when the list request fails", async () => {
     vi.stubGlobal(
       "fetch",
