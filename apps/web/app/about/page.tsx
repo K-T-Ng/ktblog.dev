@@ -9,7 +9,9 @@ export const metadata: Metadata = {
 export default function AboutPage() {
   return (
     <section>
-      <h1 className="text-3xl font-semibold tracking-tight">About</h1>
+      <h1 className="font-heading text-3xl font-extrabold tracking-tight">
+        About
+      </h1>
       <p className="mt-6">
         Hi, I&apos;m K-T-Ng, a backend engineer who writes about software and
         builds side projects. This blog is one of them.
