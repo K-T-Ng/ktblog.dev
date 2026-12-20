@@ -31,8 +31,10 @@ export function NavList({ pathname }: { pathname: string | null }) {
                 href={href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "hover:text-foreground rounded-md px-3 py-2 transition-colors",
-                  active ? "text-primary" : "text-muted-foreground",
+                  "rounded-md px-3 py-2 transition-colors",
+                  active
+                    ? "text-primary"
+                    : "text-muted-foreground hover:text-foreground",
                 )}
               >
                 {label}
