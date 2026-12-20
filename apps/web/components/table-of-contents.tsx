@@ -26,8 +26,15 @@ function useActiveHeading(ids: string[]) {
       .filter((element) => element !== null);
     const observer = new IntersectionObserver(
       (entries) => {
-        const visible = entries.find((entry) => entry.isIntersecting);
-        if (visible) setActiveId(visible.target.id);
+        const ids = key.split("\n");
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            setActiveId(entry.target.id);
+          } else if (entry.boundingClientRect.top > 0) {
+            // Left the reading zone downwards: the reader is back in the previous section.
+            setActiveId(ids[ids.indexOf(entry.target.id) - 1] ?? null);
+          }
+        }
       },
       { rootMargin: READING_ZONE },
     );
@@ -91,7 +98,10 @@ export function TableOfContents({ headings }: { headings: ArticleHeading[] }) {
 
   return (
     <>
-      <WindowFrame title={TITLE} className="sticky top-24 hidden lg:block">
+      <WindowFrame
+        title={TITLE}
+        className="sticky top-24 hidden max-h-[calc(100vh-8rem)] overflow-y-auto lg:block"
+      >
         {list}
       </WindowFrame>
       <Collapsible className="border-border bg-card overflow-hidden rounded-[var(--radius)] border lg:hidden">
