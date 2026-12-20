@@ -17,7 +17,7 @@ export function SiteHeader() {
             <Moon
               aria-hidden="true"
               fill="currentColor"
-              className="text-primary size-5 transition-transform group-hover:scale-110 group-hover:-rotate-[24deg] motion-reduce:transition-none motion-reduce:group-hover:transform-none"
+              className="text-primary size-5 transition-transform motion-safe:group-hover:scale-110 motion-safe:group-hover:-rotate-[24deg]"
             />
             <span>
               ktblog<span className="text-primary">.dev</span>
