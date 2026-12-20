@@ -10,7 +10,7 @@ import jakarta.servlet.http.HttpServletRequest
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.security.core.annotation.AuthenticationPrincipal
-import org.springframework.security.web.csrf.CsrfToken
+import org.springframework.security.web.csrf.DeferredCsrfToken
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestMapping
@@ -30,9 +30,13 @@ class AuthController(
 
     @GetMapping("/csrf", produces = [MediaType.APPLICATION_JSON_VALUE])
     @Operation(operationId = "getCsrfToken")
-    fun csrf(
-        @Parameter(hidden = true) token: CsrfToken,
-    ): CsrfTokenResponse = CsrfTokenResponse(token.headerName, token.token)
+    fun csrf(request: HttpServletRequest): CsrfTokenResponse {
+        // The CsrfToken controller argument is XOR-masked, but the X-XSRF-TOKEN header is compared as a raw value
+        // (SpaCsrfTokenRequestHandler), so hand out the raw token, the same value as the XSRF-TOKEN cookie.
+        val deferred = request.getAttribute(DeferredCsrfToken::class.java.name) as DeferredCsrfToken
+        val token = deferred.get()
+        return CsrfTokenResponse(token.headerName, token.token)
+    }
 
     @PostMapping("/logout")
     @ResponseStatus(HttpStatus.NO_CONTENT)
