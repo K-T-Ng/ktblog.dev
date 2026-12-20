@@ -13,6 +13,24 @@ spring:
     change-log: classpath:db/changelog/db.changelog-master.yaml
     # Changesets tagged `dev` (sample data) only run where SPRING_LIQUIBASE_CONTEXTS=dev.
     contexts: prod
+  session:
+    timeout: 30d
+    jdbc:
+      # The tables come from Liquibase (0006-create-spring-session.sql).
+      initialize-schema: never
+server:
+  # Behind Caddy/Cloudflare: build redirect URLs from X-Forwarded-* (https://ktblog.dev).
+  forward-headers-strategy: framework
+  servlet:
+    session:
+      cookie:
+        name: SESSION
+        http-only: true
+        secure: true
+        same-site: lax
+        path: /
+        # 400 days, the longest a browser keeps a cookie; the server expires idle sessions after 30 days.
+        max-age: 400d
 logging:
   structured:
     format:

@@ -5,6 +5,14 @@ info:
 servers:
 - url: /
 paths:
+  /api/auth/logout:
+    post:
+      tags:
+      - auth-controller
+      operationId: deleteSession
+      responses:
+        "204":
+          description: No Content
   /api/projects:
     get:
       tags:
@@ -97,6 +105,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthResponse"
+  /api/auth/csrf:
+    get:
+      tags:
+      - auth-controller
+      operationId: getCsrfToken
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CsrfTokenResponse"
 components:
   schemas:
     ProjectPage:
@@ -222,3 +242,13 @@ components:
       required:
       - databaseReachable
       - status
+    CsrfTokenResponse:
+      type: object
+      properties:
+        headerName:
+          type: string
+        token:
+          type: string
+      required:
+      - headerName
+      - token
