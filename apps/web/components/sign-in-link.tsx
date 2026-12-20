@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 
 export function SignInLink() {
   const pathname = usePathname();
@@ -11,12 +11,11 @@ export function SignInLink() {
   const next = search ? `${pathname}?${search}` : pathname;
 
   return (
-    <Button
-      variant="outline"
-      size="sm"
-      render={<Link href={`/login?next=${encodeURIComponent(next)}`} />}
+    <Link
+      href={`/login?next=${encodeURIComponent(next)}`}
+      className={buttonVariants({ variant: "outline", size: "sm" })}
     >
       Sign in
-    </Button>
+    </Link>
   );
 }
