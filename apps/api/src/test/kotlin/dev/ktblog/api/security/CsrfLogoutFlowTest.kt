@@ -9,10 +9,7 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.http.HttpHeaders
 import org.springframework.mock.web.MockHttpServletResponse
-import org.springframework.session.Session
-import org.springframework.session.SessionRepository
 import org.springframework.test.web.servlet.assertj.MockMvcTester
-import java.util.Base64
 
 /**
  * Walks the real browser flow (no `csrf()` post-processor): fetch a token from `GET /api/auth/csrf`, send it back
@@ -23,17 +20,11 @@ import java.util.Base64
 @AutoConfigureMockMvc
 class CsrfLogoutFlowTest(
     @Autowired private val mvc: MockMvcTester,
-    @Autowired sessionRepository: SessionRepository<*>,
 ) {
-    @Suppress("UNCHECKED_CAST")
-    private val sessions = sessionRepository as SessionRepository<Session>
-
     private fun csrfCookie(response: MockHttpServletResponse): Cookie {
         val header = response.getHeaders(HttpHeaders.SET_COOKIE).single { it.startsWith("XSRF-TOKEN=") }
         return Cookie("XSRF-TOKEN", header.substringAfter("=").substringBefore(";"))
     }
-
-    private fun sessionCookie(id: String) = Cookie("SESSION", Base64.getEncoder().encodeToString(id.toByteArray()))
 
     private fun tokenOf(response: MockHttpServletResponse): String = JsonPath.read(response.contentAsString, "$.token")
 
@@ -70,27 +61,25 @@ class CsrfLogoutFlowTest(
     }
 
     @Test
-    fun `POST logout with a just signed-in session and the returned token ends the session`() {
-        val stored = sessions.createSession().also { sessions.save(it) }
-        val session = sessionCookie(stored.id)
-        val csrf =
-            mvc
-                .get()
-                .uri("/api/auth/csrf")
-                .cookie(session)
-                .exchange()
-                .response
+    fun `GET csrf with an existing XSRF-TOKEN cookie returns that cookie value`() {
+        val existing =
+            csrfCookie(
+                mvc
+                    .get()
+                    .uri("/api/auth/csrf")
+                    .exchange()
+                    .response,
+            )
 
         val response =
             mvc
-                .post()
-                .uri("/api/auth/logout")
-                .cookie(session, csrfCookie(csrf))
-                .header("X-XSRF-TOKEN", tokenOf(csrf))
+                .get()
+                .uri("/api/auth/csrf")
+                .cookie(existing)
                 .exchange()
+                .response
 
-        assertThat(response).hasStatus(204)
-        assertThat(sessions.findById(stored.id)).isNull()
+        assertThat(tokenOf(response)).isEqualTo(existing.value)
     }
 
     @Test

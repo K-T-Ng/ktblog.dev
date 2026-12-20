@@ -33,7 +33,9 @@ class AuthController(
     fun csrf(request: HttpServletRequest): CsrfTokenResponse {
         // The CsrfToken controller argument is XOR-masked, but the X-XSRF-TOKEN header is compared as a raw value
         // (SpaCsrfTokenRequestHandler), so hand out the raw token, the same value as the XSRF-TOKEN cookie.
-        val deferred = request.getAttribute(DeferredCsrfToken::class.java.name) as DeferredCsrfToken
+        val deferred =
+            request.getAttribute(DeferredCsrfToken::class.java.name) as? DeferredCsrfToken
+                ?: error("CsrfFilter did not run: no DeferredCsrfToken request attribute")
         val token = deferred.get()
         return CsrfTokenResponse(token.headerName, token.token)
     }
