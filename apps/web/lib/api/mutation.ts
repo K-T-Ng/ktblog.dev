@@ -1,0 +1,61 @@
+import type { components } from "./schema";
+
+const CSRF_COOKIE = "XSRF-TOKEN";
+const CSRF_HEADER = "X-XSRF-TOKEN";
+const CSRF_REJECTION_DETAIL = "Invalid CSRF token";
+
+function readCsrfCookie(): string | null {
+  const entry = document.cookie
+    .split("; ")
+    .find((part) => part.startsWith(`${CSRF_COOKIE}=`));
+  return entry ? decodeURIComponent(entry.slice(CSRF_COOKIE.length + 1)) : null;
+}
+
+async function fetchCsrfToken(): Promise<string> {
+  const response = await fetch("/api/auth/csrf", {
+    credentials: "same-origin",
+  });
+  if (!response.ok) {
+    throw new Error(`GET /api/auth/csrf answered ${response.status}`);
+  }
+  const body =
+    (await response.json()) as components["schemas"]["CsrfTokenResponse"];
+  return body.token;
+}
+
+type MutationInit = {
+  method: "POST" | "PUT" | "PATCH" | "DELETE";
+  body?: unknown;
+};
+
+function send(path: string, init: MutationInit, token: string) {
+  const headers = new Headers({ [CSRF_HEADER]: token });
+  if (init.body !== undefined) headers.set("Content-Type", "application/json");
+  return fetch(path, {
+    method: init.method,
+    headers,
+    body: init.body === undefined ? undefined : JSON.stringify(init.body),
+    credentials: "same-origin",
+  });
+}
+
+async function isCsrfRejection(response: Response): Promise<boolean> {
+  if (response.status !== 403) return false;
+  try {
+    const problem = (await response.clone().json()) as { detail?: string };
+    return problem.detail === CSRF_REJECTION_DETAIL;
+  } catch {
+    return false;
+  }
+}
+
+/** Browser call for a state-changing same-origin API request; adds the CSRF token and retries once when the API rejects it as a CSRF failure. */
+export async function apiMutation(
+  path: `/api/${string}`,
+  init: MutationInit,
+): Promise<Response> {
+  const token = readCsrfCookie() ?? (await fetchCsrfToken());
+  const response = await send(path, init, token);
+  if (!(await isCsrfRejection(response))) return response;
+  return send(path, init, await fetchCsrfToken());
+}
