@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { ArticleBody } from "@/components/article-body";
 import { DateLabel } from "@/components/date-label";
 import { ArticleSkeleton } from "@/components/article-skeleton";
+import { TableOfContents } from "@/components/table-of-contents";
 import { fetchPost } from "@/lib/api/posts";
 import { renderArticle } from "@/lib/markdown";
 
@@ -35,7 +36,7 @@ async function PostArticle({
   if (!post) {
     notFound();
   }
-  const { html, readingMinutes } = await renderArticle(post.body);
+  const { html, headings, readingMinutes } = await renderArticle(post.body);
 
   return (
     <article>
@@ -45,7 +46,12 @@ async function PostArticle({
       <h1 className="font-heading mt-2 max-w-[70ch] text-4xl leading-[1.05] font-extrabold tracking-tight sm:text-5xl">
         {post.title}
       </h1>
-      <ArticleBody html={html} />
+      <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1fr)_15rem] lg:gap-10">
+        <aside className="lg:col-start-2 lg:row-start-1">
+          <TableOfContents headings={headings} />
+        </aside>
+        <ArticleBody html={html} />
+      </div>
     </article>
   );
 }
