@@ -51,6 +51,9 @@ Required variables have no default; a missing value fails startup. `infra/compos
 | `DATABASE_URL` | `api` | JDBC URL of PostgreSQL |
 | `DATABASE_USERNAME` | `api` | Database user |
 | `DATABASE_PASSWORD` | `api` | Database password |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | `api` | GitHub OAuth App credentials for sign-in. Required; `infra/compose.dev.yaml` falls back to a placeholder (sign-in then fails) |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | `api` | Google OAuth client credentials for sign-in. Required; same dev placeholder |
+| `ADMIN_GITHUB_USER_IDS` | `api` | Comma-separated numeric GitHub user ids that are admin. Required; set an id nobody uses rather than leaving it empty |
 | `SPRING_LIQUIBASE_CONTEXTS` | `api` | Optional; Liquibase contexts to run, default `prod`. `infra/compose.dev.yaml` sets `dev`, which also loads sample posts and projects |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | `web`, `api` | Base OTLP/HTTP endpoint of the OpenTelemetry Collector, e.g. `http://otel-collector:4318`. The SDKs append `/v1/traces` (and, in `api`, `/v1/metrics` and `/v1/logs`). Checked at startup in `web` by `apps/web/instrumentation.ts`. |
 | `OTEL_SERVICE_NAME` | `web`, `api` | Sets the `service.name` resource attribute, e.g. `ktblog-web`. Optional in `api` (defaults to `spring.application.name`, `ktblog-api`); `web` has no default, so compose sets it. |

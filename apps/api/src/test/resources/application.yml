@@ -1,10 +1,22 @@
 spring:
+  config:
+    import: classpath:oauth2-clients.yml
   datasource:
     url: ${TEST_DATABASE_URL}
     username: ${TEST_DATABASE_USERNAME}
     password: ${TEST_DATABASE_PASSWORD}
   liquibase:
     contexts: test
+  security:
+    oauth2:
+      client:
+        registration:
+          github:
+            client-id: test-github-client
+            client-secret: test-github-secret
+          google:
+            client-id: test-google-client
+            client-secret: test-google-secret
 logging:
   structured:
     format:
@@ -26,3 +38,6 @@ management:
       export:
         otlp:
           enabled: false
+ktblog:
+  auth:
+    admin-github-user-ids: "1001,1002"
