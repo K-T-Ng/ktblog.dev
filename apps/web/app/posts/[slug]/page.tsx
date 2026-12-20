@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { DateLabel } from "@/components/date-label";
+import { ArticleBody } from "@/components/article-body";
+import { ArticleSkeleton } from "@/components/article-skeleton";
 import { fetchPost } from "@/lib/api/posts";
-import { renderMarkdown } from "@/lib/markdown";
+import { renderArticle } from "@/lib/markdown";
 
 export async function generateMetadata({
   params,
@@ -33,25 +34,27 @@ async function PostArticle({
   if (!post) {
     notFound();
   }
-  const bodyHtml = await renderMarkdown(post.body);
+  const { html, readingMinutes } = await renderArticle(post.body);
+  const published = new Date(post.publishedAt).toISOString().slice(0, 10);
 
   return (
-    <article>
-      <h1 className="font-heading text-3xl font-extrabold tracking-tight">
+    // The layout column is max-w-3xl; break out to max-w-6xl, centred on it.
+    <article className="relative left-1/2 w-[min(72rem,100vw-2rem)] -translate-x-1/2">
+      <p className="text-muted-foreground font-mono text-sm">
+        <time dateTime={post.publishedAt}>{published}</time> · {readingMinutes}{" "}
+        min read
+      </p>
+      <h1 className="font-heading mt-2 max-w-[70ch] text-3xl font-extrabold tracking-tight">
         {post.title}
       </h1>
-      <DateLabel isoDate={post.publishedAt} />
-      <div
-        className="prose dark:prose-invert mt-8 max-w-none"
-        dangerouslySetInnerHTML={{ __html: bodyHtml }}
-      />
+      <ArticleBody html={html} />
     </article>
   );
 }
 
 export default function PostDetailPage({ params }: PageProps<"/posts/[slug]">) {
   return (
-    <Suspense fallback={<p>Loading post…</p>}>
+    <Suspense fallback={<ArticleSkeleton />}>
       <PostArticle params={params} />
     </Suspense>
   );
