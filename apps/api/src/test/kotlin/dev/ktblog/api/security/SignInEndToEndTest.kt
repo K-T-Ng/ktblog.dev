@@ -1,5 +1,6 @@
 package dev.ktblog.api.security
 
+import com.jayway.jsonpath.JsonPath
 import com.sun.net.httpserver.HttpServer
 import dev.ktblog.api.repository.UserRepository
 import jakarta.servlet.http.Cookie
@@ -94,6 +95,51 @@ class SignInEndToEndTest(
         assertThat(me).bodyJson().extractingPath("$.provider").isEqualTo("github")
         assertThat(me).bodyJson().extractingPath("$.admin").isEqualTo(true)
         assertThat(me).bodyJson().doesNotHavePath("$.providerUserId")
+    }
+
+    @Test
+    fun `a signed-in user can sign out with the token from GET csrf`() {
+        val (session, state) = startSignIn("/")
+        val callback =
+            mvc
+                .get()
+                .uri("/api/auth/callback/github?code=abc&state=$state")
+                .cookie(session)
+                .exchange()
+        val signedIn = requireNotNull(callback.response.getCookie("SESSION"))
+        assertThat(
+            mvc
+                .get()
+                .uri("/api/auth/me")
+                .cookie(signedIn)
+                .exchange(),
+        ).hasStatusOk()
+
+        val csrf =
+            mvc
+                .get()
+                .uri("/api/auth/csrf")
+                .cookie(signedIn)
+                .exchange()
+                .response
+        val token = JsonPath.read<String>(csrf.contentAsString, "$.token")
+        val csrfCookie = requireNotNull(csrf.getCookie("XSRF-TOKEN"))
+        val logout =
+            mvc
+                .post()
+                .uri("/api/auth/logout")
+                .cookie(signedIn, csrfCookie)
+                .header("X-XSRF-TOKEN", token)
+                .exchange()
+
+        assertThat(logout).hasStatus(204)
+        assertThat(
+            mvc
+                .get()
+                .uri("/api/auth/me")
+                .cookie(signedIn)
+                .exchange(),
+        ).hasStatus(401)
     }
 
     @Test

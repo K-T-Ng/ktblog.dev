@@ -10,7 +10,8 @@ import java.util.function.Supplier
 
 /**
  * Single-page-app handler from the Spring Security reference: the token is BREACH-protected when rendered
- * through the request attribute, but the raw cookie value sent in the header is accepted.
+ * through the request attribute, but the raw cookie value sent in the header is accepted. For that reason
+ * `GET /api/auth/csrf` deliberately returns the raw token, not the masked one.
  */
 class SpaCsrfTokenRequestHandler : CsrfTokenRequestHandler {
     private val plain = CsrfTokenRequestAttributeHandler()
