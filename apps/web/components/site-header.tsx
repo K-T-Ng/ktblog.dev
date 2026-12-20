@@ -12,7 +12,7 @@ const NAV_LINKS = [
 export function SiteHeader() {
   return (
     <header className="border-b">
-      <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-4">
+      <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4">
         <Link href="/" className="font-heading font-extrabold">
           ktblog.dev
         </Link>

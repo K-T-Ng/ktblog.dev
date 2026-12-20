@@ -51,7 +51,7 @@ async function PostList({
 
 export default function PostsPage({ searchParams }: PageProps<"/posts">) {
   return (
-    <section>
+    <section className="max-w-3xl">
       <p className="text-muted-foreground font-mono text-sm">~/posts</p>
       <h1 className="font-heading text-4xl font-extrabold tracking-tight md:text-5xl">
         Posts

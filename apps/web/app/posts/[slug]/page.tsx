@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { ArticleBody } from "@/components/article-body";
 import { DateLabel } from "@/components/date-label";
+import { ArticleSkeleton } from "@/components/article-skeleton";
 import { fetchPost } from "@/lib/api/posts";
-import { renderMarkdown } from "@/lib/markdown";
+import { renderArticle } from "@/lib/markdown";
 
 export async function generateMetadata({
   params,
@@ -33,25 +35,24 @@ async function PostArticle({
   if (!post) {
     notFound();
   }
-  const bodyHtml = await renderMarkdown(post.body);
+  const { html, readingMinutes } = await renderArticle(post.body);
 
   return (
     <article>
-      <h1 className="font-heading text-3xl font-extrabold tracking-tight">
+      <p className="text-muted-foreground font-mono text-sm">
+        <DateLabel isoDate={post.publishedAt} /> · {readingMinutes} min read
+      </p>
+      <h1 className="font-heading mt-2 max-w-[70ch] text-4xl leading-[1.05] font-extrabold tracking-tight sm:text-5xl">
         {post.title}
       </h1>
-      <DateLabel isoDate={post.publishedAt} />
-      <div
-        className="prose dark:prose-invert mt-8 max-w-none"
-        dangerouslySetInnerHTML={{ __html: bodyHtml }}
-      />
+      <ArticleBody html={html} />
     </article>
   );
 }
 
 export default function PostDetailPage({ params }: PageProps<"/posts/[slug]">) {
   return (
-    <Suspense fallback={<p>Loading post…</p>}>
+    <Suspense fallback={<ArticleSkeleton />}>
       <PostArticle params={params} />
     </Suspense>
   );

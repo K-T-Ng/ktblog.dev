@@ -182,3 +182,113 @@
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
+
+/* Shiki CSS-variable theme (spec 3.2): maps onto the theme tokens, so code
+   follows .dark with no duplicated colours */
+:root {
+  --shiki-foreground: var(--foreground);
+  --shiki-background: var(--code-bg);
+  --shiki-token-keyword: var(--secondary);
+  --shiki-token-string: var(--primary);
+  --shiki-token-string-expression: var(--primary);
+  --shiki-token-comment: var(--muted-foreground);
+  --shiki-token-function: var(--foreground);
+  --shiki-token-constant: var(--secondary);
+  --shiki-token-parameter: var(--secondary);
+  --shiki-token-punctuation: var(--muted-foreground);
+  --shiki-token-link: var(--primary);
+}
+
+/* Window frame shared by code blocks and (later) the table of contents */
+@utility window-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.375rem 0.75rem;
+  background: var(--window-bar);
+  border-bottom: 1px solid var(--border);
+}
+
+@utility window-dots {
+  display: flex;
+  gap: 0.375rem;
+}
+@utility window-dot {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 9999px;
+  border: 1px solid
+    color-mix(in oklab, var(--muted-foreground) 60%, transparent);
+}
+@utility window-dot-active {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+@utility window-label {
+  color: var(--muted-foreground);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+@utility code-window {
+  margin-block: 1.5rem;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--code-bg);
+}
+.prose .code-window pre {
+  margin: 0;
+  padding: 0.75rem 0;
+  border-radius: 0;
+  background: var(--code-bg);
+  color: var(--foreground);
+  font-size: var(--text-sm);
+  line-height: 1.5rem;
+  overflow-x: auto;
+}
+.prose .code-window pre code {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  font-size: inherit;
+}
+.code-window .line {
+  display: inline-block;
+  width: 100%;
+  padding-inline: 1rem;
+}
+.code-window pre[data-line-numbers="true"] code {
+  counter-reset: line;
+}
+.code-window pre[data-line-numbers="true"] .line::before {
+  counter-increment: line;
+  content: counter(line);
+  display: inline-block;
+  width: 2ch;
+  margin-right: 1.5ch;
+  text-align: right;
+  color: var(--muted-foreground);
+  user-select: none;
+}
+.code-window .line.highlighted {
+  background: var(--line-highlight);
+  box-shadow: inset 2px 0 0 var(--primary);
+}
+
+/* Heading anchors: shown on hover or keyboard focus */
+.heading-anchor {
+  margin-left: 0.5rem;
+  color: var(--primary);
+  text-decoration: none;
+  opacity: 0;
+}
+:is(h2, h3):hover .heading-anchor,
+.heading-anchor:focus-visible {
+  opacity: 1;
+}
+.code-window .line span[style*="--shiki-token-function"] {
+  font-weight: 500;
+}
+.code-window .line span[style*="--shiki-token-comment"] {
+  font-style: italic;
+}
