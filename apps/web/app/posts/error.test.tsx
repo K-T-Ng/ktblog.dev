@@ -9,5 +9,7 @@ describe("PostsError", () => {
     expect(html).toContain('role="alert"');
     expect(html).toContain("Posts are temporarily unavailable");
     expect(html).toContain("Try again");
+    expect(html).toContain('href="/"');
+    expect(html).toContain("error");
   });
 });

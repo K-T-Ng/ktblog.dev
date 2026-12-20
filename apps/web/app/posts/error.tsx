@@ -1,19 +1,27 @@
 "use client";
 
-import { Button } from "../../components/ui/button";
+import Link from "next/link";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { WindowFrame } from "@/components/window-frame";
 
 export default function PostsError({ retry }: { retry: () => void }) {
   return (
-    <section className="max-w-3xl py-8">
-      <h1 className="font-heading text-3xl font-extrabold tracking-tight">
-        Posts are temporarily unavailable
-      </h1>
-      <p role="alert" className="text-muted-foreground mt-4">
-        Something went wrong while loading posts. Please try again in a moment.
-      </p>
-      <Button className="mt-6" onClick={() => retry()}>
-        Try again
-      </Button>
-    </section>
+    <WindowFrame title="error" className="mx-auto my-8 max-w-xl">
+      <div className="p-6">
+        <h1 className="font-heading text-2xl font-extrabold tracking-tight">
+          Posts are temporarily unavailable
+        </h1>
+        <p role="alert" className="text-muted-foreground mt-3">
+          Something went wrong while loading posts. Please try again in a
+          moment.
+        </p>
+        <div className="mt-6 flex gap-3">
+          <Button onClick={() => retry()}>Try again</Button>
+          <Link href="/" className={buttonVariants({ variant: "outline" })}>
+            Home
+          </Link>
+        </div>
+      </div>
+    </WindowFrame>
   );
 }

@@ -93,6 +93,44 @@
   --star: #ffe3a3;
 }
 
+/* global-error.tsx renders outside the root layout, so next/font variables are
+   undefined there: point them at system stacks. */
+.scheme-system {
+  --font-geist-sans:
+    system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-bricolage: var(--font-geist-sans);
+  --font-geist-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* global-error.tsx renders outside the theme provider: it follows the system
+   scheme through this class instead. Keep the values equal to .dark. */
+@media (prefers-color-scheme: dark) {
+  .scheme-system {
+    --background: #0e1224;
+    --foreground: #ece8dc;
+    --card: #161b33;
+    --card-foreground: #ece8dc;
+    --popover: #161b33;
+    --popover-foreground: #ece8dc;
+    --primary: #ffc857;
+    --primary-foreground: #1d1606;
+    --secondary: #b4a7ff;
+    --secondary-foreground: #0e1224;
+    --muted: #1b2140;
+    --muted-foreground: #a3a6bd;
+    --accent: #1b2140;
+    --accent-foreground: #ece8dc;
+    --destructive: oklch(0.704 0.191 22.216);
+    --border: #262c4a;
+    --input: #262c4a;
+    --ring: #ffc857;
+    --window-bar: #1e2442;
+    --code-bg: #12172d;
+    --line-highlight: rgb(255 200 87 / 0.1);
+    --star: #ffe3a3;
+  }
+}
+
 @layer base {
   * {
     @apply border-border;

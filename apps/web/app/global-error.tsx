@@ -1,23 +1,33 @@
 "use client";
 
-import { Button } from "../components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { WindowFrame } from "@/components/window-frame";
 import "./globals.css";
 
 export default function GlobalError({ retry }: { retry: () => void }) {
   return (
-    <html lang="en">
+    <html lang="en" className="scheme-system h-full">
       <body className="flex min-h-full flex-col">
         <title>Something went wrong | ktblog.dev</title>
-        <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
-          <h1 className="font-heading text-3xl font-extrabold tracking-tight">
-            Something went wrong
-          </h1>
-          <p role="alert" className="text-muted-foreground mt-4">
-            The site is temporarily unavailable. Please try again.
-          </p>
-          <Button className="mt-6" onClick={() => retry()}>
-            Try again
-          </Button>
+        <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center px-4 py-8">
+          <WindowFrame title="error">
+            <div className="p-6">
+              <h1 className="text-2xl font-extrabold tracking-tight">
+                Something went wrong
+              </h1>
+              <p role="alert" className="text-muted-foreground mt-3">
+                The site is temporarily unavailable. Please try again.
+              </p>
+              <div className="mt-6 flex gap-3">
+                <Button onClick={() => retry()}>Try again</Button>
+                {/* A plain link: the app shell is not available to route with */}
+                {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+                <a href="/" className={buttonVariants({ variant: "outline" })}>
+                  Home
+                </a>
+              </div>
+            </div>
+          </WindowFrame>
         </main>
       </body>
     </html>
