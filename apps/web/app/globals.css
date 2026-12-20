@@ -93,6 +93,15 @@
   --star: #ffe3a3;
 }
 
+/* global-error.tsx renders outside the root layout, so next/font variables are
+   undefined there: point them at system stacks. */
+.scheme-system {
+  --font-geist-sans:
+    system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-bricolage: var(--font-geist-sans);
+  --font-geist-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
 /* global-error.tsx renders outside the theme provider: it follows the system
    scheme through this class instead. Keep the values equal to .dark. */
 @media (prefers-color-scheme: dark) {
