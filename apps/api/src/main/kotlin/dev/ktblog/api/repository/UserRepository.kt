@@ -1,5 +1,6 @@
 package dev.ktblog.api.repository
 
+import dev.ktblog.api.domain.Provider
 import dev.ktblog.api.entity.User
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
@@ -10,7 +11,7 @@ interface UserRepository : JpaRepository<User, Long> {
     @Query(
         value = """
             INSERT INTO users (provider, provider_user_id, display_name, avatar_url)
-            VALUES (:provider, :providerUserId, :displayName, :avatarUrl)
+            VALUES (:#{#provider.registrationId}, :providerUserId, :displayName, :avatarUrl)
             ON CONFLICT (provider, provider_user_id) DO UPDATE
             SET display_name = EXCLUDED.display_name,
                 avatar_url = EXCLUDED.avatar_url,
@@ -20,7 +21,7 @@ interface UserRepository : JpaRepository<User, Long> {
         nativeQuery = true,
     )
     fun upsert(
-        @Param("provider") provider: String,
+        @Param("provider") provider: Provider,
         @Param("providerUserId") providerUserId: String,
         @Param("displayName") displayName: String,
         @Param("avatarUrl") avatarUrl: String?,

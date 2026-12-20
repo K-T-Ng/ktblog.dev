@@ -1,6 +1,6 @@
 package dev.ktblog.api.dto
 
-import dev.ktblog.api.service.Provider
+import dev.ktblog.api.domain.Provider
 
 data class CurrentUserResponse(
     val id: Long,

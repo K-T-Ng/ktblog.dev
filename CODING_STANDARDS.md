@@ -17,6 +17,7 @@ Judgement rules only. Anything a tool can enforce (ktlint/detekt, ESLint/Prettie
 - DTOs and JPA entities are separate. Entities never leave the service layer through a controller.
 - API request/response DTOs live together in the `dto/` package, not next to the controller that uses them.
 - Application exceptions live together in the `exception/` package, not next to the service that throws them.
+- Shared domain enums (such as `Provider`) live in `domain/`, not in `service/`; a JPA `AttributeConverter` in `entity/` maps them to their stored column values.
 - Transactions live at the service layer; read-only operations use `@Transactional(readOnly = true)`.
 - Validate input at the API boundary with Bean Validation.
 - Every controller method sets an explicit `operationId` with `@Operation(operationId = "listPosts")`; the generated frontend client takes its names from them. `OpenApiContractLintTest` enforces it, along with the allowed verbs (`VERBS` in that file), uniqueness, no trailing digit and one path and method per handler.

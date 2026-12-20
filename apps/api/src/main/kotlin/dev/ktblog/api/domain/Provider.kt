@@ -1,4 +1,4 @@
-package dev.ktblog.api.service
+package dev.ktblog.api.domain
 
 import com.fasterxml.jackson.annotation.JsonValue
 

@@ -1,6 +1,6 @@
 package dev.ktblog.api.security
 
-import dev.ktblog.api.service.Provider
+import dev.ktblog.api.domain.Provider
 import dev.ktblog.api.service.SignInService
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
