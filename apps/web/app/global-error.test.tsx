@@ -10,5 +10,6 @@ describe("GlobalError", () => {
     expect(html).toContain("<body");
     expect(html).toContain('role="alert"');
     expect(html).toContain("Try again");
+    expect(html).toContain('href="/"');
   });
 });
