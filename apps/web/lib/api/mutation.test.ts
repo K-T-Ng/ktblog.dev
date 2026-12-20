@@ -7,6 +7,20 @@ function csrfResponse(token: string) {
   return Response.json({ headerName: "X-XSRF-TOKEN", token });
 }
 
+function csrfForbidden() {
+  return Response.json(
+    { status: 403, detail: "Invalid CSRF token" },
+    { status: 403, headers: { "Content-Type": "application/problem+json" } },
+  );
+}
+
+function accessDenied() {
+  return Response.json(
+    { status: 403, detail: "Access denied" },
+    { status: 403, headers: { "Content-Type": "application/problem+json" } },
+  );
+}
+
 function headerOf(call: unknown[], name: string) {
   return new Headers((call[1] as RequestInit).headers).get(name);
 }
@@ -58,7 +72,7 @@ describe("apiMutation", () => {
   it("refreshes the token and retries once on a CSRF 403", async () => {
     cookie.value = "XSRF-TOKEN=stale";
     fetchMock
-      .mockResolvedValueOnce(new Response(null, { status: 403 }))
+      .mockResolvedValueOnce(csrfForbidden())
       .mockResolvedValueOnce(csrfResponse("renewed"))
       .mockResolvedValueOnce(new Response(null, { status: 204 }));
 
@@ -69,12 +83,35 @@ describe("apiMutation", () => {
     expect(headerOf(fetchMock.mock.calls[2], "X-XSRF-TOKEN")).toBe("renewed");
   });
 
+  it("returns a non-CSRF 403 without refreshing the token or retrying", async () => {
+    cookie.value = "XSRF-TOKEN=ok";
+    fetchMock.mockResolvedValueOnce(accessDenied());
+
+    const response = await apiMutation("/api/posts", { method: "DELETE" });
+
+    expect(response.status).toBe(403);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends a JSON body with a Content-Type header", async () => {
+    cookie.value = "XSRF-TOKEN=ok";
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+
+    await apiMutation("/api/posts", { method: "POST", body: { title: "Hi" } });
+
+    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    expect(init.body).toBe('{"title":"Hi"}');
+    expect(headerOf(fetchMock.mock.calls[0], "Content-Type")).toBe(
+      "application/json",
+    );
+  });
+
   it("gives up after one retry and returns the second 403", async () => {
     cookie.value = "XSRF-TOKEN=stale";
     fetchMock
-      .mockResolvedValueOnce(new Response(null, { status: 403 }))
+      .mockResolvedValueOnce(csrfForbidden())
       .mockResolvedValueOnce(csrfResponse("renewed"))
-      .mockResolvedValueOnce(new Response(null, { status: 403 }));
+      .mockResolvedValueOnce(csrfForbidden());
 
     const response = await apiMutation("/api/auth/logout", { method: "POST" });
 

@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const nav = vi.hoisted(() => ({ path: "/posts/a b", search: "page=2" }));
 vi.mock("next/navigation", () => ({
@@ -10,6 +10,11 @@ vi.mock("next/navigation", () => ({
 import { SignInLink } from "./sign-in-link";
 
 describe("SignInLink", () => {
+  beforeEach(() => {
+    nav.path = "/posts/a b";
+    nav.search = "page=2";
+  });
+
   it("links to /login with the current path and query as next", () => {
     const html = renderToStaticMarkup(<SignInLink />);
 

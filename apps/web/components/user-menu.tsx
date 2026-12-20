@@ -67,7 +67,7 @@ export function UserMenu({ user }: { user: CurrentUser }) {
         aria-label={`Account menu for ${user.displayName}`}
         className="focus-visible:ring-ring/50 rounded-full outline-none focus-visible:ring-3"
       >
-        <Avatar className="size-9">
+        <Avatar className="ring-border size-9 ring-1">
           {user.avatarUrl ? <AvatarImage src={user.avatarUrl} alt="" /> : null}
           <AvatarFallback>{initials(user.displayName)}</AvatarFallback>
         </Avatar>
