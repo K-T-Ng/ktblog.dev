@@ -1,0 +1,89 @@
+"use client";
+
+import { LogOut } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { apiMutation } from "@/lib/api/mutation";
+import type { CurrentUser } from "@/lib/auth/current-user";
+
+const PROVIDER_NAMES = { github: "GitHub", google: "Google" } as const;
+
+export function initials(name: string): string {
+  const letters = name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => Array.from(word)[0].toUpperCase())
+    .join("");
+  return letters || "?";
+}
+
+export function UserSummary({ user }: { user: CurrentUser }) {
+  return (
+    <div className="flex flex-col items-start gap-1 px-1.5 py-1.5">
+      <span className="font-heading text-sm font-bold">{user.displayName}</span>
+      {user.admin ? <Badge>Admin</Badge> : null}
+      <span className="text-muted-foreground font-mono text-xs">
+        via {PROVIDER_NAMES[user.provider]}
+      </span>
+    </div>
+  );
+}
+
+export function UserMenu({ user }: { user: CurrentUser }) {
+  const router = useRouter();
+  const [signingOut, setSigningOut] = useState(false);
+
+  async function signOut() {
+    setSigningOut(true);
+    try {
+      const response = await apiMutation("/api/auth/logout", {
+        method: "POST",
+      });
+      if (!response.ok) {
+        throw new Error(`POST /api/auth/logout answered ${response.status}`);
+      }
+      router.refresh();
+    } catch (error) {
+      console.error("Sign out failed", error);
+    } finally {
+      setSigningOut(false);
+    }
+  }
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label={`Account menu for ${user.displayName}`}
+        className="focus-visible:ring-ring/50 rounded-full outline-none focus-visible:ring-3"
+      >
+        <Avatar className="size-9">
+          {user.avatarUrl ? <AvatarImage src={user.avatarUrl} alt="" /> : null}
+          <AvatarFallback>{initials(user.displayName)}</AvatarFallback>
+        </Avatar>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-48">
+        <UserSummary user={user} />
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          disabled={signingOut}
+          closeOnClick={false}
+          onClick={signOut}
+        >
+          <LogOut aria-hidden="true" />
+          {signingOut ? "Signing out…" : "Sign out"}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}

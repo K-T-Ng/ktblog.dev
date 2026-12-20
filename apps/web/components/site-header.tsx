@@ -2,6 +2,7 @@ import { Moon } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { AuthSlot, AuthSlotSkeleton } from "@/components/auth-slot";
 import { NavLinks, NavList } from "@/components/nav-links";
 import { ThemeMenu } from "@/components/theme-menu";
 
@@ -35,7 +36,14 @@ export function SiteHeader() {
             className="bg-border hidden h-6 w-px sm:block"
           />
           <ThemeMenu />
-          <div data-slot="auth" className="h-9 w-20" />
+          <div
+            data-slot="auth"
+            className="flex h-9 w-20 items-center justify-end"
+          >
+            <Suspense fallback={<AuthSlotSkeleton />}>
+              <AuthSlot />
+            </Suspense>
+          </div>
         </div>
       </div>
     </header>

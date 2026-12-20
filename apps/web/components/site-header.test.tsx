@@ -4,6 +4,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const pathname = vi.hoisted(() => ({ current: "/" }));
 vi.mock("next/navigation", () => ({ usePathname: () => pathname.current }));
 
+vi.mock("@/components/auth-slot", () => ({
+  AuthSlot: () => <span>auth</span>,
+  AuthSlotSkeleton: () => <span>skeleton</span>,
+}));
+
 import { SiteHeader } from "./site-header";
 
 function render(path: string) {
