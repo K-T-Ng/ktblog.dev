@@ -9,6 +9,7 @@ import io.micrometer.observation.tck.TestObservationRegistryAssert.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.`when`
 import org.slf4j.LoggerFactory
@@ -120,6 +121,42 @@ class SignInServiceTest {
                 .toString(),
         )
         assertTrue(listOf("Secret Name", "1001").none { event.formattedMessage.contains(it) })
-        assertTrue(event.keyValuePairs.none { it.value.toString().contains("Secret Name") })
+        assertEquals(listOf("user.id"), event.keyValuePairs.map { it.key })
+    }
+
+    @Test
+    fun `recordFailure tags provider and outcome and nothing else`() {
+        service.recordFailure(Provider.GOOGLE, SignInFailure.CANCELLED)
+
+        assertThat(observations)
+            .hasObservationWithNameEqualTo("auth.login")
+            .that()
+            .hasLowCardinalityKeyValue("provider", "google")
+            .hasLowCardinalityKeyValue("outcome", "cancelled")
+            .doesNotHaveHighCardinalityKeyValueWithKey("user.id")
+    }
+
+    @Test
+    fun `recordFailure without a known provider tags it unknown`() {
+        service.recordFailure(null, SignInFailure.FAILED)
+
+        assertThat(observations)
+            .hasObservationWithNameEqualTo("auth.login")
+            .that()
+            .hasLowCardinalityKeyValue("provider", "unknown")
+            .hasLowCardinalityKeyValue("outcome", "failed")
+    }
+
+    @Test
+    fun `an error while signing in is recorded with outcome failed and rethrown`() {
+        assertThrows<NoSuchElementException> { service.signIn(Provider.GITHUB, mapOf("name" to "no id")) }
+
+        assertThat(observations)
+            .hasObservationWithNameEqualTo("auth.login")
+            .that()
+            .hasLowCardinalityKeyValue("provider", "github")
+            .hasLowCardinalityKeyValue("outcome", "failed")
+            .assertThatError()
+            .isInstanceOf(NoSuchElementException::class.java)
     }
 }

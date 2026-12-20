@@ -35,6 +35,6 @@ class ReturnPathFilter(
 
     companion object {
         const val SESSION_ATTRIBUTE = "returnPath"
-        const val LOGIN_PREFIX = "/api/auth/login/"
+        const val LOGIN_PREFIX = "${AuthPaths.LOGIN_BASE}/"
     }
 }

@@ -2,10 +2,9 @@ package dev.ktblog.api.security
 
 import dev.ktblog.api.service.Provider
 import dev.ktblog.api.service.ReturnPath
+import dev.ktblog.api.service.SignInFailure
 import dev.ktblog.api.service.SignInService
 import dev.ktblog.api.service.SignedInUser
-import dev.ktblog.api.service.observeTaggedOperation
-import io.micrometer.observation.ObservationRegistry
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import org.slf4j.LoggerFactory
@@ -29,7 +28,7 @@ class SignInSuccessHandler(
     private val signInService: SignInService,
     private val securityContextRepository: SecurityContextRepository,
 ) : AuthenticationSuccessHandler {
-    private val redirects: RedirectStrategy = DefaultRedirectStrategy()
+    private val log = LoggerFactory.getLogger(SignInSuccessHandler::class.java)
 
     override fun onAuthenticationSuccess(
         request: HttpServletRequest,
@@ -39,7 +38,17 @@ class SignInSuccessHandler(
         val token = authentication as OAuth2AuthenticationToken
         val provider =
             requireNotNull(Provider.fromRegistrationId(token.authorizedClientRegistrationId)) { "Unknown provider" }
-        val signedIn = signInService.signIn(provider, (token.principal as OAuth2User).attributes)
+        val signedIn =
+            try {
+                signInService.signIn(provider, (token.principal as OAuth2User).attributes)
+            } catch (
+                @Suppress("TooGenericExceptionCaught") exception: RuntimeException,
+            ) {
+                // signIn has already recorded the failed outcome.
+                log.warn("Sign-in failed: {}", exception.javaClass.simpleName)
+                redirectToLogin(request, response, SignInFailure.FAILED)
+                return
+            }
 
         val authorities =
             buildList {
@@ -51,46 +60,46 @@ class SignInSuccessHandler(
         SecurityContextHolder.setContext(context)
         securityContextRepository.saveContext(context, request, response)
 
-        redirects.sendRedirect(request, response, takeReturnPath(request))
+        REDIRECTS.sendRedirect(request, response, takeReturnPath(request))
     }
 }
 
 /** `access_denied` becomes `/login?error=cancelled`, every other failure `/login?error=failed`. */
 class SignInFailureHandler(
-    private val observationRegistry: ObservationRegistry,
+    private val signInService: SignInService,
 ) : AuthenticationFailureHandler {
     private val log = LoggerFactory.getLogger(SignInFailureHandler::class.java)
-    private val redirects: RedirectStrategy = DefaultRedirectStrategy()
 
     override fun onAuthenticationFailure(
         request: HttpServletRequest,
         response: HttpServletResponse,
         exception: AuthenticationException,
     ) {
-        val cancelled = (exception as? OAuth2AuthenticationException)?.error?.errorCode == "access_denied"
-        val outcome = if (cancelled) "cancelled" else "failed"
-        log.warn(
-            "Sign-in {}: {} {}",
-            outcome,
-            exception.javaClass.simpleName,
-            (exception as? OAuth2AuthenticationException)?.error?.errorCode,
-        )
-        val provider =
-            Provider.fromRegistrationId(request.requestURI.substringAfterLast('/'))?.registrationId ?: "unknown"
-        observationRegistry.observeTaggedOperation("auth.login") {
-            it.lowCardinalityKeyValue("provider", provider)
-            it.lowCardinalityKeyValue("outcome", outcome)
-        }
-        val target =
-            UriComponentsBuilder
-                .fromPath("/login")
-                .queryParam("error", outcome)
-                .queryParam("next", takeReturnPath(request))
-                .encode()
-                .build()
-                .toUriString()
-        redirects.sendRedirect(request, response, target)
+        val errorCode = (exception as? OAuth2AuthenticationException)?.error?.errorCode
+        val failure = if (errorCode == "access_denied") SignInFailure.CANCELLED else SignInFailure.FAILED
+        log.warn("Sign-in {}: {} {}", failure.outcome, exception.javaClass.simpleName, errorCode)
+        val provider = Provider.fromRegistrationId(request.requestURI.substringAfter("${AuthPaths.CALLBACK_BASE}/"))
+        signInService.recordFailure(provider, failure)
+        redirectToLogin(request, response, failure)
     }
+}
+
+private val REDIRECTS: RedirectStrategy = DefaultRedirectStrategy()
+
+private fun redirectToLogin(
+    request: HttpServletRequest,
+    response: HttpServletResponse,
+    failure: SignInFailure,
+) {
+    val target =
+        UriComponentsBuilder
+            .fromPath("/login")
+            .queryParam("error", failure.outcome)
+            .queryParam("next", takeReturnPath(request))
+            .encode()
+            .build()
+            .toUriString()
+    REDIRECTS.sendRedirect(request, response, target)
 }
 
 private fun takeReturnPath(request: HttpServletRequest): String {

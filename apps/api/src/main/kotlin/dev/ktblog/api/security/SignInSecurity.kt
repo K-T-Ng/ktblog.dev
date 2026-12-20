@@ -1,7 +1,6 @@
 package dev.ktblog.api.security
 
 import dev.ktblog.api.service.SignInService
-import io.micrometer.observation.ObservationRegistry
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer
@@ -19,22 +18,21 @@ class SignInSecurity(
     private val clientRegistrations: ClientRegistrationRepository,
     @Qualifier("handlerExceptionResolver") private val exceptionResolver: HandlerExceptionResolver,
     private val signInService: SignInService,
-    private val observationRegistry: ObservationRegistry,
 ) : AbstractHttpConfigurer<SignInSecurity, HttpSecurity>() {
     override fun init(http: HttpSecurity) {
         val pkceResolver =
-            DefaultOAuth2AuthorizationRequestResolver(clientRegistrations, "/api/auth/login").apply {
+            DefaultOAuth2AuthorizationRequestResolver(clientRegistrations, AuthPaths.LOGIN_BASE).apply {
                 setAuthorizationRequestCustomizer(OAuth2AuthorizationRequestCustomizers.withPkce())
             }
         http
             .oauth2Login {
                 it
                     .authorizationEndpoint { endpoint ->
-                        endpoint.baseUri("/api/auth/login")
+                        endpoint.baseUri(AuthPaths.LOGIN_BASE)
                         endpoint.authorizationRequestResolver(pkceResolver)
-                    }.redirectionEndpoint { endpoint -> endpoint.baseUri("/api/auth/callback/*") }
+                    }.redirectionEndpoint { endpoint -> endpoint.baseUri("${AuthPaths.CALLBACK_BASE}/*") }
                     .successHandler(SignInSuccessHandler(signInService, HttpSessionSecurityContextRepository()))
-                    .failureHandler(SignInFailureHandler(observationRegistry))
+                    .failureHandler(SignInFailureHandler(signInService))
             }.addFilterBefore(ReturnPathFilter(exceptionResolver), OAuth2AuthorizationRequestRedirectFilter::class.java)
     }
 }

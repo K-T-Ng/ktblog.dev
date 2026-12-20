@@ -32,7 +32,7 @@ class SecurityConfig {
                     ).permitAll()
                     .requestMatchers(HttpMethod.POST, "/api/auth/logout")
                     .permitAll()
-                    .requestMatchers("/api/auth/login/**", "/api/auth/callback/**")
+                    .requestMatchers("${AuthPaths.LOGIN_BASE}/**", "${AuthPaths.CALLBACK_BASE}/**")
                     .permitAll()
                     .requestMatchers("/api/admin/**")
                     .hasRole("ADMIN")
