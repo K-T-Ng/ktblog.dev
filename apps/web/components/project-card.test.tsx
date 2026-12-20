@@ -36,6 +36,24 @@ describe("ProjectCard", () => {
       /href="https:\/\/example.com\/demo".*example\.com<\/a>/,
     );
     expect(html.match(/data-icon="github"/g)).toHaveLength(1);
+    expect(html.match(/lucide-arrow-up-right/g)).toHaveLength(1);
+  });
+
+  it("falls back to the raw link text when a link is not a valid http(s) URL", () => {
+    const html = renderToStaticMarkup(
+      <ProjectCard
+        project={{
+          ...project,
+          links: ["github.com/foo", "mailto:me@example.com"],
+        }}
+      />,
+    );
+
+    expect(html).toMatch(/href="github.com\/foo"[^>]*>.*github.com\/foo<\/a>/);
+    expect(html).toMatch(
+      /href="mailto:me@example.com"[^>]*>.*mailto:me@example.com<\/a>/,
+    );
+    expect(html).not.toContain('data-icon="github"');
   });
 
   it("omits tags and links when there are none", () => {

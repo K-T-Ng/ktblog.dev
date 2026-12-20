@@ -23,8 +23,16 @@ function GithubIcon() {
   );
 }
 
+function linkLabel(href: string): string {
+  if (!URL.canParse(href)) {
+    return href;
+  }
+  const { protocol, hostname } = new URL(href);
+  return protocol === "http:" || protocol === "https:" ? hostname : href;
+}
+
 function ProjectLink({ href }: { href: string }) {
-  const hostname = new URL(href).hostname;
+  const hostname = linkLabel(href);
 
   return (
     <a
