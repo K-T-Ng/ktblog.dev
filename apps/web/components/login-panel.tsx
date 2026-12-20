@@ -56,7 +56,7 @@ export function LoginPanel({
             <a
               href={`/api/auth/login/${id}?next=${returnPath}`}
               aria-label={`Continue with ${name}`}
-              className="group hover:text-primary focus-visible:outline-ring flex items-center gap-4 py-4 focus-visible:outline-2 focus-visible:outline-offset-2"
+              className="group hover:text-primary focus-visible:text-primary focus-visible:outline-ring flex items-center gap-4 py-4 focus-visible:outline-2 focus-visible:outline-offset-2"
             >
               <span className="bg-card group-hover:border-primary group-focus-visible:border-primary flex size-10 shrink-0 items-center justify-center rounded-lg border [&_svg]:size-5">
                 {icon}

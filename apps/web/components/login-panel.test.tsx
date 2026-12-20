@@ -32,6 +32,12 @@ describe("LoginPanel", () => {
     expect(html).toContain('aria-label="Continue with Google"');
   });
 
+  it("colours the whole row on hover and keyboard focus", () => {
+    const html = render();
+    expect(html).toContain("hover:text-primary");
+    expect(html).toContain("focus-visible:text-primary");
+  });
+
   it("replaces an unsafe return path with /", () => {
     expect(render({ next: "//evil.example" })).toContain(
       'href="/api/auth/login/github?next=%2F"',
