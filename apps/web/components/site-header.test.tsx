@@ -12,4 +12,13 @@ describe("SiteHeader", () => {
       expect(html).toContain(`href="${path}"`);
     }
   });
+
+  it("ends with a theme menu trigger", () => {
+    const html = renderToStaticMarkup(<SiteHeader />);
+
+    expect(html).toContain('aria-label="Theme"');
+    expect(html.indexOf('aria-label="Theme"')).toBeGreaterThan(
+      html.indexOf('aria-label="Main"'),
+    );
+  });
 });
