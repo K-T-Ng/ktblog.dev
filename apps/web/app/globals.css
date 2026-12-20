@@ -102,6 +102,7 @@
   }
   html {
     @apply font-sans;
+    scroll-behavior: smooth;
   }
   @media (prefers-reduced-motion: reduce) {
     html {
@@ -115,6 +116,11 @@
       transition-duration: 0.01ms !important;
     }
   }
+}
+
+.prose h2,
+.prose h3 {
+  scroll-margin-top: 6rem;
 }
 
 /* Article typography (spec 3.3): map @tailwindcss/typography colours to tokens */

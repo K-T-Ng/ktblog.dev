@@ -14,7 +14,7 @@ const COPY_LABEL = "copy";
 const WORDS_PER_MINUTE = 200;
 const NO_LINE_NUMBER_LANGUAGES = new Set(["text", "plaintext", "txt"]);
 
-type ArticleHeading = { id: string; text: string; depth: 2 | 3 };
+export type ArticleHeading = { id: string; text: string; depth: 2 | 3 };
 
 export type RenderedArticle = {
   html: string;
