@@ -22,7 +22,9 @@ async function ProjectList() {
       {projects.map((project) => (
         <li key={project.name}>
           <article>
-            <h2 className="text-xl font-semibold">{project.name}</h2>
+            <h2 className="font-heading text-xl font-semibold">
+              {project.name}
+            </h2>
             <p className="mt-2">{project.summary}</p>
             <p className="text-muted-foreground mt-2 text-sm">
               {project.description}
@@ -64,7 +66,9 @@ async function ProjectList() {
 export default function ProjectsPage() {
   return (
     <section>
-      <h1 className="text-3xl font-semibold tracking-tight">Projects</h1>
+      <h1 className="font-heading text-3xl font-semibold tracking-tight">
+        Projects
+      </h1>
       <Suspense fallback={<p className="mt-6">Loading projects…</p>}>
         <ProjectList />
       </Suspense>

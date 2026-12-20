@@ -5,7 +5,7 @@ import { Button } from "../../components/ui/button";
 export default function PostsError({ retry }: { retry: () => void }) {
   return (
     <section className="py-8">
-      <h1 className="text-3xl font-semibold tracking-tight">
+      <h1 className="font-heading text-3xl font-semibold tracking-tight">
         Posts are temporarily unavailable
       </h1>
       <p role="alert" className="text-muted-foreground mt-4">
