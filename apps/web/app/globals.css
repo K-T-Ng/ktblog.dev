@@ -103,19 +103,6 @@
   html {
     @apply font-sans;
   }
-  :is(
-    a,
-    button,
-    input,
-    select,
-    textarea,
-    summary,
-    [role="button"],
-    [tabindex]
-  ):focus-visible {
-    outline: 2px solid var(--ring);
-    outline-offset: 2px;
-  }
   @media (prefers-reduced-motion: reduce) {
     html {
       scroll-behavior: auto !important;
@@ -178,4 +165,20 @@
     :where([class~="not-prose"], [class~="not-prose"] *)
   )::after {
   content: none;
+}
+
+/* Focus ring (spec 3.4). Unlayered on purpose: it must beat the utilities of
+   shadcn components (e.g. Button's outline-none) without editing them. */
+:is(
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  summary,
+  [role="button"],
+  [tabindex]
+):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }

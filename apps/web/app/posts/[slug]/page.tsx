@@ -37,7 +37,7 @@ async function PostArticle({
 
   return (
     <article>
-      <h1 className="font-heading text-3xl font-semibold tracking-tight">
+      <h1 className="font-heading text-3xl font-extrabold tracking-tight">
         {post.title}
       </h1>
       <DateLabel isoDate={post.publishedAt} />
