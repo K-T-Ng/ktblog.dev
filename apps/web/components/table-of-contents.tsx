@@ -20,19 +20,24 @@ function useActiveHeading(ids: string[]) {
   const key = ids.join("\n");
 
   useEffect(() => {
-    const elements = key
-      .split("\n")
+    const order = key.split("\n");
+    const elements = order
       .map((id) => document.getElementById(id))
       .filter((element) => element !== null);
     const observer = new IntersectionObserver(
       (entries) => {
-        const ids = key.split("\n");
         for (const entry of entries) {
           if (entry.isIntersecting) {
             setActiveId(entry.target.id);
           } else if (entry.boundingClientRect.top > 0) {
-            // Left the reading zone downwards: the reader is back in the previous section.
-            setActiveId(ids[ids.indexOf(entry.target.id) - 1] ?? null);
+            // The active heading left the reading zone downwards: the reader
+            // is back in the previous section. Initial notifications for
+            // headings that were never active are ignored.
+            setActiveId((current) =>
+              current === entry.target.id
+                ? (order[order.indexOf(entry.target.id) - 1] ?? null)
+                : current,
+            );
           }
         }
       },
