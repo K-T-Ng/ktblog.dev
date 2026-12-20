@@ -1,0 +1,12 @@
+# OAuth2 client registrations (imported by application.yml). Credentials are set in application.yml.
+spring:
+  security:
+    oauth2:
+      client:
+        registration:
+          github:
+            scope: read:user
+            redirect-uri: "{baseUrl}/api/auth/callback/{registrationId}"
+          google:
+            scope: openid,profile
+            redirect-uri: "{baseUrl}/api/auth/callback/{registrationId}"

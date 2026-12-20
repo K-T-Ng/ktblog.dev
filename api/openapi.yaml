@@ -105,6 +105,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthResponse"
+  /api/auth/me:
+    get:
+      tags:
+      - auth-controller
+      operationId: getCurrentUser
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CurrentUserResponse"
   /api/auth/csrf:
     get:
       tags:
@@ -242,6 +254,30 @@ components:
       required:
       - databaseReachable
       - status
+    CurrentUserResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        displayName:
+          type: string
+        avatarUrl:
+          type:
+          - string
+          - "null"
+        provider:
+          type: string
+          enum:
+          - github
+          - google
+        admin:
+          type: boolean
+      required:
+      - admin
+      - displayName
+      - id
+      - provider
     CsrfTokenResponse:
       type: object
       properties:

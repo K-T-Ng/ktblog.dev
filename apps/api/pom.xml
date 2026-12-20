@@ -48,6 +48,10 @@
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security-oauth2-client</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-session-jdbc</artifactId>
         </dependency>
         <dependency>
@@ -165,6 +169,11 @@
                                 <DATABASE_USERNAME>${env.TEST_DATABASE_USERNAME}</DATABASE_USERNAME>
                                 <DATABASE_PASSWORD>${env.TEST_DATABASE_PASSWORD}</DATABASE_PASSWORD>
                                 <OTEL_EXPORTER_OTLP_ENDPOINT>http://localhost:4318</OTEL_EXPORTER_OTLP_ENDPOINT>
+                                <GITHUB_CLIENT_ID>openapi-generation</GITHUB_CLIENT_ID>
+                                <GITHUB_CLIENT_SECRET>openapi-generation</GITHUB_CLIENT_SECRET>
+                                <GOOGLE_CLIENT_ID>openapi-generation</GOOGLE_CLIENT_ID>
+                                <GOOGLE_CLIENT_SECRET>openapi-generation</GOOGLE_CLIENT_SECRET>
+                                <ADMIN_GITHUB_USER_IDS>0</ADMIN_GITHUB_USER_IDS>
                             </environmentVariables>
                             <arguments>
                                 <argument>--server.port=${openapi.server.port}</argument>

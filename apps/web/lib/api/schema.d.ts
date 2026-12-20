@@ -84,6 +84,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getCurrentUser"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/csrf": {
         parameters: {
             query?: never;
@@ -152,6 +168,15 @@ export interface components {
             /** @enum {string} */
             status: "UP" | "DEGRADED";
             databaseReachable: boolean;
+        };
+        CurrentUserResponse: {
+            /** Format: int64 */
+            id: number;
+            displayName: string;
+            avatarUrl?: string | null;
+            /** @enum {string} */
+            provider: "github" | "google";
+            admin: boolean;
         };
         CsrfTokenResponse: {
             headerName: string;
@@ -268,6 +293,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthResponse"];
+                };
+            };
+        };
+    };
+    getCurrentUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrentUserResponse"];
                 };
             };
         };

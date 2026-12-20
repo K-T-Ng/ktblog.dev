@@ -100,6 +100,9 @@ usermod -aG docker deploy
 | `DEPLOY_KNOWN_HOSTS` | output of `ssh-keyscan -p <ssh-port> -t ed25519 <host>` (entries look like `[<host>]:<ssh-port> ssh-ed25519 …`; `<host>` must equal `DEPLOY_HOST`), verified against the server's fingerprint in the Hetzner console |
 | `DATABASE_USERNAME` | e.g. `ktblog` |
 | `DATABASE_PASSWORD` | a strong random password without `'` (values are single-quoted in `.env`); PostgreSQL reads it only when the data volume is first created |
+| `OAUTH_GITHUB_CLIENT_ID`, `OAUTH_GITHUB_CLIENT_SECRET` | production GitHub OAuth App (GitHub rejects secret names starting with `GITHUB_`; the deploy writes them to `.env` as `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`) (callback `https://ktblog.dev/api/auth/callback/github`) |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | production Google OAuth client (callback `https://ktblog.dev/api/auth/callback/google`) |
+| `ADMIN_GITHUB_USER_IDS` | comma-separated numeric GitHub user ids of the admin |
 | `GRAFANA_CLOUD_OTLP_ENDPOINT` | OTLP endpoint from Grafana Cloud |
 | `GRAFANA_CLOUD_INSTANCE_ID` | Grafana Cloud instance ID |
 | `GRAFANA_CLOUD_API_TOKEN` | token from step 1 |

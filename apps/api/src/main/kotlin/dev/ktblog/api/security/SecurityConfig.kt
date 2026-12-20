@@ -15,6 +15,7 @@ class SecurityConfig {
     fun securityFilterChain(
         http: HttpSecurity,
         jsonMapper: JsonMapper,
+        signInSecurity: SignInSecurity,
     ): SecurityFilterChain {
         val problemHandlers = ProblemDetailsSecurityHandlers(jsonMapper)
         http
@@ -45,7 +46,8 @@ class SecurityConfig {
                 it
                     .authenticationEntryPoint(problemHandlers)
                     .accessDeniedHandler(problemHandlers)
-            }.httpBasic { it.disable() }
+            }.with(signInSecurity, Customizer.withDefaults())
+            .httpBasic { it.disable() }
             .formLogin { it.disable() }
             .logout { it.disable() }
             .requestCache { it.disable() }

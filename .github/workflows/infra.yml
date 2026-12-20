@@ -24,6 +24,11 @@ jobs:
       IMAGE_TAG: ci
       DATABASE_USERNAME: ci
       DATABASE_PASSWORD: ci
+      GITHUB_CLIENT_ID: ci
+      GITHUB_CLIENT_SECRET: ci
+      GOOGLE_CLIENT_ID: ci
+      GOOGLE_CLIENT_SECRET: ci
+      ADMIN_GITHUB_USER_IDS: "0"
       GRAFANA_CLOUD_OTLP_ENDPOINT: https://example.invalid/otlp
       GRAFANA_CLOUD_INSTANCE_ID: ci
       GRAFANA_CLOUD_API_TOKEN: ci

@@ -53,6 +53,11 @@ jobs:
         env:
           DATABASE_USERNAME: ${{ secrets.DATABASE_USERNAME }}
           DATABASE_PASSWORD: ${{ secrets.DATABASE_PASSWORD }}
+          GITHUB_CLIENT_ID: ${{ secrets.OAUTH_GITHUB_CLIENT_ID }}
+          GITHUB_CLIENT_SECRET: ${{ secrets.OAUTH_GITHUB_CLIENT_SECRET }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          ADMIN_GITHUB_USER_IDS: ${{ secrets.ADMIN_GITHUB_USER_IDS }}
           GRAFANA_CLOUD_OTLP_ENDPOINT: ${{ secrets.GRAFANA_CLOUD_OTLP_ENDPOINT }}
           GRAFANA_CLOUD_INSTANCE_ID: ${{ secrets.GRAFANA_CLOUD_INSTANCE_ID }}
           GRAFANA_CLOUD_API_TOKEN: ${{ secrets.GRAFANA_CLOUD_API_TOKEN }}
@@ -62,6 +67,11 @@ jobs:
             printf "IMAGE_TAG='%s'\n" "$DEPLOY_SHA"
             printf "DATABASE_USERNAME='%s'\n" "$DATABASE_USERNAME"
             printf "DATABASE_PASSWORD='%s'\n" "$DATABASE_PASSWORD"
+            printf "GITHUB_CLIENT_ID='%s'\n" "$GITHUB_CLIENT_ID"
+            printf "GITHUB_CLIENT_SECRET='%s'\n" "$GITHUB_CLIENT_SECRET"
+            printf "GOOGLE_CLIENT_ID='%s'\n" "$GOOGLE_CLIENT_ID"
+            printf "GOOGLE_CLIENT_SECRET='%s'\n" "$GOOGLE_CLIENT_SECRET"
+            printf "ADMIN_GITHUB_USER_IDS='%s'\n" "$ADMIN_GITHUB_USER_IDS"
             printf "GRAFANA_CLOUD_OTLP_ENDPOINT='%s'\n" "$GRAFANA_CLOUD_OTLP_ENDPOINT"
             printf "GRAFANA_CLOUD_INSTANCE_ID='%s'\n" "$GRAFANA_CLOUD_INSTANCE_ID"
             printf "GRAFANA_CLOUD_API_TOKEN='%s'\n" "$GRAFANA_CLOUD_API_TOKEN"

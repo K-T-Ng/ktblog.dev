@@ -42,6 +42,14 @@ class AuthControllerTest(
     fun resetObservations() = observations.clear()
 
     @Test
+    fun `GET me without a session is 401 Problem Details`() {
+        val response = mvc.get().uri("/api/auth/me").exchange()
+
+        assertThat(response).hasStatus(401)
+        assertThat(response).bodyJson().extractingPath("$.status").isEqualTo(401)
+    }
+
+    @Test
     fun `GET csrf returns the header name and token and sets the XSRF-TOKEN cookie`() {
         val response = mvc.get().uri("/api/auth/csrf").exchange()
 
