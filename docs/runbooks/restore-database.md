@@ -61,7 +61,7 @@ Replaces the production database with a backup. Run on the VPS in `/opt/ktblog`.
 
    **Stop if it reports an error.** It must end with `Database restore completed successfully`. For a backup made with an earlier password, run `read -rs ENCRYPTION_PASSWORD && export ENCRYPTION_PASSWORD` first and add `-e ENCRYPTION_PASSWORD` to the `run` command.
 
-2. Swap the databases. The dynamic parts of the site are down until the end of this step.
+2. Swap the databases. The dynamic parts of the site are down until step 4.
 
    ```sh
    docker compose -f compose.prod.yaml stop api
