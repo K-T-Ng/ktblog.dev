@@ -5,6 +5,7 @@ on:
     paths:
       - "infra/**"
       - ".github/workflows/**"
+      - "apps/api/src/main/resources/db/changelog/**" # the schema of the backup round trip
   push:
     branches: [main]
 
@@ -32,6 +33,10 @@ jobs:
       GRAFANA_CLOUD_OTLP_ENDPOINT: https://example.invalid/otlp
       GRAFANA_CLOUD_INSTANCE_ID: ci
       GRAFANA_CLOUD_API_TOKEN: ci
+      BACKUP_R2_ENDPOINT: https://example.invalid
+      BACKUP_R2_ACCESS_KEY_ID: ci
+      BACKUP_R2_SECRET_ACCESS_KEY: ci
+      BACKUP_ENCRYPTION_PASSWORD: ci
     steps:
       - uses: actions/checkout@v7
       - name: Validate compose files
@@ -48,3 +53,5 @@ jobs:
           done
       - name: Lint workflows
         run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 -color
+      - name: Back up and restore a database
+        run: infra/backup/test/roundtrip.sh

@@ -35,10 +35,11 @@ Read [`CODING_STANDARDS.md`](CODING_STANDARDS.md) before writing code and [`docs
   - Open `http://localhost:8080` (site and `/api/*` through Caddy) and `http://localhost:3000` (Grafana)
   - Spring publishes no port; Caddy routes `/api/*` to `api:8080` and everything else to `web:3000`
   - To use an external database, set `DATABASE_URL`, `DATABASE_USERNAME` and `DATABASE_PASSWORD` (see `infra/.env.example`); the bundled `postgres` service still starts (`api` waits for it) but is not used. `DATABASE_USERNAME`/`DATABASE_PASSWORD` also set the bundled database's `POSTGRES_USER`/`POSTGRES_PASSWORD`, which PostgreSQL reads only when the `postgres-data` volume is first created; after changing them, run `docker compose -f compose.dev.yaml down -v` to reset the volume
-- Infra and workflow validation (run from the repo root; CI job `infra` runs these on changes to `infra/**` or `.github/workflows/**`; agents have no Docker, but the agent image ships static validators, listed in the README, so run them locally and rely on CI for the rest):
+- Infra and workflow validation (run from the repo root; CI job `infra` runs these on changes to `infra/**`, `.github/workflows/**` or the Liquibase changelogs; agents have no Docker, but the agent image ships static validators, listed in the README, so run them locally and rely on CI for the rest):
   - `docker compose -f infra/compose.dev.yaml config --quiet` and the same for `infra/compose.prod.yaml` (set the variables from `infra/.env.production.example` for the latter)
   - `docker run --rm -v "$PWD/infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile` (and `Caddyfile.prod`)
   - `docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7` — lint the workflows
+  - `infra/backup/test/roundtrip.sh` — backup and restore round trip (needs Docker; also runs on Liquibase changelog changes)
 
 Lint, tests and build must pass locally before a PR is opened. If database tests cannot run locally because `TEST_DATABASE_URL` is unavailable, say so in the PR body and rely on CI for them.
 
@@ -61,6 +62,8 @@ Required variables have no default; a missing value fails startup. `infra/compos
 | `OTEL_RESOURCE_ATTRIBUTES` | `web`, `api` | Optional. Comma-separated extra resource attributes, e.g. `deployment.environment.name=dev`. |
 | `IMAGE_TAG` | production compose | Commit SHA of the `ktblog-api` and `ktblog-web` images to run |
 | `GRAFANA_CLOUD_OTLP_ENDPOINT`, `GRAFANA_CLOUD_INSTANCE_ID`, `GRAFANA_CLOUD_API_TOKEN` | production OTel Collector | Grafana Cloud OTLP endpoint and credentials (`infra/compose.prod.yaml`, see `infra/.env.production.example`) |
+| `BACKUP_R2_ENDPOINT`, `BACKUP_R2_ACCESS_KEY_ID`, `BACKUP_R2_SECRET_ACCESS_KEY` | production `backup` | Cloudflare R2 S3 endpoint and the token limited to the `ktblog-backups` bucket (`infra/compose.prod.yaml`) |
+| `BACKUP_ENCRYPTION_PASSWORD` | production `backup` | Encrypts every database backup; keep an old one 365 days after changing it ([restore runbook](docs/runbooks/restore-database.md)) |
 | `TEST_DATABASE_URL`, `TEST_DATABASE_USERNAME`, `TEST_DATABASE_PASSWORD` | `api` tests | Database used by tests, see Testing |
 
 ## Testing

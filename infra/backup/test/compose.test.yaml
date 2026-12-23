@@ -1,0 +1,7 @@
+# Overrides compose.prod.yaml for roundtrip.sh: a throwaway S3 server, and a collector that prints what it receives.
+services:
+  otel-collector:
+    volumes:
+      - ./backup/test/collector.test.yaml:/etc/otelcol/config.yaml:ro
+  s3:
+    image: adobe/s3mock:5.2.3

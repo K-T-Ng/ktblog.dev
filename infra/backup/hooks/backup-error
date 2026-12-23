@@ -1,0 +1,3 @@
+#!/bin/sh
+exec "$(dirname "$0")/report.sh" 17 ERROR 'backup failed' \
+  "{\"key\": \"exit_code\", \"value\": {\"intValue\": \"$HOOK_EXIT_CODE\"}}"

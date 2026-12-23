@@ -60,5 +60,5 @@ Judgement rules only. Anything a tool can enforce (ktlint/detekt, ESLint/Prettie
 - Instrumentation is asserted in tests (`TestObservationRegistry` or an in-memory exporter).
 - Propagate W3C trace context end to end; do not add custom propagation formats.
 - Observation names are lowercase, dot-separated and low-cardinality (`post.publish`, `comment.create`); put variable data in key values, not in the name. Metric and span names derive from the observation name.
-- Resource attributes (`service.name`, `deployment.environment.name`) come from `OTEL_SERVICE_NAME` / `OTEL_RESOURCE_ATTRIBUTES`; code never hard-codes them.
+- Resource attributes (`service.name`, `deployment.environment.name`) come from `OTEL_SERVICE_NAME` / `OTEL_RESOURCE_ATTRIBUTES`; code never hard-codes them. Exception: the backup hooks (`infra/backup/hooks/`) write the collector URL and `service.name` themselves, because the backup image runs hooks with a reduced environment.
 - Telemetry is exported over OTLP to the endpoint in `OTEL_EXPORTER_OTLP_ENDPOINT`; there is no default.
