@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { safeReturnPath } from "./return-path";
 
-// Same table as ReturnPathTest.kt in apps/api (the API validates the same
-// return path server-side); keep the two in sync. The one intentional
-// difference: this suite also pins control characters and the length limit.
+// Shared with ReturnPathTest.kt in apps/api, which validates the same return path
+// server-side; keep the two in sync. ReturnPathTest.kt does not yet have these
+// cases (PWEB-70): /login/x, /loginx/y, /api/, /apix, /a\u0085b.
 describe("safeReturnPath", () => {
   it.each([
     ["/posts/hello-world", "/posts/hello-world"],
@@ -27,6 +27,7 @@ describe("safeReturnPath", () => {
     ["/apix", "/apix"],
     ["/a\u0085b", "/"],
     ["/a\nb", "/"],
+    ["/a\u0000b", "/"],
     ["/a:b", "/a:b"],
     ["/" + "a".repeat(2048), "/"],
     ["/" + "a".repeat(2047), "/" + "a".repeat(2047)],
