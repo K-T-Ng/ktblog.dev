@@ -47,8 +47,8 @@ jobs:
       - name: Upload stack files
         run: |
           # shellcheck disable=SC2029 # DEPLOY_DIR is deliberately expanded on the runner
-          tar -C infra -czf - compose.prod.yaml caddy/Caddyfile.prod otel/collector.prod.yaml \
-            | ssh "$DEPLOY_TARGET" "mkdir -p $DEPLOY_DIR && tar -C $DEPLOY_DIR -xzf -"
+          tar -C infra -czf - compose.prod.yaml caddy/Caddyfile.prod otel/collector.prod.yaml backup/hooks \
+            | ssh "$DEPLOY_TARGET" "mkdir -p $DEPLOY_DIR && tar -C $DEPLOY_DIR -xzf - && chmod -R a+rX $DEPLOY_DIR/backup"
       - name: Write environment file
         env:
           DATABASE_USERNAME: ${{ secrets.DATABASE_USERNAME }}
@@ -61,6 +61,10 @@ jobs:
           GRAFANA_CLOUD_OTLP_ENDPOINT: ${{ secrets.GRAFANA_CLOUD_OTLP_ENDPOINT }}
           GRAFANA_CLOUD_INSTANCE_ID: ${{ secrets.GRAFANA_CLOUD_INSTANCE_ID }}
           GRAFANA_CLOUD_API_TOKEN: ${{ secrets.GRAFANA_CLOUD_API_TOKEN }}
+          BACKUP_R2_ENDPOINT: ${{ secrets.BACKUP_R2_ENDPOINT }}
+          BACKUP_R2_ACCESS_KEY_ID: ${{ secrets.BACKUP_R2_ACCESS_KEY_ID }}
+          BACKUP_R2_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_R2_SECRET_ACCESS_KEY }}
+          BACKUP_ENCRYPTION_PASSWORD: ${{ secrets.BACKUP_ENCRYPTION_PASSWORD }}
         run: |
           # compose reads this file with single-quoted values, which cannot contain a single quote.
           umask 077
@@ -68,7 +72,8 @@ jobs:
           {
             for name in IMAGE_TAG DATABASE_USERNAME DATABASE_PASSWORD GITHUB_CLIENT_ID GITHUB_CLIENT_SECRET \
               GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET ADMIN_GITHUB_USER_IDS \
-              GRAFANA_CLOUD_OTLP_ENDPOINT GRAFANA_CLOUD_INSTANCE_ID GRAFANA_CLOUD_API_TOKEN; do
+              GRAFANA_CLOUD_OTLP_ENDPOINT GRAFANA_CLOUD_INSTANCE_ID GRAFANA_CLOUD_API_TOKEN \
+              BACKUP_R2_ENDPOINT BACKUP_R2_ACCESS_KEY_ID BACKUP_R2_SECRET_ACCESS_KEY BACKUP_ENCRYPTION_PASSWORD; do
               value="${!name}"
               if [[ "$value" == *"'"* || "$value" == *$'\n'* ]]; then
                 echo "::error::Secret for $name contains a single quote or a newline, which the .env file cannot hold"

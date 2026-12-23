@@ -61,6 +61,8 @@ Required variables have no default; a missing value fails startup. `infra/compos
 | `OTEL_RESOURCE_ATTRIBUTES` | `web`, `api` | Optional. Comma-separated extra resource attributes, e.g. `deployment.environment.name=dev`. |
 | `IMAGE_TAG` | production compose | Commit SHA of the `ktblog-api` and `ktblog-web` images to run |
 | `GRAFANA_CLOUD_OTLP_ENDPOINT`, `GRAFANA_CLOUD_INSTANCE_ID`, `GRAFANA_CLOUD_API_TOKEN` | production OTel Collector | Grafana Cloud OTLP endpoint and credentials (`infra/compose.prod.yaml`, see `infra/.env.production.example`) |
+| `BACKUP_R2_ENDPOINT`, `BACKUP_R2_ACCESS_KEY_ID`, `BACKUP_R2_SECRET_ACCESS_KEY` | production `backup` | Cloudflare R2 S3 endpoint and the token limited to the `ktblog-backups` bucket (`infra/compose.prod.yaml`) |
+| `BACKUP_ENCRYPTION_PASSWORD` | production `backup` | Encrypts every database backup; keep an old one 365 days after changing it ([restore runbook](docs/runbooks/restore-database.md)) |
 | `TEST_DATABASE_URL`, `TEST_DATABASE_USERNAME`, `TEST_DATABASE_PASSWORD` | `api` tests | Database used by tests, see Testing |
 
 ## Testing

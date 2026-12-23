@@ -106,6 +106,9 @@ usermod -aG docker deploy
 | `GRAFANA_CLOUD_OTLP_ENDPOINT` | OTLP endpoint from Grafana Cloud |
 | `GRAFANA_CLOUD_INSTANCE_ID` | Grafana Cloud instance ID |
 | `GRAFANA_CLOUD_API_TOKEN` | token from step 1 |
+| `BACKUP_R2_ENDPOINT` | `https://<account-id>.r2.cloudflarestorage.com` (§10.1) |
+| `BACKUP_R2_ACCESS_KEY_ID`, `BACKUP_R2_SECRET_ACCESS_KEY` | the bucket-scoped R2 token (§10.1) |
+| `BACKUP_ENCRYPTION_PASSWORD` | the backup password, without `'` (§10.2) |
 
 4. Container images are pulled from `ghcr.io/k-t-ng/ktblog-api` and `ktblog-web`. Make both packages public in GitHub (Package settings), or run `docker login ghcr.io` on the VPS as `deploy` with a read-only `read:packages` token.
 
@@ -120,33 +123,76 @@ Rollback: re-run the `deploy` workflow from an earlier successful `images` run, 
 
 ## 10. Backups
 
-PostgreSQL data lives in the `postgres-data` volume on a single VPS, so back it up off the machine.
+The `backup` service in `compose.prod.yaml` uploads an encrypted dump of the database to Cloudflare R2 every day at 21:00 UTC and reports the result to Grafana Cloud ([ADR 0010](../adr/0010-encrypted-off-site-database-backups.md)). Restoring and the restore drill are in [restore-database.md](restore-database.md). Do 10.1 and 10.2 **before** deploying: a deploy fails while any `BACKUP_*` secret is missing.
 
-1. Enable Hetzner server backups (daily snapshots, about 20% of the server price).
-2. Additionally take a logical dump every night with a script run by cron as `deploy`. As root, create the directory and the script:
+### 10.1 R2
 
-```sh
-install -d -o deploy -g deploy /opt/ktblog/backups
-install -m 755 -o deploy -g deploy /dev/stdin /opt/ktblog/backup.sh <<'SCRIPT'
-#!/bin/bash
-set -euo pipefail
-cd /opt/ktblog
-docker compose -f compose.prod.yaml exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" ktblog' \
-  | gzip > "backups/ktblog-$(date +%F).sql.gz"
-SCRIPT
-```
+1. In the Cloudflare dashboard create the R2 bucket `ktblog-backups`: Standard storage class, no public access.
+2. In the bucket settings add an object lifecycle rule for prefix `ktblog/` that deletes objects after **365 days**.
+3. Add a bucket lock rule for prefix `ktblog/` that retains objects for **365 days**. To delete a backup earlier you must remove this rule first.
+4. Create an R2 API token with **Object Read & Write**, limited to `ktblog-backups`. Its access key ID, secret access key and the S3 endpoint `https://<account-id>.r2.cloudflarestorage.com` (without the bucket name) go into the `production` secrets (step 8).
 
-   Schedule it with `crontab -e` as `deploy`: `0 3 * * * /opt/ktblog/backup.sh`. Because of `pipefail`, a failed dump exits non-zero (cron mails or logs it); delete the partial file named in that run if one remains.
-3. Copy the dumps off the server, for example to object storage.
-4. Test a restore at least once, into a scratch database, never into `ktblog`:
+### 10.2 Backup password
+
+Generate it with `openssl rand -base64 32` (it must not contain `'`). Store it in 1Password **and** one offline copy (USB or paper), then add it as `BACKUP_ENCRYPTION_PASSWORD` (step 8). GitHub never shows a secret again, so it does not count as a copy. After changing the password, keep the old one for 365 days.
+
+### 10.3 Manual backup
+
+For example before a risky migration, on the VPS:
 
 ```sh
 cd /opt/ktblog
-docker compose -f compose.prod.yaml exec -T postgres sh -c 'createdb -U "$POSTGRES_USER" ktblog_restore_test'
-gunzip -c backups/<dump>.sql.gz | docker compose -f compose.prod.yaml exec -T postgres \
-  sh -c 'psql -U "$POSTGRES_USER" -v ON_ERROR_STOP=1 ktblog_restore_test'
-docker compose -f compose.prod.yaml exec -T postgres sh -c 'dropdb -U "$POSTGRES_USER" ktblog_restore_test'
+docker compose -f compose.prod.yaml run --rm -e SCHEDULE='**None**' backup
 ```
+
+It must end without an error, and a new object appears under `ktblog/` in the bucket. If you set up the earlier cron backup, now remove its `crontab -e` line, `/opt/ktblog/backup.sh` and `/opt/ktblog/backups`.
+
+### 10.4 Discord contact point
+
+1. In Discord: channel settings → Integrations → Webhooks → New webhook; copy its URL.
+2. In Grafana Cloud: Alerting → Contact points → create `discord-ktblog`, integration Discord, paste the URL (it is stored only here), press **Test** and check the message arrives, then save.
+
+### 10.5 Alert rule: backup missing
+
+Alerting → Alert rules → New alert rule:
+
+| Setting | Value |
+| --- | --- |
+| Name | `ktblog backup missing` |
+| Data source | the Grafana Cloud Loki logs source (`grafanacloud-<stack>-logs`) |
+| Query (A), type Instant | `sum(count_over_time({service_name="ktblog-backup"} \|= "backup succeeded" [26h]))` |
+| Condition | threshold on A: is below `1` |
+| Evaluation interval / pending period | 10 minutes / none |
+| State if no data | Alerting |
+| State if execution error or timeout | Alerting |
+| Contact point | `discord-ktblog` |
+| Summary | `No successful database backup in 26 hours` |
+
+After a manual backup, run the query in Explore: it must return at least 1. If it returns nothing, find the label that carries `ktblog-backup` and use it in the query.
+
+**Test it:** change `[26h]` to `[1m]`, save, wait for the Discord message (up to one evaluation interval), then change it back and check the rule returns to Normal.
+
+### 10.6 Alert rule: restore drill reminder
+
+| Setting | Value |
+| --- | --- |
+| Name | `ktblog restore drill due` |
+| Data source | the Grafana Cloud Prometheus source (`grafanacloud-<stack>-prom`) |
+| Query (A), type Instant | `day_of_month() == 1 and on() month() % 3 == 1 and on() hour() == 1` |
+| Condition | threshold on A: is above `0` |
+| Evaluation interval / pending period | 10 minutes / none |
+| State if no data | Normal |
+| State if execution error or timeout | Error |
+| Contact point | `discord-ktblog` |
+| Summary | `Run the restore drill: https://github.com/K-T-Ng/ktblog.dev/blob/main/docs/runbooks/restore-database.md` |
+
+It fires on 1 January, April, July and October at 01:00 UTC (09:00 UTC+8) and resolves an hour later.
+
+**Test it:** replace the query with `vector(1)`, save, wait for the Discord message, then restore the query.
+
+### 10.7 Hetzner server backups (optional)
+
+Hetzner's daily server backups (about 20% of the server price) can speed up rebuilding the VPS. They are not a substitute for the R2 backups.
 
 ## 11. Lock down SSH and close port 22
 

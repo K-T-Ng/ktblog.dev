@@ -79,6 +79,33 @@ services:
       interval: 5s
       retries: 10
 
+  # Daily encrypted database backup to Cloudflare R2 (ADR 0010, docs/runbooks/restore-database.md).
+  # Its pg_dump must not be older than postgres: check for a matching image before a major upgrade.
+  backup:
+    image: itbm/postgres-backup-s3:1.4.0@sha256:5665479ff0a96cb25669f2a54268da28adcc1544b046b7b7caeecc08d1d60ab3
+    restart: unless-stopped
+    environment:
+      SCHEDULE: "0 21 * * *" # UTC
+      POSTGRES_HOST: postgres
+      POSTGRES_DATABASE: ktblog
+      POSTGRES_USER: ${DATABASE_USERNAME:?}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?}
+      POSTGRES_EXTRA_DUMP_OPTS: --exclude-table-data=spring_session --exclude-table-data=spring_session_attributes
+      USE_CUSTOM_FORMAT: "yes"
+      S3_ENDPOINT: ${BACKUP_R2_ENDPOINT:?}
+      S3_REGION: auto
+      S3_BUCKET: ktblog-backups
+      S3_PREFIX: ktblog
+      S3_ACCESS_KEY_ID: ${BACKUP_R2_ACCESS_KEY_ID:?}
+      S3_SECRET_ACCESS_KEY: ${BACKUP_R2_SECRET_ACCESS_KEY:?}
+      # Never optional: without a password the image uploads unencrypted backups.
+      ENCRYPTION_PASSWORD: ${BACKUP_ENCRYPTION_PASSWORD:?}
+    volumes:
+      - ./backup/hooks:/hooks:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   otel-collector:
     image: otel/opentelemetry-collector-contrib:0.167.0
     restart: unless-stopped
