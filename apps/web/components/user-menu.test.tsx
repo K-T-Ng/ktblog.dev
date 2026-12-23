@@ -1,8 +1,26 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useEffect, useState, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+const { refresh, mutation } = vi.hoisted(() => ({
+  refresh: vi.fn(),
+  mutation: vi.fn(),
+}));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh }),
+  usePathname: () => "/posts",
+  useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock("@/lib/api/mutation", () => ({ apiMutation: mutation }));
 
+beforeEach(() => {
+  refresh.mockReset();
+  mutation.mockReset();
+});
+
+import { SignInLink } from "./sign-in-link";
 import { initials, UserMenu, UserSummary } from "./user-menu";
 
 const user = {
@@ -12,6 +30,16 @@ const user = {
   provider: "github" as const,
   admin: false,
 };
+
+// Stands in for the server-rendered AuthSlot: router.refresh() re-renders the
+// header, which then shows Sign in because the session is gone.
+function Header() {
+  const [signedIn, setSignedIn] = useState(true);
+  useEffect(() => {
+    refresh.mockImplementation(() => setSignedIn(false));
+  }, []);
+  return signedIn ? <UserMenu user={user} /> : <SignInLink />;
+}
 
 describe("initials", () => {
   it.each([
@@ -58,5 +86,65 @@ describe("UserSummary", () => {
 
     expect(html.indexOf("Ada Lovelace")).toBeLessThan(html.indexOf("Admin"));
     expect(html.indexOf("Admin")).toBeLessThan(html.indexOf("via Google"));
+  });
+});
+
+describe("UserMenu sign out", () => {
+  async function openAndSignOut(ui: ReactElement = <UserMenu user={user} />) {
+    const actor = userEvent.setup();
+    render(ui);
+    await actor.click(
+      screen.getByRole("button", { name: "Account menu for Ada Lovelace" }),
+    );
+    await actor.click(
+      await screen.findByRole("menuitem", { name: "Sign out" }),
+    );
+    return actor;
+  }
+
+  it("refreshes the page and the header then shows Sign in after a successful sign out", async () => {
+    mutation.mockResolvedValue(new Response(null, { status: 204 }));
+
+    await openAndSignOut(<Header />);
+
+    expect(await screen.findByRole("link", { name: "Sign in" })).toBeTruthy();
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(mutation).toHaveBeenCalledWith("/api/auth/logout", {
+      method: "POST",
+    });
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("clears the failure when a retry succeeds", async () => {
+    mutation
+      .mockResolvedValueOnce(new Response(null, { status: 500 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+
+    const actor = await openAndSignOut();
+    await screen.findByRole("alert");
+    await actor.click(screen.getByRole("menuitem", { name: "Sign out" }));
+
+    await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("shows the failure inside the menu when sign out is rejected", async () => {
+    mutation.mockResolvedValue(new Response(null, { status: 500 }));
+
+    await openAndSignOut();
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toMatch(/sign out failed/i);
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("shows the failure when the request itself fails", async () => {
+    mutation.mockRejectedValue(new TypeError("network down"));
+
+    await openAndSignOut();
+
+    expect((await screen.findByRole("alert")).textContent).toMatch(
+      /sign out failed/i,
+    );
   });
 });

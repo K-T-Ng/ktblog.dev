@@ -30,6 +30,7 @@ Judgement rules only. Anything a tool can enforce (ktlint/detekt, ESLint/Prettie
 ## Testing
 
 - Security and CSRF tests use the real token flow (`GET /api/auth/csrf`, then send the token in `X-XSRF-TOKEN` with the cookie); never `.with(csrf())`, which replaces the token repository and hides CSRF bugs.
+- A component with behaviour (click handler, effect, observer, runtime warning) has a test that runs it in a DOM environment and fails on `console.error`/`console.warn`; `renderToStaticMarkup` only covers markup.
 
 ## Frontend
 
@@ -38,6 +39,7 @@ Judgement rules only. Anything a tool can enforce (ktlint/detekt, ESLint/Prettie
 - TypeScript strict, no `any`.
 - Semantic, accessible HTML; every page sets metadata.
 - Styling with Tailwind and shadcn/ui only.
+- A client component that performs a user action shows its failure to the reader (inline text with `role="alert"`); `console.error` alone is not feedback.
 
 ## Security
 

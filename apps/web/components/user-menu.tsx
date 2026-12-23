@@ -43,9 +43,11 @@ export function UserSummary({ user }: { user: CurrentUser }) {
 export function UserMenu({ user }: { user: CurrentUser }) {
   const router = useRouter();
   const [signingOut, setSigningOut] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   async function signOut() {
     setSigningOut(true);
+    setFailed(false);
     try {
       const response = await apiMutation("/api/auth/logout", {
         method: "POST",
@@ -54,8 +56,8 @@ export function UserMenu({ user }: { user: CurrentUser }) {
         throw new Error(`POST /api/auth/logout answered ${response.status}`);
       }
       router.refresh();
-    } catch (error) {
-      console.error("Sign out failed", error);
+    } catch {
+      setFailed(true);
     } finally {
       setSigningOut(false);
     }
@@ -83,6 +85,11 @@ export function UserMenu({ user }: { user: CurrentUser }) {
           <LogOut aria-hidden="true" />
           {signingOut ? "Signing out…" : "Sign out"}
         </DropdownMenuItem>
+        {failed ? (
+          <p role="alert" className="text-destructive px-1.5 py-1.5 text-sm">
+            Sign out failed. Please try again.
+          </p>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   );
