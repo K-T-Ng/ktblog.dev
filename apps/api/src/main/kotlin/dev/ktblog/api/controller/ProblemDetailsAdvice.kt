@@ -10,7 +10,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 
 /**
  * Renders exceptions as RFC 9457 Problem Details. Only this advice and, for 401/403 raised inside the security
- * filter chain, `ProblemDetailsSecurityHandlers` turn exceptions into HTTP responses.
+ * filter chain, `ProblemDetailsSecurityHandlers` turn exceptions into Problem Details.
  */
 @RestControllerAdvice
 class ProblemDetailsAdvice : ResponseEntityExceptionHandler() {

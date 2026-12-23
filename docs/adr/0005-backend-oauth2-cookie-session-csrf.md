@@ -14,7 +14,7 @@ Spring is the OAuth2 client (Authorization Code + PKCE) for GitHub and Google an
 
 - Sessions are stored in PostgreSQL through Spring Session JDBC; Liquibase owns the tables (`0006-create-spring-session.sql`).
 - A session expires after 30 days idle. The `SESSION` cookie lives 400 days, the longest a browser keeps one, so the server-side timeout is what ends a session.
-- The signed-in principal (`SignedInUser`) holds only the internal user id, the provider and the admin flag, no personal data. Name and avatar are read from `users` on each request. Besides it, the session only holds sign-in flow state, such as the return path.
+- The signed-in principal (`SignedInUser`) holds only the internal user id, the provider and the admin flag, no personal data. Name and avatar are read from `users` on each request. Besides it, the session only holds sign-in flow state, such as the return path. One exception today: if the provider callback succeeds but `SignInService.signIn` throws, the session keeps Spring's OAuth2 authentication, which includes the provider's profile attributes (such as name and avatar URL).
 
 ### CSRF token endpoint
 
@@ -38,6 +38,8 @@ Requests are denied by default: any route not listed in `SecurityConfig` require
   - the registration in `oauth2-clients.yml` and its credentials in `application.yml`
   - a new Liquibase changeset for the `users.provider` `CHECK`
   - the env table in `AGENTS.md`, and the variables in `infra/` and `deploy.yml`
+  - credential placeholders in `apps/api/pom.xml` (OpenAPI generation), `apps/api/src/test/resources/application.yml` and `.github/workflows/infra.yml`
+  - the secrets table in `docs/runbooks/provision-production.md`
   - `PROVIDERS` in `login-panel.tsx` and `PROVIDER_NAMES` in `user-menu.tsx`
   - the avatar host in the `img-src` Content-Security-Policy of `Caddyfile.prod`
   - the regenerated `api/openapi.yaml` and `schema.d.ts`
