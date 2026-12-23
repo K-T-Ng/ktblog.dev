@@ -1,19 +1,21 @@
 import { cleanup } from "@testing-library/react";
-import { afterEach, beforeEach, vi } from "vitest";
+import { afterEach, beforeEach, expect, vi } from "vitest";
+
+import {
+  installConsoleGuard,
+  takeUnexpectedConsoleCalls,
+} from "./test-utils/console-guard";
 
 // Any console.error / console.warn (React, Base UI, ...) fails the test, so
-// runtime warnings never reach the browser console unnoticed.
-beforeEach(() => {
-  for (const method of ["error", "warn"] as const) {
-    vi.spyOn(console, method).mockImplementation((...args: unknown[]) => {
-      throw new Error(
-        `console.${method} called: ${args.map(String).join(" ")}`,
-      );
-    });
-  }
-});
+// runtime warnings never reach the browser console unnoticed. Calls are
+// recorded and asserted afterwards, so code that logs inside its own
+// try/catch cannot hide them.
+beforeEach(installConsoleGuard);
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
+  const unexpected = takeUnexpectedConsoleCalls();
   vi.restoreAllMocks();
+  expect(unexpected).toEqual([]);
 });

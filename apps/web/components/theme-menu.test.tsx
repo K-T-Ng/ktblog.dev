@@ -3,24 +3,16 @@ import userEvent from "@testing-library/user-event";
 import { ThemeProvider } from "next-themes";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { allowConsole } from "@/test-utils/console-guard";
+
 import { ThemeMenu } from "./theme-menu";
 
-beforeEach(() => {
-  // next-themes renders an inline <script> that React 19 warns about when the
-  // provider is rendered on the client only (it is server-rendered in the app).
-  // Everything else still fails the test.
-  const strict = console.error;
-  vi.spyOn(console, "error").mockImplementation((...args: unknown[]) => {
-    if (String(args[0]).includes("Encountered a script tag")) return;
-    strict(...args);
-  });
-  localStorage.clear();
-  document.documentElement.className = "";
+function stubSystemTheme(prefersDark: boolean) {
   vi.stubGlobal(
     "matchMedia",
     (query: string) =>
       ({
-        matches: false,
+        matches: prefersDark,
         media: query,
         addListener() {},
         removeListener() {},
@@ -28,34 +20,63 @@ beforeEach(() => {
         removeEventListener() {},
       }) as unknown as MediaQueryList,
   );
+}
+
+beforeEach(() => {
+  // next-themes renders an inline <script> that React 19 warns about when the
+  // provider is rendered on the client only (it is server-rendered in the app).
+  allowConsole(/Encountered a script tag/);
+  localStorage.clear();
+  document.documentElement.className = "";
+  document.documentElement.removeAttribute("style");
 });
 
-async function choose(name: string) {
-  const user = userEvent.setup();
+async function startWith(stored: "light" | "dark", prefersDark = false) {
+  localStorage.setItem("theme", stored);
+  stubSystemTheme(prefersDark);
   render(
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
       <ThemeMenu />
     </ThemeProvider>,
   );
-  await user.click(screen.getByRole("button", { name: "Theme" }));
-  await user.click(await screen.findByRole("menuitemradio", { name }));
+  return userEvent.setup();
 }
 
+async function choose(actor: ReturnType<typeof userEvent.setup>, name: string) {
+  await actor.click(screen.getByRole("button", { name: "Theme" }));
+  await actor.click(await screen.findByRole("menuitemradio", { name }));
+}
+
+const isDark = () => document.documentElement.classList.contains("dark");
+
 describe("ThemeMenu", () => {
-  it("applies Dark and keeps the choice", async () => {
-    await choose("Dark");
-    expect(document.documentElement.classList.contains("dark")).toBe(true);
+  it("switches from Light to Dark and keeps the choice", async () => {
+    const actor = await startWith("light");
+    expect(isDark()).toBe(false);
+
+    await choose(actor, "Dark");
+
+    expect(isDark()).toBe(true);
     expect(localStorage.getItem("theme")).toBe("dark");
   });
 
-  it("applies Light and keeps the choice", async () => {
-    await choose("Light");
-    expect(document.documentElement.classList.contains("dark")).toBe(false);
+  it("switches from Dark to Light and keeps the choice", async () => {
+    const actor = await startWith("dark");
+    expect(isDark()).toBe(true);
+
+    await choose(actor, "Light");
+
+    expect(isDark()).toBe(false);
     expect(localStorage.getItem("theme")).toBe("light");
   });
 
-  it("keeps System", async () => {
-    await choose("System");
+  it("switches from Light to System, follows a dark OS and keeps the choice", async () => {
+    const actor = await startWith("light", true);
+    expect(isDark()).toBe(false);
+
+    await choose(actor, "System");
+
+    expect(isDark()).toBe(true);
     expect(localStorage.getItem("theme")).toBe("system");
   });
 });
