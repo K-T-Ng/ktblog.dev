@@ -22,9 +22,11 @@ Judgement rules only. Anything a tool can enforce (ktlint/detekt, ESLint/Prettie
 - Transactions live at the service layer; read-only operations use `@Transactional(readOnly = true)`.
 - Validate input at the API boundary with Bean Validation.
 - Every controller method sets an explicit `operationId` with `@Operation(operationId = "listPosts")`; the generated frontend client takes its names from them. `OpenApiContractLintTest` enforces it, along with the allowed verbs (`VERBS` in that file), uniqueness, no trailing digit and one path and method per handler.
-- Services throw domain exceptions that extend `ApiException` (in `exception/`, no web-layer types beyond `HttpStatus`). Only the `@RestControllerAdvice` turns exceptions into RFC 9457 Problem Details, including a catch-all that hides internal messages; controllers and services never build error responses.
+- Services throw domain exceptions that extend `ApiException` (in `exception/`, no web-layer types beyond `HttpStatus`).
+- Only the `@RestControllerAdvice` and, for 401/403 raised inside the security filter chain, `ProblemDetailsSecurityHandlers` turn exceptions into RFC 9457 Problem Details, including a catch-all that hides internal messages; controllers and services never build error responses.
 - No N+1 queries (fetch join or entity graph). List endpoints are paginated.
 - Merged Liquibase changesets are immutable; changes go in new changesets.
+- A database `CHECK` list that mirrors a Kotlin enum is updated by a new changeset in the same PR that adds an enum value.
 - Structured logs carry the trace id. Never log personal data or tokens. The internal user id (`users.id`) may appear in logs and traces; names, email addresses, avatar URLs, provider user ids and session ids may not.
 
 ## Testing
@@ -41,6 +43,8 @@ Judgement rules only. Anything a tool can enforce (ktlint/detekt, ESLint/Prettie
 - `lib/` does not import from `components/`; share class names through CSS or a constant.
 - Semantic, accessible HTML; every route sets `metadata` or `generateMetadata`, or carries a comment saying it inherits the root layout's.
 - Styling with Tailwind and shadcn/ui only.
+- Do not read the clock or randomness (`Date.now()`, `new Date()` without an argument, `Math.random()`, `crypto.randomUUID()`) in a Server Component or in a library it calls (such as Shiki) outside a `'use cache'` function or a dynamic component inside `<Suspense>`.
+- Base UI components that render a non-button element (`render={<Link />}`, `render={<a />}`) set `nativeButton={false}`; for plain navigation put `buttonVariants()` on `<Link>` or `<a>` instead of using `Button`.
 - A client component that performs a user action shows its failure to the reader (inline text with `role="alert"`); `console.error` alone is not feedback.
 
 ## Security
@@ -52,6 +56,7 @@ Judgement rules only. Anything a tool can enforce (ktlint/detekt, ESLint/Prettie
 
 - Meaningful business operations (e.g. publish article, post comment) get an Observation/span and metrics with consistent names.
 - Wrap each business operation in a service method with `observationRegistry.observeOperation("<name>") { ... }` (`service/Observations.kt`); do not call `Observation.createNotStarted` directly or write a per-service helper.
+- Use `observeTaggedOperation` instead of `observeOperation` when the operation sets low-cardinality key values on its observation (`service/Observations.kt`).
 - Instrumentation is asserted in tests (`TestObservationRegistry` or an in-memory exporter).
 - Propagate W3C trace context end to end; do not add custom propagation formats.
 - Observation names are lowercase, dot-separated and low-cardinality (`post.publish`, `comment.create`); put variable data in key values, not in the name. Metric and span names derive from the observation name.

@@ -2,7 +2,7 @@
 
 Personal site of K-T-Ng: a portfolio plus technical articles. The site is itself a showcase full-stack project: a Next.js frontend, a Kotlin/Spring Boot API and PostgreSQL, instrumented with OpenTelemetry and deployed to a single VPS.
 
-## Planned architecture
+## Architecture
 
 - `apps/web`: Next.js (App Router, TypeScript) frontend, server-rendered for SEO.
 - `apps/api`: Kotlin + Spring Boot API with PostgreSQL (Liquibase migrations).
