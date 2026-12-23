@@ -32,18 +32,21 @@ objects() { s3 ls --recursive s3://ktblog-backups | awk '{print $4}'; }
 # The manual backup command of the runbook; extra arguments are options of `run`.
 backup() { dc run --rm -T -e SCHEDULE='**None**' "$@" backup; }
 logged() { dc logs --no-color "$1" | grep -cF -- "$2" || true; }
-wait_for_log() {
+# Runs a command once a second until it succeeds, for up to 30 tries.
+retry() {
   for _ in $(seq 30); do
-    if [ "$(logged "$1" "$2")" -ge 1 ]; then return; fi
+    if "$@"; then return; fi
     sleep 1
   done
-  fail "$1 did not log: $2"
+  fail "gave up on: $*"
 }
+has_logged() { [ "$(logged "$1" "$2")" -ge 1 ]; }
+wait_for_log() { retry has_logged "$1" "$2"; }
 
 dc up -d --wait postgres
 dc up -d otel-collector s3
 # The first start of postgres restarts the server once; TCP only answers after that.
-for _ in $(seq 30); do dc exec -T postgres pg_isready -h 127.0.0.1 >/dev/null && break || sleep 1; done
+retry dc exec -T postgres pg_isready -q -h 127.0.0.1
 
 echo "== the scheduled service starts with the production schedule"
 dc up -d backup
@@ -57,7 +60,7 @@ INSERT INTO users (provider, provider_user_id, display_name) VALUES ('github', '
 INSERT INTO spring_session VALUES ('p', 's', 0, 0, 60, 60, '1');
 INSERT INTO spring_session_attributes VALUES ('p', 'a', '\x00');
 SQL
-for _ in $(seq 30); do s3 mb s3://ktblog-backups && break || sleep 1; done
+retry s3 mb s3://ktblog-backups
 
 echo "== backup"
 backup
@@ -97,7 +100,7 @@ wait_for_log otel-collector 'exit_code: Int('
 [ "$(objects)" = "$key" ] || fail "a failed run uploaded an object"
 
 echo "== no credentials in the records"
-for secret in "$DATABASE_PASSWORD" "$BACKUP_R2_SECRET_ACCESS_KEY" "$BACKUP_ENCRYPTION_PASSWORD"; do
+for secret in "$DATABASE_PASSWORD" "$BACKUP_R2_ACCESS_KEY_ID" "$BACKUP_R2_SECRET_ACCESS_KEY" "$BACKUP_ENCRYPTION_PASSWORD"; do
   [ "$(logged otel-collector "$secret")" = 0 ] || fail "a secret reached the collector"
 done
 echo "Backup round trip passed."

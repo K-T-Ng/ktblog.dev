@@ -5,6 +5,7 @@ on:
     paths:
       - "infra/**"
       - ".github/workflows/**"
+      - "apps/api/src/main/resources/db/changelog/**" # the schema of the backup round trip
   push:
     branches: [main]
 
@@ -52,6 +53,5 @@ jobs:
           done
       - name: Lint workflows
         run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 -color
-      # The round trip reads the schema from apps/api; changes there do not trigger this workflow.
       - name: Back up and restore a database
         run: infra/backup/test/roundtrip.sh

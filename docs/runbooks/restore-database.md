@@ -61,19 +61,29 @@ Replaces the production database with a backup. Run on the VPS in `/opt/ktblog`.
 
    **Stop if it reports an error.** It must end with `Database restore completed successfully`. For a backup made with an earlier password, run `read -rs ENCRYPTION_PASSWORD && export ENCRYPTION_PASSWORD` first and add `-e ENCRYPTION_PASSWORD` to the `run` command.
 
-2. Swap the databases. The dynamic parts of the site are down during this step.
+2. Swap the databases. The dynamic parts of the site are down until the end of this step.
 
    ```sh
    docker compose -f compose.prod.yaml stop api
    docker compose -f compose.prod.yaml exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d postgres -v ON_ERROR_STOP=1 \
      -c "ALTER DATABASE ktblog RENAME TO ktblog_broken" -c "ALTER DATABASE ktblog_restored RENAME TO ktblog"'
+   ```
+
+   **Stop if it reports an error**, and do not start anything until both renames have succeeded:
+
+   - The first rename failed (for example, `ktblog_broken` is left from an earlier restore): nothing changed. Fix the cause, such as dropping the old `ktblog_broken` once you no longer need it, and run the `psql` command again.
+   - Only the second rename failed: there is no `ktblog` database. Fix the cause and run the `psql` command with only its second `-c`.
+
+3. **When undoing a bad migration**, first set `IMAGE_TAG` in `.env` to the version that matches the backup; otherwise `api` applies the migration again on startup. The next deploy overwrites `.env`, so revert the migration on `main` before approving one.
+
+4. Start the site again:
+
+   ```sh
    docker compose -f compose.prod.yaml up -d api
    docker compose -f compose.prod.yaml up -d --force-recreate web   # drops cached pages
    ```
 
-   **When undoing a bad migration**, set `IMAGE_TAG` in `.env` to the version that matches the backup before the two `up` commands; otherwise `api` applies the migration again on startup. The next deploy overwrites `.env`, so revert the migration on `main` before approving one.
-
-3. Check `https://ktblog.dev` and sign in. When you no longer need the old data:
+5. Check `https://ktblog.dev` and sign in. When you no longer need the old data:
 
    ```sh
    docker compose -f compose.prod.yaml exec -T postgres sh -c 'dropdb -U "$POSTGRES_USER" ktblog_broken'

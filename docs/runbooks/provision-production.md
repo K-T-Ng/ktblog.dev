@@ -160,13 +160,17 @@ Alerting → Alert rules → New alert rule:
 | --- | --- |
 | Name | `ktblog backup missing` |
 | Data source | the Grafana Cloud Loki logs source (`grafanacloud-<stack>-logs`) |
-| Query (A), type Instant | `sum(count_over_time({service_name="ktblog-backup"} \|= "backup succeeded" [26h]))` |
+| Query (A), type Instant | the LogQL below the table |
 | Condition | threshold on A: is below `1` |
 | Evaluation interval / pending period | 10 minutes / none |
 | State if no data | Alerting |
 | State if execution error or timeout | Alerting |
 | Contact point | `discord-ktblog` |
 | Summary | `No successful database backup in 26 hours` |
+
+```logql
+sum(count_over_time({service_name="ktblog-backup"} |= "backup succeeded" [26h]))
+```
 
 After a manual backup, run the query in Explore: it must return at least 1. If it returns nothing, find the label that carries `ktblog-backup` and use it in the query.
 
