@@ -13,5 +13,6 @@ Run everything on one Hetzner Cloud VPS (4 GB, Singapore) with docker compose: C
 ## Consequences
 
 - Simple and cheap; the VPS is a single point of failure.
+- The VPS stays a single point of failure for availability, but no longer for data: see [ADR 0010](0010-encrypted-off-site-database-backups.md).
 - No secrets in the repo; the deploy SSH key lives in the `production` Environment.
 - Every deploy needs the owner's approval.
