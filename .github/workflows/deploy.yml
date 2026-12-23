@@ -62,21 +62,35 @@ jobs:
           GRAFANA_CLOUD_INSTANCE_ID: ${{ secrets.GRAFANA_CLOUD_INSTANCE_ID }}
           GRAFANA_CLOUD_API_TOKEN: ${{ secrets.GRAFANA_CLOUD_API_TOKEN }}
         run: |
-          # shellcheck disable=SC2029 # DEPLOY_DIR is deliberately expanded on the runner
+          # compose reads this file with single-quoted values, which cannot contain a single quote.
+          umask 077
+          export IMAGE_TAG="$DEPLOY_SHA"
           {
-            printf "IMAGE_TAG='%s'\n" "$DEPLOY_SHA"
-            printf "DATABASE_USERNAME='%s'\n" "$DATABASE_USERNAME"
-            printf "DATABASE_PASSWORD='%s'\n" "$DATABASE_PASSWORD"
-            printf "GITHUB_CLIENT_ID='%s'\n" "$GITHUB_CLIENT_ID"
-            printf "GITHUB_CLIENT_SECRET='%s'\n" "$GITHUB_CLIENT_SECRET"
-            printf "GOOGLE_CLIENT_ID='%s'\n" "$GOOGLE_CLIENT_ID"
-            printf "GOOGLE_CLIENT_SECRET='%s'\n" "$GOOGLE_CLIENT_SECRET"
-            printf "ADMIN_GITHUB_USER_IDS='%s'\n" "$ADMIN_GITHUB_USER_IDS"
-            printf "GRAFANA_CLOUD_OTLP_ENDPOINT='%s'\n" "$GRAFANA_CLOUD_OTLP_ENDPOINT"
-            printf "GRAFANA_CLOUD_INSTANCE_ID='%s'\n" "$GRAFANA_CLOUD_INSTANCE_ID"
-            printf "GRAFANA_CLOUD_API_TOKEN='%s'\n" "$GRAFANA_CLOUD_API_TOKEN"
-          } | ssh "$DEPLOY_TARGET" "umask 077 && cat > $DEPLOY_DIR/.env"
+            for name in IMAGE_TAG DATABASE_USERNAME DATABASE_PASSWORD GITHUB_CLIENT_ID GITHUB_CLIENT_SECRET \
+              GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET ADMIN_GITHUB_USER_IDS \
+              GRAFANA_CLOUD_OTLP_ENDPOINT GRAFANA_CLOUD_INSTANCE_ID GRAFANA_CLOUD_API_TOKEN; do
+              value="${!name}"
+              if [[ "$value" == *"'"* || "$value" == *$'\n'* ]]; then
+                echo "::error::Secret for $name contains a single quote or a newline, which the .env file cannot hold"
+                exit 1
+              fi
+              printf "%s='%s'\n" "$name" "$value"
+            done
+          } > env.generated
+          # shellcheck disable=SC2029 # DEPLOY_DIR is deliberately expanded on the runner
+          ssh "$DEPLOY_TARGET" "umask 077 && cat > $DEPLOY_DIR/.env" < env.generated
+          rm env.generated
       - name: Pull and restart
         run: |
           # shellcheck disable=SC2029 # DEPLOY_DIR is deliberately expanded on the runner
-          ssh "$DEPLOY_TARGET" "cd $DEPLOY_DIR && docker compose -f compose.prod.yaml pull && docker compose -f compose.prod.yaml up -d --remove-orphans"
+          ssh "$DEPLOY_TARGET" "cd $DEPLOY_DIR && docker compose -f compose.prod.yaml pull && docker compose -f compose.prod.yaml up -d --remove-orphans --wait --wait-timeout 300"
+      - name: Check the site is up
+        run: |
+          for attempt in 1 2 3 4 5 6 7 8 9 10; do
+            status="$(curl --silent --output /dev/null --write-out '%{http_code}' https://ktblog.dev/api/health || true)"
+            echo "attempt $attempt: HTTP $status"
+            if [ "$status" = "200" ]; then exit 0; fi
+            sleep 6
+          done
+          echo "::error::https://ktblog.dev/api/health did not return 200"
+          exit 1

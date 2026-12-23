@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Fail if a variable set for `web` or `api` in a compose file has no row in the AGENTS.md environment table."""
+"""Fail if an environment variable used by `web` or `api` has no row in the AGENTS.md environment table.
+
+Sources: `environment:` of web/api in the compose files, `${NAME}` placeholders in the api's application.yml and
+`requireEnv("NAME")` calls in the web app."""
 
 import re
 import sys
@@ -8,6 +11,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 COMPOSE_FILES = ["infra/compose.dev.yaml", "infra/compose.prod.yaml"]
 SERVICES = {"web", "api"}
+APPLICATION_YML = "apps/api/src/main/resources/application.yml"
+WEB_ENV_TS = "apps/web/lib/env.ts"
 
 
 def compose_variables(text: str) -> set[str]:
@@ -30,6 +35,16 @@ def compose_variables(text: str) -> set[str]:
     return names
 
 
+def application_yml_variables(text: str) -> set[str]:
+    """Names in `${NAME}` or `${NAME:default}` placeholders; Spring's own `${...}` use is not present here."""
+    return set(re.findall(r"\$\{([A-Z][A-Z0-9_]*)[:}]", text))
+
+
+def web_env_variables(text: str) -> set[str]:
+    """Names passed as a string literal to `requireEnv(...)`."""
+    return set(re.findall(r"requireEnv\(\s*[\"']([A-Z][A-Z0-9_]*)[\"']", text))
+
+
 def documented_variables(text: str) -> set[str]:
     """Backticked names in the first column of the `## Environment variables` section."""
     section = re.search(r"^## Environment variables\n(.*?)(?=^## )", text, re.S | re.M)
@@ -44,10 +59,13 @@ def documented_variables(text: str) -> set[str]:
 def main() -> int:
     documented = documented_variables((ROOT / "AGENTS.md").read_text())
     failed = False
-    for compose_file in COMPOSE_FILES:
-        missing = compose_variables((ROOT / compose_file).read_text()) - documented
+    sources = {f: compose_variables for f in COMPOSE_FILES}
+    sources[APPLICATION_YML] = application_yml_variables
+    sources[WEB_ENV_TS] = web_env_variables
+    for source_file, extract in sources.items():
+        missing = extract((ROOT / source_file).read_text()) - documented
         for name in sorted(missing):
-            print(f"{compose_file}: {name} is not in the AGENTS.md environment variable table")
+            print(f"{source_file}: {name} is not in the AGENTS.md environment variable table")
             failed = True
     return 1 if failed else 0
 
