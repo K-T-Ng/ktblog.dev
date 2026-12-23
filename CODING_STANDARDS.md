@@ -17,7 +17,8 @@ Judgement rules only. Anything a tool can enforce (ktlint/detekt, ESLint/Prettie
 - DTOs and JPA entities are separate. Entities never leave the service layer through a controller.
 - API request/response DTOs live together in the `dto/` package, not next to the controller that uses them.
 - Application exceptions live together in the `exception/` package, not next to the service that throws them.
-- Shared domain enums (such as `Provider`) live in `domain/`, not in `service/`; a JPA `AttributeConverter` in `entity/` maps them to their stored column values.
+- Shared domain types (enums such as `Provider` and `SignInFailure`, and the session principal `SignedInUser`) live in `domain/`, not in `service/`; a JPA `AttributeConverter` in `entity/` maps enums to their stored column values.
+- Services take no servlet or Spring Security types (`HttpSession`, `HttpServletRequest`, `Authentication`); controllers and security handlers translate them first.
 - Transactions live at the service layer; read-only operations use `@Transactional(readOnly = true)`.
 - Validate input at the API boundary with Bean Validation.
 - Every controller method sets an explicit `operationId` with `@Operation(operationId = "listPosts")`; the generated frontend client takes its names from them. `OpenApiContractLintTest` enforces it, along with the allowed verbs (`VERBS` in that file), uniqueness, no trailing digit and one path and method per handler.
@@ -25,6 +26,10 @@ Judgement rules only. Anything a tool can enforce (ktlint/detekt, ESLint/Prettie
 - No N+1 queries (fetch join or entity graph). List endpoints are paginated.
 - Merged Liquibase changesets are immutable; changes go in new changesets.
 - Structured logs carry the trace id. Never log personal data or tokens. The internal user id (`users.id`) may appear in logs and traces; names, email addresses, avatar URLs, provider user ids and session ids may not.
+
+## Testing
+
+- Security and CSRF tests use the real token flow (`GET /api/auth/csrf`, then send the token in `X-XSRF-TOKEN` with the cookie); never `.with(csrf())`, which replaces the token repository and hides CSRF bugs.
 
 ## Frontend
 
