@@ -8,7 +8,10 @@ import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler
 
-/** Renders every exception as RFC 9457 Problem Details; this is the only place exceptions become HTTP responses. */
+/**
+ * Renders exceptions as RFC 9457 Problem Details. Only this advice and, for 401/403 raised inside the security
+ * filter chain, `ProblemDetailsSecurityHandlers` turn exceptions into HTTP responses.
+ */
 @RestControllerAdvice
 class ProblemDetailsAdvice : ResponseEntityExceptionHandler() {
     private val log = LoggerFactory.getLogger(ProblemDetailsAdvice::class.java)
