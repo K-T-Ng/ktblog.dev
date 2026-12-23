@@ -28,7 +28,7 @@ Filled in as each app lands. Each app documents its lint, test and build command
   - `pnpm format` — Prettier auto-fix (`pnpm format:check` verifies)
   - `pnpm generate:api` — regenerate `lib/api/schema.d.ts` from `api/openapi.yaml` (commit the result)
 
-- Environment table check (run from the repo root): `python3 scripts/check-env-table.py` — fails if a variable set for `web` or `api` in `infra/compose.*.yaml` has no row in the table below (CI job `env-table`)
+- Environment table check (run from the repo root): `python3 scripts/check-env-table.py` — fails if a variable set for `web` or `api` in `infra/compose.*.yaml`, a `${…}` in `apps/api/src/main/resources/application.yml` or a `requireEnv("…")` in `apps/web/lib/env.ts` has no row in the table below (CI job `env-table`)
 - Local stack (run from `infra/`; needs Docker, which agents lack):
   - `docker compose -f compose.dev.yaml up` — starts Caddy, web, api, PostgreSQL, OTel Collector and grafana/otel-lgtm
   - Open `http://localhost:8080` (site and `/api/*` through Caddy) and `http://localhost:3000` (Grafana)
