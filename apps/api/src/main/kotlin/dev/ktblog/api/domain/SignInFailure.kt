@@ -1,4 +1,4 @@
-package dev.ktblog.api.service
+package dev.ktblog.api.domain
 
 /** Why a sign-in did not complete; [outcome] is the `auth.login` tag and the `/login?error=` value. */
 enum class SignInFailure(

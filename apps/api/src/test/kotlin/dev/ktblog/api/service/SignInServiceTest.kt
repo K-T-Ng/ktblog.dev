@@ -4,6 +4,8 @@ import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
 import dev.ktblog.api.domain.Provider
+import dev.ktblog.api.domain.SignInFailure
+import dev.ktblog.api.domain.SignedInUser
 import dev.ktblog.api.repository.UserRepository
 import io.micrometer.observation.tck.TestObservationRegistry
 import io.micrometer.observation.tck.TestObservationRegistryAssert.assertThat

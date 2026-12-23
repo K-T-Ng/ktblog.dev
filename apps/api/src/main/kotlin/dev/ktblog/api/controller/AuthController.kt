@@ -1,9 +1,9 @@
 package dev.ktblog.api.controller
 
+import dev.ktblog.api.domain.SignedInUser
 import dev.ktblog.api.dto.CsrfTokenResponse
 import dev.ktblog.api.dto.CurrentUserResponse
 import dev.ktblog.api.service.AuthService
-import dev.ktblog.api.service.SignedInUser
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import jakarta.servlet.http.HttpServletRequest
@@ -43,5 +43,9 @@ class AuthController(
     @PostMapping("/logout")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(operationId = "deleteSession")
-    fun logout(request: HttpServletRequest) = authService.logout(request.getSession(false))
+    fun logout(request: HttpServletRequest) {
+        val session = request.getSession(false)
+        authService.logout(hadSession = session != null)
+        session?.invalidate()
+    }
 }

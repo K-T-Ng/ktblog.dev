@@ -12,9 +12,8 @@ import org.springframework.mock.web.MockHttpServletResponse
 import org.springframework.test.web.servlet.assertj.MockMvcTester
 
 /**
- * Walks the real browser flow (no `csrf()` post-processor): fetch a token from `GET /api/auth/csrf`, send it back
- * as a header. Kept in its own class so the shared test context is not touched by `csrf()`, which replaces the
- * token repository.
+ * Walks the real browser flow: fetch a token from `GET /api/auth/csrf`, send it back
+ * as a header.
  */
 @SpringBootTest
 @AutoConfigureMockMvc

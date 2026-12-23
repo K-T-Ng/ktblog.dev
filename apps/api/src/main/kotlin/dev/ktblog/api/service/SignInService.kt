@@ -1,6 +1,8 @@
 package dev.ktblog.api.service
 
 import dev.ktblog.api.domain.Provider
+import dev.ktblog.api.domain.SignInFailure
+import dev.ktblog.api.domain.SignedInUser
 import dev.ktblog.api.repository.UserRepository
 import io.micrometer.observation.Observation
 import io.micrometer.observation.ObservationRegistry

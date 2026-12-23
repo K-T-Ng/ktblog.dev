@@ -1,10 +1,10 @@
 package dev.ktblog.api.security
 
 import dev.ktblog.api.domain.Provider
+import dev.ktblog.api.domain.SignInFailure
+import dev.ktblog.api.domain.SignedInUser
 import dev.ktblog.api.service.ReturnPath
-import dev.ktblog.api.service.SignInFailure
 import dev.ktblog.api.service.SignInService
-import dev.ktblog.api.service.SignedInUser
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import org.slf4j.LoggerFactory
