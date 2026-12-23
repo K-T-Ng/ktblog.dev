@@ -1,7 +1,19 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+const { refresh, mutation } = vi.hoisted(() => ({
+  refresh: vi.fn(),
+  mutation: vi.fn(),
+}));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
+vi.mock("@/lib/api/mutation", () => ({ apiMutation: mutation }));
+
+beforeEach(() => {
+  refresh.mockReset();
+  mutation.mockReset();
+});
 
 import { initials, UserMenu, UserSummary } from "./user-menu";
 
@@ -12,6 +24,8 @@ const user = {
   provider: "github" as const,
   admin: false,
 };
+
+const user_ = user;
 
 describe("initials", () => {
   it.each([
@@ -58,5 +72,48 @@ describe("UserSummary", () => {
 
     expect(html.indexOf("Ada Lovelace")).toBeLessThan(html.indexOf("Admin"));
     expect(html.indexOf("Admin")).toBeLessThan(html.indexOf("via Google"));
+  });
+});
+
+describe("UserMenu sign out", () => {
+  async function openAndSignOut() {
+    const user = userEvent.setup();
+    render(<UserMenu user={user_} />);
+    await user.click(
+      screen.getByRole("button", { name: "Account menu for Ada Lovelace" }),
+    );
+    await user.click(await screen.findByRole("menuitem", { name: "Sign out" }));
+  }
+
+  it("refreshes the page after a successful sign out", async () => {
+    mutation.mockResolvedValue(new Response(null, { status: 204 }));
+
+    await openAndSignOut();
+
+    await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+    expect(mutation).toHaveBeenCalledWith("/api/auth/logout", {
+      method: "POST",
+    });
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("shows the failure inside the menu when sign out is rejected", async () => {
+    mutation.mockResolvedValue(new Response(null, { status: 500 }));
+
+    await openAndSignOut();
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toMatch(/sign out failed/i);
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("shows the failure when the request itself fails", async () => {
+    mutation.mockRejectedValue(new TypeError("network down"));
+
+    await openAndSignOut();
+
+    expect((await screen.findByRole("alert")).textContent).toMatch(
+      /sign out failed/i,
+    );
   });
 });

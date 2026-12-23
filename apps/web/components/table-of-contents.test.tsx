@@ -1,5 +1,6 @@
+import { act, render, screen } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TableOfContents } from "./table-of-contents";
 
 const headings = [
@@ -37,5 +38,73 @@ describe("TableOfContents", () => {
 
     expect(html).toContain("Top ↑");
     expect(html).not.toContain('href="#');
+  });
+});
+
+describe("TableOfContents scroll-spy", () => {
+  type Callback = IntersectionObserverCallback;
+  let callbacks: Callback[];
+
+  beforeEach(() => {
+    callbacks = [];
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(callback: Callback) {
+          callbacks.push(callback);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    for (const { id } of headings) {
+      const element = document.createElement("h2");
+      element.id = id;
+      document.body.append(element);
+    }
+  });
+
+  afterEach(() => {
+    document.body.innerHTML = "";
+    vi.unstubAllGlobals();
+  });
+
+  function notify(id: string, isIntersecting: boolean, top: number) {
+    const target = document.getElementById(id)!;
+    act(() => {
+      for (const callback of callbacks) {
+        callback(
+          [
+            {
+              target,
+              isIntersecting,
+              boundingClientRect: { top } as DOMRectReadOnly,
+            } as unknown as IntersectionObserverEntry,
+          ],
+          {} as IntersectionObserver,
+        );
+      }
+    });
+  }
+
+  function current() {
+    return screen
+      .getAllByRole("link", { current: "location" })
+      .map((link) => link.textContent);
+  }
+
+  it("highlights the heading being read and follows the reader up and down", () => {
+    render(<TableOfContents headings={headings} />);
+    expect(screen.queryAllByRole("link", { current: "location" })).toEqual([]);
+
+    notify("intro", true, 10);
+    expect(new Set(current())).toEqual(new Set(["Intro"]));
+
+    notify("details", true, 10);
+    expect(new Set(current())).toEqual(new Set(["Details"]));
+
+    // Scrolling back up: Details leaves the reading zone downwards.
+    notify("details", false, 500);
+    expect(new Set(current())).toEqual(new Set(["Intro"]));
   });
 });
