@@ -87,10 +87,11 @@ jobs:
       - name: Check the site is up
         run: |
           for attempt in 1 2 3 4 5 6 7 8 9 10; do
-            status="$(curl --silent --output /dev/null --write-out '%{http_code}' https://ktblog.dev/api/health || true)"
-            echo "attempt $attempt: HTTP $status"
-            if [ "$status" = "200" ]; then exit 0; fi
+            response="$(curl --silent --max-time 10 --write-out ' HTTP %{http_code}' https://ktblog.dev/api/health || true)"
+            echo "attempt $attempt: $response"
+            # 200 alone is not enough: the endpoint also answers 200 with status DEGRADED when the database is down.
+            if [[ "$response" == *'"status":"UP"'*' HTTP 200' ]]; then exit 0; fi
             sleep 6
           done
-          echo "::error::https://ktblog.dev/api/health did not return 200"
+          echo "::error::https://ktblog.dev/api/health did not report status UP with HTTP 200"
           exit 1

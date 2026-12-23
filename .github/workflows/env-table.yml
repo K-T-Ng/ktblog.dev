@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - "infra/compose.*.yaml"
+      - "apps/api/src/main/resources/application.yml"
+      - "apps/web/lib/env.ts"
       - "AGENTS.md"
       - "scripts/check-env-table.py"
       - ".github/workflows/env-table.yml"
