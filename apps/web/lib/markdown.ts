@@ -8,9 +8,11 @@ import remarkRehype from "remark-rehype";
 import { createCssVariablesTheme } from "shiki";
 import { unified, type Plugin } from "unified";
 import { visit } from "unist-util-visit";
-import { buttonVariants } from "@/components/ui/button";
 
 const COPY_LABEL = "copy";
+// Same classes as buttonVariants({ variant: "ghost", size: "xs" }) plus ml-auto; lib/ must not import components/.
+const COPY_BUTTON_CLASSES =
+  "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50 h-6 gap-1 rounded-[min(var(--radius-md),10px)] px-2 text-xs in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3 ml-auto";
 const WORDS_PER_MINUTE = 200;
 const NO_LINE_NUMBER_LANGUAGES = new Set(["text", "plaintext", "txt"]);
 
@@ -114,10 +116,7 @@ function codeWindow(pre: Element, language: string): Element {
         properties: {
           type: "button",
           "data-copy": "",
-          className: [
-            buttonVariants({ variant: "ghost", size: "xs" }),
-            "ml-auto",
-          ],
+          className: [COPY_BUTTON_CLASSES],
         },
         children: [text(COPY_LABEL)],
       },

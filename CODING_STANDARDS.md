@@ -37,7 +37,9 @@ Judgement rules only. Anything a tool can enforce (ktlint/detekt, ESLint/Prettie
 - Server Components by default; `'use client'` only where interaction is needed, as low in the tree as possible.
 - Fetch data on the server. The browser calls same-origin `/api/*` only for user actions (likes, comments, admin edits).
 - TypeScript strict, no `any`.
-- Semantic, accessible HTML; every page sets metadata.
+- Server code calls the API through `createApiClient()` (`lib/api/client.ts`); no hand-written `fetch` to `API_INTERNAL_URL` and no `as` casts of response bodies.
+- `lib/` does not import from `components/`; share class names through CSS or a constant.
+- Semantic, accessible HTML; every route sets `metadata` or `generateMetadata`, or carries a comment saying it inherits the root layout's.
 - Styling with Tailwind and shadcn/ui only.
 - A client component that performs a user action shows its failure to the reader (inline text with `role="alert"`); `console.error` alone is not feedback.
 

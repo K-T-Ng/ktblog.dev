@@ -18,8 +18,8 @@ async function fetchCsrfToken(): Promise<string> {
   if (!response.ok) {
     throw new Error(`GET /api/auth/csrf answered ${response.status}`);
   }
-  const body =
-    (await response.json()) as components["schemas"]["CsrfTokenResponse"];
+  const body: components["schemas"]["CsrfTokenResponse"] =
+    await response.json();
   return body.token;
 }
 

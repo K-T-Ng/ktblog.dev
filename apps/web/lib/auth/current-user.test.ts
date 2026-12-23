@@ -46,12 +46,10 @@ describe("getCurrentUser", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     await expect(getCurrentUser()).resolves.toEqual(USER);
-    const [url, init] = fetchMock.mock.calls[0];
-    expect(String(url)).toBe("http://api.test:8080/api/auth/me");
-    expect(new Headers(init.headers).get("cookie")).toBe(
-      "SESSION=abc; theme=dark",
-    );
-    expect(init.cache).toBe("no-store");
+    const [request] = fetchMock.mock.calls[0];
+    expect(request.url).toBe("http://api.test:8080/api/auth/me");
+    expect(request.headers.get("cookie")).toBe("SESSION=abc; theme=dark");
+    expect(request.cache).toBe("no-store");
   });
 
   it("returns null on 401 without logging an error", async () => {

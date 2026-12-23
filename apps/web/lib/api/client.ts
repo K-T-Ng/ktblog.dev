@@ -1,7 +1,7 @@
 import createClient from "openapi-fetch";
-import { readServerEnv } from "../env";
+import { readApiEnv } from "../env";
 import type { paths } from "./schema";
 
 export function createApiClient() {
-  return createClient<paths>({ baseUrl: readServerEnv().apiInternalUrl });
+  return createClient<paths>({ baseUrl: readApiEnv().apiInternalUrl });
 }
