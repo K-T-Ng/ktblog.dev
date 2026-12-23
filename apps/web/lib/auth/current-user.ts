@@ -1,7 +1,7 @@
 import { trace } from "@opentelemetry/api";
 import { cookies } from "next/headers";
+import { createApiClient } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
-import { readServerEnv } from "@/lib/env";
 
 export type CurrentUser = components["schemas"]["CurrentUserResponse"];
 
@@ -20,21 +20,18 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
   if (!cookieStore.has(SESSION_COOKIE)) return null;
 
   try {
-    const response = await fetch(
-      `${readServerEnv().apiInternalUrl}/api/auth/me`,
-      {
-        headers: { cookie: cookieStore.toString() },
-        cache: "no-store",
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      },
-    );
+    const { data, response } = await createApiClient().GET("/api/auth/me", {
+      headers: { cookie: cookieStore.toString() },
+      cache: "no-store",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
     if (response.status === 401) return null;
-    if (!response.ok) {
+    if (data === undefined) {
       return reportFailure(
         new Error(`GET /api/auth/me answered ${response.status}`),
       );
     }
-    return (await response.json()) as CurrentUser;
+    return data;
   } catch (error) {
     return reportFailure(
       error instanceof Error ? error : new Error(String(error)),

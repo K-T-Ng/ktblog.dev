@@ -5,13 +5,14 @@ import {
   BatchSpanProcessor,
   type SpanProcessor,
 } from "@opentelemetry/sdk-trace-node";
-import { readServerEnv } from "./lib/env";
+import { readApiEnv, readTelemetryEnv } from "./lib/env";
 
 // Next.js keeps serving after a failed instrumentation hook, so exit explicitly
 // to make a misconfigured deployment crash at startup instead of on first request.
 export function assertServerEnv() {
   try {
-    readServerEnv();
+    readApiEnv();
+    readTelemetryEnv();
   } catch (error) {
     console.error(error);
     process.exit(1);
@@ -26,7 +27,7 @@ export function assertServerEnv() {
 export function startTelemetry(
   spanProcessor: SpanProcessor = new BatchSpanProcessor(
     new OTLPTraceExporter({
-      url: `${readServerEnv().otlpEndpoint}/v1/traces`,
+      url: `${readTelemetryEnv().otlpEndpoint}/v1/traces`,
     }),
   ),
 ) {

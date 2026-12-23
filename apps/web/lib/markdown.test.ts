@@ -10,10 +10,19 @@ describe("renderArticle", { timeout: 20_000 }, () => {
     expect(html).toContain("<em>world</em>");
   });
 
-  it("does not pass raw HTML through", async () => {
-    const { html } = await renderArticle("<script>alert(1)</script>");
+  // components/article-body.tsx renders this string with dangerouslySetInnerHTML,
+  // so raw HTML in the Markdown must never reach it unescaped.
+  it.each([
+    ["a script block", "<script>alert(1)</script>"],
+    ["an inline event handler", 'text <img src=x onerror="alert(1)"> text'],
+    ["an iframe", '<iframe src="https://evil.example"></iframe>'],
+    ["raw HTML inside a list", "- <b onclick=alert(1)>x</b>"],
+  ])("does not pass raw HTML through: %s", async (_name, markdown) => {
+    const { html } = await renderArticle(markdown);
 
-    expect(html).not.toContain("<script>");
+    expect(html).not.toMatch(/<(script|iframe|img|b)[\s>]/);
+    expect(html).not.toContain("onerror=");
+    expect(html).not.toContain("onclick=");
   });
 
   describe("heading anchors", () => {
