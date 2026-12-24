@@ -9,6 +9,12 @@ import remarkRehype from "remark-rehype";
 import { createCssVariablesTheme } from "shiki";
 import { unified, type Plugin } from "unified";
 import { SKIP, visit } from "unist-util-visit";
+import {
+  drawDiagrams,
+  highlightDiagramError,
+  isDiagramCode,
+  type DiagramError,
+} from "./diagrams";
 
 const COPY_LABEL = "copy";
 // Same classes as buttonVariants({ variant: "ghost", size: "xs" }) plus ml-auto; lib/ must not import components/.
@@ -23,9 +29,14 @@ export type RenderedArticle = {
   html: string;
   headings: ArticleHeading[];
   readingMinutes: number;
+  diagramErrors: DiagramError[];
 };
 
-type ArticleData = { headings: ArticleHeading[]; words: number };
+type ArticleData = {
+  headings: ArticleHeading[];
+  words: number;
+  diagramErrors: DiagramError[];
+};
 
 const cssVariablesTheme = createCssVariablesTheme({
   name: "css-variables",
@@ -44,12 +55,19 @@ function isFootnotes(node: Element): boolean {
   return Boolean(node.properties.dataFootnotes);
 }
 
-// Counts the words a reader reads: all text of the document, code included.
+function countWords(node: Root | Element): number {
+  const text = toString(node).trim();
+  return text ? text.split(/\s+/).length : 0;
+}
+
+// Counts the words a reader reads: all text of the document, code included,
+// diagram source not.
 const collectWords: Plugin<[], Root> = () => (tree, file) => {
-  const text = toString(tree).trim();
-  (file.data as Partial<ArticleData>).words = text
-    ? text.split(/\s+/).length
-    : 0;
+  let words = countWords(tree);
+  visit(tree, "element", (node) => {
+    if (isDiagramCode(node)) words -= countWords(node);
+  });
+  (file.data as Partial<ArticleData>).words = words;
 };
 
 // Runs after rehype-slug so the listed ids are exactly the rendered ones.
@@ -190,6 +208,7 @@ export async function renderArticle(
     // The class is spelled out so Tailwind, which scans this file, emits it.
     .use(remarkRehype, { footnoteLabelProperties: { className: ["sr-only"] } })
     .use(collectWords)
+    .use(drawDiagrams)
     .use(rehypeSlug)
     .use(collectHeadings)
     .use(addHeadingAnchors)
@@ -197,6 +216,7 @@ export async function renderArticle(
       theme: cssVariablesTheme,
       fallbackLanguage: "text",
       transformers: [
+        highlightDiagramError,
         {
           pre(node) {
             const language = String(this.options.lang || "text");
@@ -215,10 +235,15 @@ export async function renderArticle(
     .use(rehypeStringify)
     .process(markdown);
 
-  const { headings = [], words = 0 } = file.data as Partial<ArticleData>;
+  const {
+    headings = [],
+    words = 0,
+    diagramErrors = [],
+  } = file.data as Partial<ArticleData>;
   return {
     html: String(file),
     headings,
+    diagramErrors,
     readingMinutes: Math.max(1, Math.ceil(words / WORDS_PER_MINUTE)),
   };
 }

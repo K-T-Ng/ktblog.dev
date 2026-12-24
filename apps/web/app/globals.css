@@ -335,6 +335,60 @@
   accent-color: var(--primary);
 }
 
+/* Diagrams (spec 9.6): Mermaid reads these variables, so a drawing follows the
+   theme without being redrawn. */
+.diagram {
+  --mermaid-background: var(--code-bg);
+  --mermaid-edgeLabelBackground: var(--code-bg);
+  --mermaid-mainBkg: var(--muted);
+  --mermaid-primaryColor: var(--muted);
+  --mermaid-nodeBorder: var(--primary);
+  --mermaid-primaryBorderColor: var(--primary);
+  --mermaid-textColor: var(--foreground);
+  --mermaid-primaryTextColor: var(--foreground);
+  --mermaid-nodeTextColor: var(--foreground);
+  --mermaid-lineColor: var(--muted-foreground);
+  /* Subgraphs, ER rows, activations, notes and Gantt charts default to colours
+     that do not suit both themes. */
+  --mermaid-clusterBkg: var(--window-bar);
+  --mermaid-clusterBorder: var(--border);
+  --mermaid-rowOdd: var(--code-bg);
+  --mermaid-rowEven: var(--muted);
+  --mermaid-activationBkgColor: var(--border);
+  --mermaid-noteBkgColor: var(--muted);
+  --mermaid-noteBorderColor: var(--primary);
+  --mermaid-noteTextColor: var(--foreground);
+  --mermaid-erMarkerFill: var(--code-bg);
+  --mermaid-gridColor: var(--border);
+  --mermaid-doneTaskBkgColor: var(--border);
+  --mermaid-doneTaskBorderColor: var(--muted-foreground);
+  --mermaid-critBkgColor: color-mix(
+    in oklab,
+    var(--destructive) 35%,
+    var(--code-bg)
+  );
+  --mermaid-critBorderColor: var(--destructive);
+  --mermaid-critTextColor: var(--foreground);
+  --mermaid-todayLineColor: var(--destructive);
+  --mermaid-dropShadow: none;
+  margin-block: 1.5rem;
+  overflow-x: auto;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--code-bg);
+}
+.diagram svg {
+  display: block;
+  margin-inline: auto;
+}
+.diagram-error > p {
+  margin-bottom: -0.75rem;
+  color: var(--destructive);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
 /* Heading anchors: shown on hover or keyboard focus */
 .heading-anchor {
   margin-left: 0.5rem;
