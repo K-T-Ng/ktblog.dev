@@ -100,12 +100,20 @@ describe("MarkdownEditor", () => {
     },
   );
 
-  it("says so when the text cannot be copied", async () => {
-    writeText.mockRejectedValue(new Error("denied"));
+  it("says in an alert that the text could not be copied, until it can", async () => {
+    vi.useFakeTimers();
+    writeText.mockRejectedValueOnce(new Error("denied"));
     setUp();
 
     await press();
+    await act(() => vi.advanceTimersByTimeAsync(5000));
 
-    expect(copyButton().textContent).toBe("copy failed");
+    expect(screen.getByRole("alert").textContent).toBe("copy failed");
+    expect(copyButton().textContent).toBe("copy");
+
+    await press();
+
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(copyButton().textContent).toBe("copied ✓");
   });
 });

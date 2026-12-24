@@ -68,27 +68,35 @@ const atMost = (length: number) =>
   );
 
 function CopyButton({ text }: { text: string }) {
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [result, setResult] = useState<"copied" | "failed" | null>(null);
 
+  // A failure stays until the next try, so there is time to read it.
   useEffect(() => {
-    if (!feedback) return;
-    const timer = setTimeout(() => setFeedback(null), FEEDBACK_MS);
+    if (result !== "copied") return;
+    const timer = setTimeout(() => setResult(null), FEEDBACK_MS);
     return () => clearTimeout(timer);
-  }, [feedback]);
+  }, [result]);
 
   async function copy() {
     try {
       await navigator.clipboard.writeText(text);
-      setFeedback("copied ✓");
+      setResult("copied");
     } catch {
-      setFeedback("copy failed");
+      setResult("failed");
     }
   }
 
   return (
-    <Button variant="ghost" size="xs" className="ml-auto" onClick={copy}>
-      {feedback ?? "copy"}
-    </Button>
+    <span className="ml-auto flex items-center gap-2">
+      {result === "failed" ? (
+        <span role="alert" className="text-destructive">
+          copy failed
+        </span>
+      ) : null}
+      <Button variant="ghost" size="xs" onClick={copy}>
+        {result === "copied" ? "copied ✓" : "copy"}
+      </Button>
+    </span>
   );
 }
 
