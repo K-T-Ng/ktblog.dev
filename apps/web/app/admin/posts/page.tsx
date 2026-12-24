@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { AdminListHeader } from "@/components/admin/admin-list-header";
+import { AdminListSkeleton } from "@/components/admin/admin-list-skeleton";
 import { NewPostButton } from "@/components/admin/new-post-button";
 import { PostTable } from "@/components/admin/post-table";
-import { PostTableSkeleton } from "@/components/admin/post-table-skeleton";
 import { EmptyState } from "@/components/empty-state";
 import { Pagination } from "@/components/pagination";
 import { fetchAdminPostPage } from "@/lib/api/admin";
@@ -15,6 +16,8 @@ export const metadata: Metadata = {
   title: "Admin posts",
   robots: { index: false },
 };
+
+const skeleton = <AdminListSkeleton label="Loading posts…" />;
 
 type SearchParams = PageProps<"/admin/posts">["searchParams"];
 
@@ -44,14 +47,10 @@ async function AdminPosts({ searchParams }: { searchParams: SearchParams }) {
 
   return (
     <>
-      <p className="text-muted-foreground font-mono text-sm">~/admin/posts</p>
-      <h1 className="font-heading text-4xl font-extrabold tracking-tight md:text-5xl">
-        Admin
-      </h1>
-      <div className="my-6 flex justify-end">
+      <AdminListHeader current="posts">
         <NewPostButton />
-      </div>
-      <Suspense key={page} fallback={<PostTableSkeleton />}>
+      </AdminListHeader>
+      <Suspense key={page} fallback={skeleton}>
         <PostList page={page} />
       </Suspense>
     </>
@@ -65,7 +64,7 @@ export default function AdminPostsPage({
 }) {
   return (
     <section>
-      <Suspense fallback={<PostTableSkeleton />}>
+      <Suspense fallback={skeleton}>
         <AdminPosts searchParams={searchParams} />
       </Suspense>
     </section>

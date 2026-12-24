@@ -2,14 +2,17 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import type { Publication } from "@/lib/admin/use-publication";
 
-/** What the last publish or removal left to tell. */
+/** What the last publish, removal or move left to tell. */
 export function PublicationNotices({
   publication: { failure, errors, stale, refreshing, retryRefresh },
 }: {
   publication: Pick<
     Publication,
-    "failure" | "errors" | "stale" | "refreshing" | "retryRefresh"
-  >;
+    "failure" | "errors" | "refreshing" | "retryRefresh"
+  > & {
+    /** The change readers may not see yet, if the refresh failed. */
+    stale: string | null;
+  };
 }) {
   const refused = Object.keys(errors).length;
   return (

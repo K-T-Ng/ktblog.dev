@@ -29,4 +29,20 @@ describe("Pagination", () => {
     expect(html).toContain('href="/posts"');
     expect(html).not.toContain(`rel="next"`);
   });
+
+  it("can name its links after another order", () => {
+    const html = renderToStaticMarkup(
+      <Pagination
+        page={1}
+        totalPages={3}
+        basePath="/admin/projects"
+        labels={{ previous: "Previous", next: "Next" }}
+      />,
+    );
+
+    expect(html).toContain("← Previous");
+    expect(html).toContain("Next →");
+    expect(html).not.toContain("Newer");
+    expect(html).not.toContain("Older");
+  });
 });

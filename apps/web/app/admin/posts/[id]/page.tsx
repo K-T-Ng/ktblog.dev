@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { PostEditor } from "@/components/admin/post-editor";
-import { PostTableSkeleton } from "@/components/admin/post-table-skeleton";
+import { AdminListSkeleton } from "@/components/admin/admin-list-skeleton";
 import { fetchAdminPost } from "@/lib/api/admin";
 import { requireAdmin } from "@/lib/auth/require-admin";
 import { parseItemId } from "@/lib/item-id";
@@ -28,7 +28,7 @@ async function AdminPost({ params }: { params: Params }) {
 export default function AdminPostPage({ params }: { params: Params }) {
   return (
     <section>
-      <Suspense fallback={<PostTableSkeleton />}>
+      <Suspense fallback={<AdminListSkeleton label="Loading posts…" />}>
         <AdminPost params={params} />
       </Suspense>
     </section>
