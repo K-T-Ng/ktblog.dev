@@ -117,11 +117,10 @@ class AboutControllerTest(
         val about = lockAbout()
 
         assertProblem(about.act("unpublish"), 409, "action_not_allowed")
-        assertProblem(
-            mvc.send(HttpMethod.DELETE, "/api/admin/content/${about.id}", lockToken = about.token),
-            409,
-            "action_not_allowed",
-        )
+        val deleted = mvc.send(HttpMethod.DELETE, "/api/admin/content/${about.id}", lockToken = about.token)
+        assertProblem(deleted, 409, "action_not_allowed")
+        // About cannot be unpublished, so the message must not advise it.
+        assertThat(deleted).bodyJson().extractingPath("$.detail").isEqualTo("A public item cannot be deleted")
         assertThat(publicAbout()).hasStatusOk()
     }
 

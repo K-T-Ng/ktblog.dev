@@ -60,6 +60,5 @@ class AboutKindHandler(
 
     private companion object {
         const val BLANK = "Must not be blank"
-        val NO_DATES = PublicationDates(publishedAt = null, updatedAt = null)
     }
 }

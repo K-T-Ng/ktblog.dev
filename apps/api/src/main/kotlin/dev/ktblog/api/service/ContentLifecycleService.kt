@@ -84,7 +84,7 @@ class ContentLifecycleService(
         observationRegistry.describeWrite(itemId = itemId, userId = userId)
         val item = editLockService.requireHeld(itemId, token)
         observationRegistry.describeWrite(revision = item.revision)
-        if (handlerFor(item).isPublic(itemId)) throw ActionNotAllowedException("Unpublish the item before deleting it")
+        if (handlerFor(item).isPublic(itemId)) throw ActionNotAllowedException("A public item cannot be deleted")
         // The database deletes everything that belongs to the item.
         contentItemRepository.delete(item)
     }
