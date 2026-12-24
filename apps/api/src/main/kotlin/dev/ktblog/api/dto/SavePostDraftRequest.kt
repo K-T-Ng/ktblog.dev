@@ -8,9 +8,6 @@ private const val MAX_SLUG = 200
 private const val MAX_SUMMARY = 500
 private const val MAX_BODY = 200_000
 
-/** PostgreSQL cannot store the NUL character in text. */
-private const val WITHOUT_NUL = "[^\\x00]*"
-
 /** All fields of a post's working copy. They may be blank until the post is published. */
 data class SavePostDraftRequest(
     /** The revision that these fields are a change of. */

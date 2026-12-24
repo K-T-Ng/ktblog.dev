@@ -11,7 +11,6 @@ import dev.ktblog.api.entity.ContentItem
 import dev.ktblog.api.entity.PostDraft
 import dev.ktblog.api.exception.ActionNotAllowedException
 import dev.ktblog.api.exception.ContentItemNotFoundException
-import dev.ktblog.api.exception.RevisionConflictException
 import dev.ktblog.api.repository.ContentItemRepository
 import dev.ktblog.api.repository.PostDraftRepository
 import dev.ktblog.api.repository.PostRepository
@@ -30,7 +29,7 @@ class PostDraftService(
     private val postDraftRepository: PostDraftRepository,
     private val postRepository: PostRepository,
     private val contentItemRepository: ContentItemRepository,
-    private val editLockService: EditLockService,
+    private val draftSaver: DraftSaver,
     private val observationRegistry: ObservationRegistry,
 ) {
     @ObservedWrite("content.create")
@@ -52,20 +51,20 @@ class PostDraftService(
         userId: Long,
     ): SavedDraftResponse {
         observationRegistry.describeWrite(itemId = itemId, userId = userId)
-        val item = editLockService.requireHeld(itemId, token)
-        val draft = postDraftRepository.findByIdOrNull(itemId) ?: throw ContentItemNotFoundException(itemId)
-        with(request) {
-            // The same save again, because its response was lost.
-            val repeated = revision == item.revision - 1 && draft.holds(title, slug, summary, body)
-            if (!repeated) {
-                if (revision != item.revision) throw RevisionConflictException()
-                requireAllowedSlug(itemId, slug)
-                draft.write(title, slug, summary, body)
-                item.recordChangeAt(contentItemRepository.clockTimestamp())
+        val item =
+            with(request) {
+                draftSaver.save(
+                    itemId = itemId,
+                    token = token,
+                    revision = revision,
+                    draft = { postDraftRepository.findByIdOrNull(itemId) },
+                    holds = { it.holds(title, slug, summary, body) },
+                    write = {
+                        requireAllowedSlug(itemId, slug)
+                        it.write(title, slug, summary, body)
+                    },
+                )
             }
-        }
-        editLockService.lease(item, token)
-        observationRegistry.describeWrite(revision = item.revision)
         return SavedDraftResponse(item.revision, checkNotNull(postDraftRepository.findState(itemId)).status)
     }
 

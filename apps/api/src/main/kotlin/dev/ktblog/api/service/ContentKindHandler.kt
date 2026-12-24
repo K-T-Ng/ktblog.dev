@@ -29,7 +29,8 @@ interface ContentKindHandler {
     fun hide(itemId: Long): PublicationDates
 }
 
+/** The dates readers are told; only posts have them. */
 data class PublicationDates(
-    val publishedAt: Instant,
+    val publishedAt: Instant?,
     val updatedAt: Instant?,
 )

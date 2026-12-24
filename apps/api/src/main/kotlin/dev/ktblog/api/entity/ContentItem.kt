@@ -18,6 +18,9 @@ class ContentItem(
     @Convert(converter = ContentKindConverter::class)
     @Column(nullable = false)
     val kind: ContentKind,
+    // The place of a project in the order readers see; other kinds have none.
+    @Column
+    val position: Int? = null,
 ) {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
