@@ -163,6 +163,8 @@ export interface components {
             body: string;
             /** Format: date-time */
             publishedAt: string;
+            /** Format: date-time */
+            updatedAt?: string | null;
         };
         HealthResponse: {
             /** @enum {string} */
