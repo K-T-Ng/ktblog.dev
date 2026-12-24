@@ -18,6 +18,7 @@ import { useAutosave, useUnconfirmed } from "@/lib/admin/use-autosave";
 import { useEditLock } from "@/lib/admin/use-edit-lock";
 import type { components } from "@/lib/api/schema";
 import { LockBanner } from "./lock-banner";
+import { MarkdownField } from "./markdown-field";
 import { SignInBanner } from "./sign-in-banner";
 
 type Post = components["schemas"]["AdminPostResponse"];
@@ -238,15 +239,14 @@ export function PostEditor({ post }: { post: Post }) {
           <Label htmlFor="post-summary">Summary</Label>
           <Textarea {...fieldProps("summary")} maxLength={500} />
         </div>
-        <div className="space-y-1 md:col-span-2">
-          <Label htmlFor="post-body">Body (Markdown)</Label>
-          <Textarea
-            {...fieldProps("body")}
-            className={`${readOnlyStyle} min-h-[60vh] font-mono`}
-            maxLength={200_000}
-          />
-        </div>
       </div>
+      <MarkdownField
+        label="Body (Markdown)"
+        value={copy.fields.body}
+        readOnly={!editing}
+        maxLength={200_000}
+        onChange={(body) => change("body", body)}
+      />
     </>
   );
 }

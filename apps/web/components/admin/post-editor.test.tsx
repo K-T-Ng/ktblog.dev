@@ -1,3 +1,5 @@
+import { Transaction } from "@codemirror/state";
+import { EditorView } from "@codemirror/view";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { Activity } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -40,6 +42,12 @@ function fakeApi(stored: Partial<Post> = {}) {
       const token = new Headers(init.headers).get("X-Edit-Lock");
       const body = init.body ? JSON.parse(String(init.body)) : undefined;
       api.calls.push(`${method} ${url}`);
+      if (url === "/admin/preview") {
+        return Response.json({
+          html: `<p>preview of ${body.markdown}</p>`,
+          diagramErrors: [],
+        });
+      }
       if (url.endsWith("/draft")) api.sent.push(body);
       if (!api.signedIn) return new Response(null, { status: 401 });
       if (url === "/api/admin/posts/7") return Response.json(api.post);
@@ -102,6 +110,18 @@ const field = (name: string) =>
   screen.getByRole<HTMLInputElement>("textbox", { name });
 const type = (name: string, value: string) =>
   fireEvent.change(field(name), { target: { value } });
+const body = () => screen.getByRole("textbox", { name: "Body (Markdown)" });
+const bodyEditor = () => EditorView.findFromDOM(body())!;
+const bodyText = () => bodyEditor().state.doc.toString();
+const bodyReadOnly = () => body().getAttribute("aria-readonly") === "true";
+const typeBody = (value: string) =>
+  act(() => {
+    const { length } = bodyEditor().state.doc;
+    bodyEditor().dispatch({
+      changes: { from: 0, to: length, insert: value },
+      annotations: Transaction.userEvent.of("input.type"),
+    });
+  });
 const alertText = () => screen.queryByRole("alert")?.textContent ?? "";
 const calls = (api: ReturnType<typeof fakeApi>, call: string) =>
   api.calls.filter((made) => made === call).length;
@@ -184,14 +204,15 @@ describe("PostEditor", () => {
     await pass(30_000);
     expect(calls(api, `PUT ${LOCK}`)).toBe(1);
     await pass(29_000);
-    type("Body (Markdown)", "unsaved words");
+    typeBody("unsaved words");
     api.holder = "other-tab";
 
     await pass(1_000);
 
     expect(alertText()).toContain("Editing continued somewhere else.");
-    expect(field("Body (Markdown)").readOnly).toBe(true);
-    expect(field("Body (Markdown)").value).toBe("unsaved words");
+    expect(bodyReadOnly()).toBe(true);
+    expect(bodyText()).toBe("unsaved words");
+    expect(alertText()).toContain("copy button");
     await pass(30_000);
     expect(calls(api, `PUT ${LOCK}`)).toBe(2);
   });
@@ -255,7 +276,7 @@ describe("PostEditor", () => {
       await open(api);
       type("Title", "Locks");
       type("Summary", "Short");
-      type("Body (Markdown)", "Long");
+      typeBody("Long");
       expect(screen.getByText("Unsaved changes")).toBeTruthy();
 
       const handled = !fireEvent.keyDown(window, { key: "s", ...modifier });
@@ -316,6 +337,37 @@ describe("PostEditor", () => {
     await pass();
 
     expect(field("Title").readOnly).toBe(false);
+  });
+
+  it("previews the body while it is typed", async () => {
+    await open(fakeApi({ body: "Stored" }));
+    await pass(400);
+    expect(screen.getByText("preview of Stored")).toBeTruthy();
+
+    typeBody("Typed");
+    await pass(400);
+
+    expect(screen.getByText("preview of Typed")).toBeTruthy();
+  });
+
+  it("switches between writing and the preview on narrow screens", async () => {
+    await open(fakeApi());
+    const tab = (name: string) => screen.getByRole("button", { name });
+    const pressed = () =>
+      ["Write", "Preview"].map((name) =>
+        tab(name).getAttribute("aria-pressed"),
+      );
+    const panelOf = (element: Element) => element.closest("[data-panel]")!;
+    const preview = () =>
+      screen.getByText("The preview appears here while you type.");
+    expect(pressed()).toEqual(["true", "false"]);
+    expect(panelOf(preview()).className).toContain("max-lg:hidden");
+
+    fireEvent.click(tab("Preview"));
+
+    expect(pressed()).toEqual(["false", "true"]);
+    expect(panelOf(preview()).className).not.toContain("max-lg:hidden");
+    expect(panelOf(body()).className).toContain("max-lg:hidden");
   });
 
   it("lets the slug follow the title until the slug is edited", async () => {

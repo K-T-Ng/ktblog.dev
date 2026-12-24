@@ -10,7 +10,7 @@ const messages = {
   },
   lost: {
     title: "Editing continued somewhere else.",
-    text: "This tab is read-only now. Copy any unsaved text you want to keep before you take over.",
+    text: "This tab is read-only now. Before you take over, keep any unsaved text: the copy button of the editor takes all the Markdown.",
     action: "Take over",
   },
   failed: {
