@@ -81,7 +81,7 @@ class OpenApiContractLintTest(
     }
 
     private companion object {
-        const val VERBS = "list|get|create|update|delete|publish"
+        const val VERBS = "list|get|create|update|delete|publish|unpublish|discard"
         val NAME_RULE = Regex("^($VERBS)([A-Z][a-z0-9]*)+(?<!\\d)$")
     }
 }

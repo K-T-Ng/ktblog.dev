@@ -1,48 +1,30 @@
 package dev.ktblog.api.controller
 
 import com.jayway.jsonpath.JsonPath
-import dev.ktblog.api.domain.Provider
-import dev.ktblog.api.domain.SignedInUser
 import io.opentelemetry.api.common.AttributeKey
-import io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter
-import io.opentelemetry.sdk.trace.SpanProcessor
 import io.opentelemetry.sdk.trace.data.SpanData
-import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor
-import jakarta.servlet.http.Cookie
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
-import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
-import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Import
-import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpMethod
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
-import org.springframework.security.core.authority.SimpleGrantedAuthority
-import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication
 import org.springframework.test.web.servlet.assertj.MockMvcTester
 import org.springframework.test.web.servlet.assertj.MvcTestResult
 import java.util.UUID
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import(AdminPostControllerTest.Exporters::class)
+@Import(InMemorySpans::class)
 class AdminPostControllerTest(
     @Autowired private val mvc: MockMvcTester,
     @Autowired private val jdbc: JdbcClient,
 ) {
-    @TestConfiguration(proxyBeanMethods = false)
-    class Exporters {
-        // The exporter is no bean: Spring Boot would also batch spans into it, repeating them after a reset.
-        @Bean
-        fun inMemorySpanProcessor(): SpanProcessor = SimpleSpanProcessor.create(spanExporter)
-    }
-
     @BeforeEach
     fun deleteContent() {
         jdbc.sql("DELETE FROM content_items").update()
@@ -233,12 +215,12 @@ class AdminPostControllerTest(
     @Test
     fun `listing and reading posts are observed`() {
         val id = createPost()
-        spanExporter.reset()
+        InMemorySpans.exporter.reset()
 
         send(HttpMethod.GET, "/api/admin/posts")
         read(id)
 
-        assertThat(spanExporter.finishedSpanItems.map { it.name })
+        assertThat(InMemorySpans.exporter.finishedSpanItems.map { it.name })
             .containsOnlyOnce("posts.admin.list", "posts.admin.get")
     }
 
@@ -260,7 +242,7 @@ class AdminPostControllerTest(
         val changed = createPost()
         publish(public)
         publish(changed)
-        save(changed, lock(changed), Draft(revision = 0, title = "Changed"))
+        save(changed, lock(changed), Draft(revision = 0, title = "Changed", slug = "post-$changed"))
         val draft = createPost()
 
         val list = send(HttpMethod.GET, "/api/admin/posts")
@@ -319,30 +301,30 @@ class AdminPostControllerTest(
 
     @Test
     fun `creating and saving are observed without any content`() {
-        spanExporter.reset()
+        InMemorySpans.exporter.reset()
 
         val id = createPost()
         val token = lock(id)
         save(id, token, Draft(revision = 0, title = "secret-title", text = "secret-body"))
         save(id, token, Draft(revision = 0, title = "secret-other"))
 
-        val created = spanExporter.finishedSpanItems.single { it.name == "content.create" }
+        val created = InMemorySpans.exporter.finishedSpanItems.single { it.name == "content.create" }
         assertThat(created.attribute("outcome")).isEqualTo("committed")
         assertThat(created.attribute("content.kind")).isEqualTo("post")
         assertThat(created.attribute("content.item_id")).isEqualTo(id.toString())
         assertThat(created.attribute("user.id")).isEqualTo("99")
-        val saves = spanExporter.finishedSpanItems.filter { it.name == "content.save" }
+        val saves = InMemorySpans.exporter.finishedSpanItems.filter { it.name == "content.save" }
         assertThat(saves.map { it.attribute("outcome") }).containsExactly("committed", "conflict")
         assertThat(saves.first().attribute("content.kind")).isEqualTo("post")
         assertThat(saves.first().attribute("content.item_id")).isEqualTo(id.toString())
         assertThat(saves.first().attribute("content.revision")).isEqualTo("1")
-        assertThat(spanExporter.finishedSpanItems.toString()).doesNotContain("secret-", token)
+        assertThat(InMemorySpans.exporter.finishedSpanItems.toString()).doesNotContain("secret-", token)
     }
 
     private fun queriesToList(): Int {
-        spanExporter.reset()
+        InMemorySpans.exporter.reset()
         assertThat(send(HttpMethod.GET, "/api/admin/posts?size=50")).hasStatusOk()
-        return spanExporter.finishedSpanItems.count { it.name == "query" }
+        return InMemorySpans.exporter.finishedSpanItems.count { it.name == "query" }
     }
 
     private fun SpanData.attribute(key: String) = attributes.get(AttributeKey.stringKey(key))
@@ -376,7 +358,7 @@ class AdminPostControllerTest(
             """{"revision": $revision, "title": "$title", "slug": "$slug", "summary": "$summary", "body": "$text"}"""
     }
 
-    /** Publishing is not built yet, so this copies the working copy the way it will. */
+    /** Puts the working copy online as it is, blank fields too, which publishing would refuse. */
     private fun publish(id: Int) {
         // Publishing needs a slug of its own.
         jdbc.sql("UPDATE post_drafts SET slug = 'post-' || item_id WHERE item_id = ? AND slug = ''").param(id).update()
@@ -401,42 +383,11 @@ class AdminPostControllerTest(
 
     private fun MvcTestResult.id(): Int = JsonPath.read(response.contentAsString, "$.id")
 
-    /** The real browser flow: token from `GET /api/auth/csrf`, sent back as cookie and `X-XSRF-TOKEN` header. */
     private fun send(
         method: HttpMethod,
         uri: String,
         body: String? = null,
         lockToken: String? = null,
         user: UsernamePasswordAuthenticationToken? = ADMIN,
-    ): MvcTestResult {
-        val csrf =
-            mvc
-                .get()
-                .uri("/api/auth/csrf")
-                .exchange()
-                .response
-        val cookie = csrf.getHeaders(HttpHeaders.SET_COOKIE).single { it.startsWith("XSRF-TOKEN=") }
-        val request =
-            mvc
-                .method(method)
-                .uri(uri)
-                .cookie(Cookie("XSRF-TOKEN", cookie.substringAfter("=").substringBefore(";")))
-                .header("X-XSRF-TOKEN", JsonPath.read<String>(csrf.contentAsString, "$.token"))
-        user?.let { request.with(authentication(it)) }
-        lockToken?.let { request.header("X-Edit-Lock", it) }
-        body?.let { request.contentType(MediaType.APPLICATION_JSON).content(it) }
-        return request.exchange()
-    }
-
-    private companion object {
-        val spanExporter: InMemorySpanExporter = InMemorySpanExporter.create()
-        val ADMIN = signedIn(admin = true)
-
-        fun signedIn(admin: Boolean) =
-            UsernamePasswordAuthenticationToken(
-                SignedInUser(userId = 99, provider = Provider.GITHUB, admin = admin),
-                null,
-                listOf(SimpleGrantedAuthority(if (admin) "ROLE_ADMIN" else "ROLE_USER")),
-            )
-    }
+    ) = mvc.send(method, uri, body, lockToken, user)
 }
