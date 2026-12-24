@@ -21,6 +21,14 @@ export function isDiagramCode(node: Element): boolean {
   return Array.isArray(className) && className.includes("language-mermaid");
 }
 
+// role="img" hides the labels from screen readers, so it stays only where the
+// author named the drawing with accTitle.
+function exposeLabels(svg: Element): void {
+  if (svg.properties.ariaLabelledBy) return;
+  delete svg.properties.role;
+  delete svg.properties.ariaRoleDescription;
+}
+
 // The code element of a fenced mermaid block, if this is one.
 function diagramCode(pre: Element): Element | null {
   const [code] = pre.children;
@@ -32,6 +40,7 @@ async function draw(source: string, id: string): Promise<Element> {
   const { svg, width } = await mermaid.render(id, source);
   const children = fromHtml(svg, { fragment: true }).children as Element[];
   const [root] = children;
+  exposeLabels(root);
   root.properties.style = `${String(root.properties.style)};min-width:${width * SMALLEST_SCALE}px`;
   return {
     type: "element",
@@ -63,7 +72,9 @@ function brokenDiagram(
   code: Element,
   { line, column, message }: ReturnType<typeof describeFailure>,
 ): Element {
-  code.properties.metastring = `${ERROR_LINE_META}${line}`;
+  // Shiki reads this before properties.metastring, which holds the fence's words.
+  const meta = `${ERROR_LINE_META}${line}`;
+  code.data = { ...code.data, meta } as Element["data"];
   const text = `This diagram cannot be drawn. Line ${line}, column ${column}: ${message}`;
   return {
     type: "element",
@@ -98,11 +109,15 @@ export const drawDiagrams: Plugin<[], Root> = () => async (tree, file) => {
 
   const errors: DiagramError[] = [];
   for (const [number, { pre, code, index, parent }] of blocks.entries()) {
+    const source = toString(code);
     try {
-      const id = `mermaid-diagram-${number + 1}`;
-      parent.children[index] = await draw(toString(code), id);
+      // Heading slugs are lowercase, so the capital keeps the ids apart.
+      const id = `mermaidDiagram-${number + 1}`;
+      parent.children[index] = await draw(source, id);
     } catch (error) {
-      const failure = describeFailure(error);
+      const failure = source.trim()
+        ? describeFailure(error)
+        : { line: 1, column: 1, message: "The diagram is empty." };
       // The fence is the line above the first line of the source.
       const fence = pre.position?.start.line ?? 0;
       errors.push({ line: fence + failure.line, message: failure.message });

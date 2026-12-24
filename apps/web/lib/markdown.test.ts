@@ -251,6 +251,34 @@ describe("renderArticle: diagrams", { timeout: 20_000 }, () => {
     expect(readingMinutes).toBe(1);
   });
 
+  describe("for screen readers", () => {
+    it("lets the labels be read when the author gives no title", async () => {
+      const { html } = await renderArticle(fence("flowchart LR\n  A --> B"));
+
+      expect(html).not.toContain('role="img"');
+      expect(html).not.toContain("aria-roledescription");
+    });
+
+    it("presents a titled diagram as an image with that name", async () => {
+      const { html } = await renderArticle(
+        fence("flowchart LR\n  accTitle: Lock flow\n  A --> B"),
+      );
+
+      const [, titleId] = /<svg [^>]*aria-labelledby="([^"]+)"/.exec(html)!;
+      expect(html).toContain('role="img"');
+      expect(html).toContain(`<title id="${titleId}">Lock flow</title>`);
+    });
+  });
+
+  it("does not take the id of a heading", async () => {
+    const { html } = await renderArticle(
+      `${fence("flowchart LR\n  A --> B")}\n\n## Mermaid diagram 1`,
+    );
+
+    const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
   describe("a diagram that cannot be drawn", () => {
     const markdown = [
       "## Before",
@@ -283,6 +311,22 @@ describe("renderArticle: diagrams", { timeout: 20_000 }, () => {
       expect(highlighted).toHaveLength(1);
       expect(highlighted?.[0]).toContain("B ");
       expect(highlighted?.[0]).not.toContain("A ");
+    });
+
+    it("highlights the line when the fence has extra words", async () => {
+      const { html } = await renderArticle(
+        "```mermaid title=Lock\nflowchart LR\n  A -->\n```",
+      );
+
+      expect(html).toContain('<span class="line highlighted">');
+    });
+
+    it("says that an empty block is empty", async () => {
+      const { diagramErrors } = await renderArticle("```mermaid\n```");
+
+      expect(diagramErrors).toEqual([
+        { line: 2, message: "The diagram is empty." },
+      ]);
     });
 
     it("renders the rest of the article", async () => {
