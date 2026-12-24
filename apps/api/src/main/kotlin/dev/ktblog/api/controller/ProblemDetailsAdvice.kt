@@ -20,6 +20,7 @@ class ProblemDetailsAdvice : ResponseEntityExceptionHandler() {
     fun handleApiException(exception: ApiException): ProblemDetail =
         ProblemDetail.forStatusAndDetail(exception.status, exception.message).apply {
             exception.code?.let { setProperty("code", it) }
+            exception.properties.forEach(::setProperty)
         }
 
     @ExceptionHandler(Exception::class)

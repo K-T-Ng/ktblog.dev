@@ -6,6 +6,8 @@ import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.JpaRepository
 
 interface PostRepository : JpaRepository<Post, Long> {
+    fun findByItemId(itemId: Long): Post?
+
     fun findByVisibleTrue(pageable: Pageable): Page<Post>
 
     fun findBySlugAndVisibleTrue(slug: String): Post?

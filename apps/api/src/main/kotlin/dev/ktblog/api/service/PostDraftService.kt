@@ -9,10 +9,12 @@ import dev.ktblog.api.dto.SavePostDraftRequest
 import dev.ktblog.api.dto.SavedDraftResponse
 import dev.ktblog.api.entity.ContentItem
 import dev.ktblog.api.entity.PostDraft
+import dev.ktblog.api.exception.ActionNotAllowedException
 import dev.ktblog.api.exception.ContentItemNotFoundException
 import dev.ktblog.api.exception.RevisionConflictException
 import dev.ktblog.api.repository.ContentItemRepository
 import dev.ktblog.api.repository.PostDraftRepository
+import dev.ktblog.api.repository.PostRepository
 import dev.ktblog.api.repository.PostState
 import io.micrometer.observation.ObservationRegistry
 import org.springframework.data.domain.PageRequest
@@ -26,6 +28,7 @@ import java.util.UUID
 @Service
 class PostDraftService(
     private val postDraftRepository: PostDraftRepository,
+    private val postRepository: PostRepository,
     private val contentItemRepository: ContentItemRepository,
     private val editLockService: EditLockService,
     private val observationRegistry: ObservationRegistry,
@@ -56,6 +59,7 @@ class PostDraftService(
             val repeated = revision == item.revision - 1 && draft.holds(title, slug, summary, body)
             if (!repeated) {
                 if (revision != item.revision) throw RevisionConflictException()
+                requireAllowedSlug(itemId, slug)
                 draft.write(title, slug, summary, body)
                 item.recordChangeAt(contentItemRepository.clockTimestamp())
             }
@@ -63,6 +67,14 @@ class PostDraftService(
         editLockService.lease(item, token)
         observationRegistry.describeWrite(revision = item.revision)
         return SavedDraftResponse(item.revision, checkNotNull(postDraftRepository.findState(itemId)).status)
+    }
+
+    private fun requireAllowedSlug(
+        itemId: Long,
+        slug: String,
+    ) {
+        val fixedSlug = postRepository.findByItemId(itemId)?.slug ?: return
+        if (slug != fixedSlug) throw ActionNotAllowedException("The slug cannot change after the first publish")
     }
 
     @Transactional(readOnly = true)

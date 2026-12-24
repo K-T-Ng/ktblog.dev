@@ -8,4 +8,6 @@ abstract class ApiException(
     message: String,
     /** A stable `snake_case` name that clients decide by. */
     val code: String? = null,
+    /** Further members of the Problem Details. */
+    val properties: Map<String, Any> = emptyMap(),
 ) : RuntimeException(message)

@@ -155,6 +155,87 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CreatedPostResponse"
+  /api/admin/content/{id}/unpublish:
+    post:
+      tags:
+      - content-lifecycle-controller
+      operationId: unpublishContent
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: X-Edit-Lock
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContentStateResponse"
+  /api/admin/content/{id}/publish:
+    post:
+      tags:
+      - content-lifecycle-controller
+      operationId: publishContent
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: X-Edit-Lock
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PublishContentRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContentStateResponse"
+  /api/admin/content/{id}/discard:
+    post:
+      tags:
+      - content-lifecycle-controller
+      operationId: discardContentChanges
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: X-Edit-Lock
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedDraftResponse"
   /api/projects:
     get:
       tags:
@@ -290,6 +371,27 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AdminPostResponse"
+  /api/admin/content/{id}:
+    delete:
+      tags:
+      - content-lifecycle-controller
+      operationId: deleteContent
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: X-Edit-Lock
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
 components:
   schemas:
     SavePostDraftRequest:
@@ -359,6 +461,35 @@ components:
           format: int64
       required:
       - id
+    ContentStateResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - draft
+          - published
+          - published_with_changes
+        publishedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        updatedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+      required:
+      - status
+    PublishContentRequest:
+      type: object
+      properties:
+        revision:
+          type: integer
+          format: int64
+      required:
+      - revision
     CreateEditLockRequest:
       type: object
       properties:

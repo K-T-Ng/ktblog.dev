@@ -15,22 +15,58 @@ class Post(
     // The content item this post is the published version of.
     @Column(name = "item_id", nullable = false)
     val itemId: Long,
-    @Column(nullable = false)
-    val title: String,
+    title: String,
     @Column(nullable = false)
     val slug: String,
-    @Column(nullable = false)
-    val summary: String,
-    @Column(nullable = false)
-    val body: String,
+    summary: String,
+    body: String,
     @Column(name = "published_at", nullable = false)
     val publishedAt: Instant,
-    @Column(nullable = false)
-    val visible: Boolean,
-    @Column(name = "updated_at")
-    val updatedAt: Instant?,
+    visible: Boolean,
+    updatedAt: Instant?,
 ) {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long? = null
+
+    @Column(nullable = false)
+    var title: String = title
+        protected set
+
+    @Column(nullable = false)
+    var summary: String = summary
+        protected set
+
+    @Column(nullable = false)
+    var body: String = body
+        protected set
+
+    @Column(nullable = false)
+    var visible: Boolean = visible
+        protected set
+
+    /** When a publish last changed the content; null as long as it is what was first published. */
+    @Column(name = "updated_at")
+    var updatedAt: Instant? = updatedAt
+        protected set
+
+    /** Makes the post public with this content. The slug and the first publish date stay. */
+    fun publish(
+        title: String,
+        summary: String,
+        body: String,
+        time: Instant,
+    ) {
+        if (this.title != title || this.summary != summary || this.body != body) {
+            this.title = title
+            this.summary = summary
+            this.body = body
+            updatedAt = time
+        }
+        visible = true
+    }
+
+    fun hide() {
+        visible = false
+    }
 }
