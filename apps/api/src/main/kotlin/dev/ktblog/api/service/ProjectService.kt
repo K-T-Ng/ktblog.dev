@@ -6,7 +6,6 @@ import dev.ktblog.api.entity.Project
 import dev.ktblog.api.repository.ProjectRepository
 import io.micrometer.observation.ObservationRegistry
 import org.springframework.data.domain.PageRequest
-import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -21,8 +20,7 @@ class ProjectService(
         size: Int,
     ): ProjectPage =
         observationRegistry.observeOperation("projects.list") {
-            val pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "sortOrder", "id"))
-            val result = projectRepository.findAll(pageable)
+            val result = projectRepository.findVisible(PageRequest.of(page, size))
             ProjectPage(
                 items = result.content.map { it.toResponse() },
                 page = result.number,

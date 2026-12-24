@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.http.MediaType
+import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.test.web.servlet.assertj.MockMvcTester
 
 @SpringBootTest
@@ -16,11 +17,14 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester
 class ProjectControllerTest(
     @Autowired private val mvc: MockMvcTester,
     @Autowired private val projectRepository: ProjectRepository,
+    @Autowired private val jdbc: JdbcClient,
 ) {
     @BeforeEach
     fun seed() {
-        projectRepository.deleteAll()
-        projectRepository.saveAll(listOf(project("second", 2), project("first", 1)))
+        jdbc.sql("DELETE FROM content_items").update()
+        project("third", position = 3, visible = false)
+        project("second", position = 2)
+        project("first", position = 1)
     }
 
     @Test
@@ -83,13 +87,25 @@ class ProjectControllerTest(
 
     private fun project(
         name: String,
-        sortOrder: Int,
-    ) = Project(
-        name,
-        "Summary of $name",
-        "Description of $name",
-        listOf("Kotlin", "Spring"),
-        listOf("https://example.com/$name"),
-        sortOrder,
-    )
+        position: Int,
+        visible: Boolean = true,
+    ) {
+        val itemId =
+            jdbc
+                .sql("INSERT INTO content_items (kind, position) VALUES ('project', ?) RETURNING id")
+                .param(position)
+                .query(Long::class.java)
+                .single()
+        projectRepository.save(
+            Project(
+                itemId,
+                name,
+                "Summary of $name",
+                "Description of $name",
+                listOf("Kotlin", "Spring"),
+                listOf("https://example.com/$name"),
+                visible,
+            ),
+        )
+    }
 }

@@ -17,10 +17,5 @@ data class PostState(
     private val matchesPublished: Boolean,
 ) {
     val status: ContentStatus
-        get() =
-            when {
-                visible != true -> ContentStatus.DRAFT
-                matchesPublished -> ContentStatus.PUBLISHED
-                else -> ContentStatus.PUBLISHED_WITH_CHANGES
-            }
+        get() = ContentStatus.of(visible == true, matchesPublished)
 }

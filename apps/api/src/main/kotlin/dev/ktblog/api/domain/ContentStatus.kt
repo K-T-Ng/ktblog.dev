@@ -12,4 +12,17 @@ enum class ContentStatus {
 
     @JsonProperty("published_with_changes")
     PUBLISHED_WITH_CHANGES,
+    ;
+
+    companion object {
+        fun of(
+            public: Boolean,
+            matchesPublished: Boolean,
+        ): ContentStatus =
+            when {
+                !public -> DRAFT
+                matchesPublished -> PUBLISHED
+                else -> PUBLISHED_WITH_CHANGES
+            }
+    }
 }

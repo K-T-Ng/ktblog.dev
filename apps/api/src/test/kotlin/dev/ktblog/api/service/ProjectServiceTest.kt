@@ -25,8 +25,9 @@ class ProjectServiceTest {
 
     @Test
     fun `list maps entities to a page of projects inside a projects list observation`() {
-        val project = Project("Name", "Summary", "Description", listOf("Kotlin"), listOf("https://repo"), 1)
-        `when`(projectRepository.findAll(anyPageable()))
+        val project =
+            Project(1, "Name", "Summary", "Description", listOf("Kotlin"), listOf("https://repo"), visible = true)
+        `when`(projectRepository.findVisible(anyPageable()))
             .thenAnswer { PageImpl(listOf(project), it.getArgument<Pageable>(0), 1) }
 
         val page = projectService.list(0, 10)

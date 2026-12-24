@@ -137,6 +137,8 @@
                     <args>
                         <arg>-Xjsr305=strict</arg>
                         <arg>-Xannotation-default-target=param-property</arg>
+                        <!-- Bean Validation reads constraints on type arguments, such as each element of a list. -->
+                        <arg>-Xemit-jvm-type-annotations</arg>
                     </args>
                     <compilerPlugins>
                         <plugin>spring</plugin>
