@@ -1,5 +1,12 @@
 {
 	auto_https off
+
+	# Caddy logs the request headers of a failed request; the edit lock token is a secret (ADR 0011).
+	log default {
+		format filter {
+			request>headers>X-Edit-Lock delete
+		}
+	}
 }
 
 :80 {
