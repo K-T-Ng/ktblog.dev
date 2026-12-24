@@ -65,8 +65,4 @@ class ProjectKindHandler(
         projectDraftRepository.findByIdOrNull(itemId) ?: throw ContentItemNotFoundException(itemId)
 
     private fun published(itemId: Long): Project = checkNotNull(projectRepository.findByItemId(itemId))
-
-    private companion object {
-        val NO_DATES = PublicationDates(publishedAt = null, updatedAt = null)
-    }
 }

@@ -21,7 +21,7 @@ class SecurityConfig {
         http
             .authorizeHttpRequests {
                 it
-                    .requestMatchers(HttpMethod.GET, "/api/posts/**", "/api/projects/**", "/api/health")
+                    .requestMatchers(HttpMethod.GET, "/api/about", "/api/posts/**", "/api/projects/**", "/api/health")
                     .permitAll()
                     .requestMatchers(
                         HttpMethod.GET,

@@ -34,3 +34,6 @@ data class PublicationDates(
     val publishedAt: Instant?,
     val updatedAt: Instant?,
 )
+
+/** For the kinds that tell readers no dates. */
+internal val NO_DATES = PublicationDates(publishedAt = null, updatedAt = null)

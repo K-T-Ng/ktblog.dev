@@ -157,6 +157,31 @@ paths:
       responses:
         "204":
           description: No Content
+  /api/admin/about/draft:
+    put:
+      tags:
+      - admin-about-controller
+      operationId: updateAboutDraft
+      parameters:
+      - name: X-Edit-Lock
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveAboutDraftRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedDraftResponse"
   /api/auth/logout:
     post:
       tags:
@@ -484,6 +509,30 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AdminPostResponse"
+  /api/admin/about:
+    get:
+      tags:
+      - admin-about-controller
+      operationId: getAdminAbout
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAboutResponse"
+  /api/about:
+    get:
+      tags:
+      - about-controller
+      operationId: getAbout
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AboutResponse"
   /api/admin/content/{id}:
     delete:
       tags:
@@ -622,6 +671,47 @@ components:
       required:
       - expiresAt
       - token
+    AboutStackGroup:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 50
+          minLength: 0
+          pattern: "[^\\x00]*"
+        items:
+          type: array
+          items:
+            type: string
+            maxLength: 50
+            minLength: 0
+            pattern: "[^\\x00]*"
+          maxItems: 20
+          minItems: 0
+      required:
+      - items
+      - name
+    SaveAboutDraftRequest:
+      type: object
+      properties:
+        revision:
+          type: integer
+          format: int64
+        introduction:
+          type: string
+          maxLength: 200000
+          minLength: 0
+          pattern: "[^\\x00]*"
+        stack:
+          type: array
+          items:
+            $ref: "#/components/schemas/AboutStackGroup"
+          maxItems: 10
+          minItems: 0
+      required:
+      - introduction
+      - revision
+      - stack
     CreatedProjectResponse:
       type: object
       properties:
@@ -1030,3 +1120,46 @@ components:
       - status
       - summary
       - title
+    AdminAboutResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        introduction:
+          type: string
+        stack:
+          type: array
+          items:
+            $ref: "#/components/schemas/AboutStackGroup"
+        revision:
+          type: integer
+          format: int64
+        status:
+          type: string
+          enum:
+          - draft
+          - published
+          - published_with_changes
+        changedAt:
+          type: string
+          format: date-time
+      required:
+      - changedAt
+      - id
+      - introduction
+      - revision
+      - stack
+      - status
+    AboutResponse:
+      type: object
+      properties:
+        introduction:
+          type: string
+        stack:
+          type: array
+          items:
+            $ref: "#/components/schemas/AboutStackGroup"
+      required:
+      - introduction
+      - stack
