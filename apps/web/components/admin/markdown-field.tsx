@@ -15,10 +15,20 @@ type Tab = keyof typeof TABS;
  * A Markdown editor with its preview: side by side from 1024px, as two tabs
  * below that.
  */
-export function MarkdownField(
-  props: React.ComponentProps<typeof MarkdownEditor>,
-) {
+export function MarkdownField({
+  error,
+  ...props
+}: Omit<React.ComponentProps<typeof MarkdownEditor>, "errorId"> & {
+  error?: string;
+}) {
   const [tab, setTab] = useState<Tab>("write");
+  const [seen, setSeen] = useState(error);
+  // A refused text is shown, also when the preview was open.
+  if (error !== seen) {
+    setSeen(error);
+    if (error) setTab("write");
+  }
+  const errorId = error ? `${props.id}-error` : undefined;
   const panel = (of: Tab) => ({
     "data-panel": of,
     className: cn("min-w-0", tab !== of && "max-lg:hidden"),
@@ -41,7 +51,12 @@ export function MarkdownField(
       </div>
       <div className="grid gap-6 lg:grid-cols-2">
         <div {...panel("write")}>
-          <MarkdownEditor {...props} />
+          <MarkdownEditor {...props} errorId={errorId} />
+          {error ? (
+            <p id={errorId} className="text-destructive mt-1 text-sm">
+              {error}
+            </p>
+          ) : null}
         </div>
         <div {...panel("preview")}>
           <ArticlePreview markdown={props.value} />

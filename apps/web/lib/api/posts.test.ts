@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("next/cache", () => ({ cacheLife: vi.fn() }));
+const cacheTag = vi.hoisted(() => vi.fn());
+vi.mock("next/cache", () => ({ cacheLife: vi.fn(), cacheTag }));
 
 import { fetchPost, fetchPostPage } from "./posts";
 
@@ -76,5 +77,33 @@ describe("posts api", () => {
     );
 
     await expect(fetchPost("hello")).rejects.toThrow("Failed to load post");
+  });
+
+  // Set before the request, so that a cached "not found" carries it too.
+  it("tags the post list", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response("{}", { status: 500 }));
+    vi.stubGlobal("fetch", fetchMock);
+    cacheTag.mockClear();
+
+    await expect(fetchPostPage(0)).rejects.toThrow();
+
+    expect(cacheTag).toHaveBeenCalledExactlyOnceWith("posts");
+    expect(cacheTag).toHaveBeenCalledBefore(fetchMock);
+  });
+
+  // Set before the request, so that a cached "not found" carries it too.
+  it("tags a single post", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response("{}", { status: 500 }));
+    vi.stubGlobal("fetch", fetchMock);
+    cacheTag.mockClear();
+
+    await expect(fetchPost("hello")).rejects.toThrow();
+
+    expect(cacheTag).toHaveBeenCalledExactlyOnceWith("posts");
+    expect(cacheTag).toHaveBeenCalledBefore(fetchMock);
   });
 });

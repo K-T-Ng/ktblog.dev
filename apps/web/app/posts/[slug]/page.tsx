@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { cacheLife } from "next/cache";
 import { Suspense } from "react";
 import { ArticleBody } from "@/components/article-body";
-import { DateLabel } from "@/components/date-label";
+import { PostMeta } from "@/components/post-meta";
 import { ArticleSkeleton } from "@/components/article-skeleton";
 import { TableOfContents } from "@/components/table-of-contents";
 import { fetchPost, POST_REVALIDATE_SECONDS } from "@/lib/api/posts";
@@ -50,9 +50,11 @@ async function PostArticle({
 
   return (
     <article>
-      <p className="text-muted-foreground font-mono text-sm">
-        <DateLabel isoDate={post.publishedAt} /> · {readingMinutes} min read
-      </p>
+      <PostMeta
+        publishedAt={post.publishedAt}
+        updatedAt={post.updatedAt}
+        readingMinutes={readingMinutes}
+      />
       <h1 className="font-heading mt-2 max-w-[70ch] text-4xl leading-[1.05] font-extrabold tracking-tight sm:text-5xl">
         {post.title}
       </h1>

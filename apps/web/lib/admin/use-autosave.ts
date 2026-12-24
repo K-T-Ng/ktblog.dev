@@ -67,6 +67,7 @@ export function useAutosave<Payload>({
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
+  const [held, hold] = useState(false);
   const running = useRef<Promise<void> | null>(null);
   const requested = useRef(false);
 
@@ -155,7 +156,7 @@ export function useAutosave<Payload>({
   useEffect(() => onLeave());
 
   const flushNow = useEffectEvent(() => void flush());
-  const active = editing && !lock.signedOut;
+  const active = editing && !lock.signedOut && !held;
 
   useEffect(() => {
     if (!active || failure || !dirty) return;
@@ -203,5 +204,7 @@ export function useAutosave<Payload>({
     failure: failure?.kind ?? null,
     flush,
     resume,
+    /** Stops saving by itself while held; `flush` still saves. */
+    hold,
   };
 }

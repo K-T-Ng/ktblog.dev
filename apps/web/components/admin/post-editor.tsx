@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   useCallback,
   useEffect,
@@ -16,9 +17,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { slugFromTitle } from "@/lib/admin/slug";
 import { useAutosave, useUnconfirmed } from "@/lib/admin/use-autosave";
 import { useEditLock } from "@/lib/admin/use-edit-lock";
+import { usePublication } from "@/lib/admin/use-publication";
 import type { components } from "@/lib/api/schema";
 import { LockBanner } from "./lock-banner";
 import { MarkdownField } from "./markdown-field";
+import { type Confirmed, PostActions } from "./post-actions";
+import { PublicationNotices } from "./publication-notices";
 import { SignInBanner } from "./sign-in-banner";
 
 type Post = components["schemas"]["AdminPostResponse"];
@@ -56,6 +60,9 @@ const sameFields = (one: Fields, other: Fields) =>
 const isDirty = ({ fields, saved }: Copy) =>
   !sameFields(fieldsOf(fields), saved);
 
+// As they appear on screen, which decides where focus goes.
+const FIELD_ORDER: (keyof Fields)[] = ["title", "slug", "summary", "body"];
+
 const readOnlyStyle = "read-only:bg-muted read-only:text-muted-foreground";
 
 export function PostEditor({ post }: { post: Post }) {
@@ -63,22 +70,32 @@ export function PostEditor({ post }: { post: Post }) {
   // What a save reads: it goes on after the render that started it.
   const latest = useRef(copy);
   const unconfirmed = useUnconfirmed<Payload>();
+  const router = useRouter();
+  // The field to focus; a new object for each refused publish.
+  const [refused, setRefused] = useState<{ field: keyof Fields } | null>(null);
 
   const update = useCallback((change: (current: Copy) => Copy) => {
     latest.current = change(latest.current);
     setCopy(latest.current);
   }, []);
 
-  const loadCopy = useCallback(
-    async (isStale: () => boolean, noteSignIn: (answer: Response) => void) => {
+  const fetchStored = useCallback(
+    async (noteAnswer?: (answer: Response) => void): Promise<Post> => {
       const response = await fetch(`/api/admin/posts/${post.id}`, {
         cache: "no-store",
       });
-      noteSignIn(response);
+      noteAnswer?.(response);
       if (!response.ok) {
         throw new Error(`GET /api/admin/posts answered ${response.status}`);
       }
-      const stored: Post = await response.json();
+      return response.json();
+    },
+    [post.id],
+  );
+
+  const loadCopy = useCallback(
+    async (isStale: () => boolean, noteSignIn: (answer: Response) => void) => {
+      const stored = await fetchStored(noteSignIn);
       if (isStale()) return;
       const sent = unconfirmed.get();
       unconfirmed.set(null);
@@ -101,7 +118,7 @@ export function PostEditor({ post }: { post: Post }) {
         return { ...current, fields, status, slugFixed };
       });
     },
-    [post.id, update, unconfirmed],
+    [fetchStored, update, unconfirmed],
   );
 
   const nextPayload = useCallback(() => {
@@ -127,12 +144,67 @@ export function PostEditor({ post }: { post: Post }) {
       })),
   });
 
+  const publication = usePublication<keyof Fields>({
+    itemId: post.id,
+    kind: "posts",
+    lock,
+    save: async () => {
+      autosave.hold(true);
+      await autosave.flush();
+      return unconfirmed.get() === null && nextPayload() === null;
+    },
+    settle: () => autosave.hold(false),
+    revision: () => latest.current.revision,
+    onRefused: (errors) => {
+      const field = FIELD_ORDER.find((name) => errors[name]);
+      if (field) setRefused({ field });
+    },
+  });
+  // Text typed while an action runs would not be part of it.
+  const writable = editing && !publication.pending;
+
+  // Once per refusal: effects run again on return to a page left in the app.
+  const focused = useRef<object>(null);
+  useEffect(() => {
+    if (!refused || focused.current === refused) return;
+    focused.current = refused;
+    document.getElementById(`post-${refused.field}`)?.focus();
+  }, [refused]);
+
+  // Unsaved text of a discarded or deleted copy must never be sent.
+  async function reloadDiscarded() {
+    unconfirmed.set(null);
+    const stored = await fetchStored();
+    update(() => copyOf(stored));
+    // With nothing left to send, this also forgets a failed save.
+    await autosave.flush();
+  }
+
+  async function leaveDeleted() {
+    unconfirmed.set(null);
+    update((current) => ({ ...current, saved: fieldsOf(current.fields) }));
+    await autosave.flush();
+    router.replace("/admin/posts");
+  }
+
+  function confirmed(action: Confirmed) {
+    if (action === "discard") {
+      void publication.discard(reloadDiscarded);
+    } else if (action === "unpublish") {
+      void publication.unpublish(() =>
+        update((current) => ({ ...current, status: "draft" })),
+      );
+    } else {
+      void publication.remove(() => void leaveDeleted());
+    }
+  }
+
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
     if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
     if (event.key.toLowerCase() !== "s") return;
     // Never the browser's "save page" dialog, also while read-only.
     event.preventDefault();
-    if (editing) void autosave.flush();
+    if (writable) void autosave.flush();
   });
 
   useEffect(() => {
@@ -150,6 +222,9 @@ export function PostEditor({ post }: { post: Post }) {
       }
       return { ...current, fields, slugFollows };
     });
+    // A change of the title can change the slug along with it.
+    const movesSlug = name === "title" && copy.slugFollows && !copy.slugFixed;
+    publication.clearErrors(movesSlug ? [name, "slug"] : [name]);
   }
 
   function saveState() {
@@ -169,11 +244,21 @@ export function PostEditor({ post }: { post: Post }) {
   const fieldProps = (name: keyof Fields) => ({
     id: `post-${name}`,
     value: copy.fields[name],
-    readOnly: !editing,
+    readOnly: !writable,
+    "aria-invalid": publication.errors[name] ? true : undefined,
+    "aria-describedby": publication.errors[name]
+      ? `post-${name}-error`
+      : undefined,
     className: readOnlyStyle,
     onChange: (event: { target: { value: string } }) =>
       change(name, event.target.value),
   });
+  const fieldError = (name: keyof Fields) =>
+    publication.errors[name] ? (
+      <p id={`post-${name}-error`} className="text-destructive text-sm">
+        {publication.errors[name]}
+      </p>
+    ) : null;
   const slugHint = copy.slugFixed
     ? "Fixed since the first publish."
     : copy.slugFollows
@@ -197,6 +282,17 @@ export function PostEditor({ post }: { post: Post }) {
         >
           {saveState()}
         </span>
+        <PostActions
+          status={copy.status}
+          disabled={!editing || lock.signedOut}
+          pending={publication.pending}
+          onPublish={() =>
+            void publication.publish(({ status }) =>
+              update((current) => ({ ...current, status, slugFixed: true })),
+            )
+          }
+          onConfirmed={confirmed}
+        />
       </div>
       {/* With the sign-in expired, that is why the post did not open. */}
       {lock.signedOut && lock.state === "failed" ? null : (
@@ -216,19 +312,28 @@ export function PostEditor({ post }: { post: Post }) {
             : "Could not save. Your text is still here and will be sent again; press Ctrl/Cmd+S to try now."}
         </p>
       ) : null}
+      <PublicationNotices publication={publication} />
       <div className="grid gap-4 md:grid-cols-2">
         <div className="space-y-1">
           <Label htmlFor="post-title">Title</Label>
           <Input {...fieldProps("title")} maxLength={200} />
+          {fieldError("title")}
         </div>
         <div className="space-y-1">
           <Label htmlFor="post-slug">Slug</Label>
           <Input
             {...fieldProps("slug")}
-            readOnly={!editing || copy.slugFixed}
+            readOnly={!writable || copy.slugFixed}
             maxLength={200}
-            aria-describedby={slugHint ? "post-slug-hint" : undefined}
+            aria-describedby={
+              publication.errors.slug
+                ? "post-slug-error"
+                : slugHint
+                  ? "post-slug-hint"
+                  : undefined
+            }
           />
+          {fieldError("slug")}
           {slugHint ? (
             <p id="post-slug-hint" className="text-muted-foreground text-xs">
               {slugHint}
@@ -238,12 +343,15 @@ export function PostEditor({ post }: { post: Post }) {
         <div className="space-y-1 md:col-span-2">
           <Label htmlFor="post-summary">Summary</Label>
           <Textarea {...fieldProps("summary")} maxLength={500} />
+          {fieldError("summary")}
         </div>
       </div>
       <MarkdownField
+        id="post-body"
         label="Body (Markdown)"
         value={copy.fields.body}
-        readOnly={!editing}
+        readOnly={!writable}
+        error={publication.errors.body}
         maxLength={200_000}
         onChange={(body) => change("body", body)}
       />
