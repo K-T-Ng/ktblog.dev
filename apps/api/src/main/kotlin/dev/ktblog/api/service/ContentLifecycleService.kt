@@ -49,7 +49,9 @@ class ContentLifecycleService(
         userId: Long,
     ): ContentStateResponse {
         observationRegistry.describeWrite(itemId = itemId, userId = userId)
-        val handler = handlerFor(editLockService.requireHeld(itemId, token))
+        val item = editLockService.requireHeld(itemId, token)
+        observationRegistry.describeWrite(revision = item.revision)
+        val handler = handlerFor(item)
         if (!handler.isPublic(itemId)) throw ActionNotAllowedException("Only a public item can be unpublished")
         val dates = handler.hide(itemId)
         return ContentStateResponse(ContentStatus.DRAFT, dates.publishedAt, dates.updatedAt)
@@ -81,6 +83,7 @@ class ContentLifecycleService(
     ) {
         observationRegistry.describeWrite(itemId = itemId, userId = userId)
         val item = editLockService.requireHeld(itemId, token)
+        observationRegistry.describeWrite(revision = item.revision)
         if (handlerFor(item).isPublic(itemId)) throw ActionNotAllowedException("Unpublish the item before deleting it")
         // The database deletes everything that belongs to the item.
         contentItemRepository.delete(item)

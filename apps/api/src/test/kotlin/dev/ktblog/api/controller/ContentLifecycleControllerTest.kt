@@ -132,14 +132,14 @@ class ContentLifecycleControllerTest(
         val executor = Executors.newFixedThreadPool(posts.size)
 
         // Holds back the inserts until both publishes have got that far.
-        val responses =
+        val submitted =
             TransactionTemplate(transactionManager).execute {
                 jdbc.sql("LOCK TABLE posts IN SHARE MODE").update()
                 val pending = posts.map { executor.submit(Callable { it.publish() }) }
                 awaitBlockedInserts(posts.size)
                 pending
-            }!!
-        val statuses = responses.map { it.get(10, TimeUnit.SECONDS) }
+            }
+        val statuses = checkNotNull(submitted).map { it.get(10, TimeUnit.SECONDS) }
         executor.shutdown()
 
         assertThat(statuses.map { it.response.status }).containsExactlyInAnyOrder(200, 409)
@@ -271,6 +271,8 @@ class ContentLifecycleControllerTest(
             "content.unpublish" to "committed",
             "content.delete" to "committed",
         )
+        // Publishing names the revision, discarding makes the next one, the others act on it.
+        assertThat(spans.map { it.attribute("content.revision") }).containsExactly("1", "2", "2", "2", "2")
         spans.forEach {
             assertThat(it.attribute("content.kind")).isEqualTo("post")
             assertThat(it.attribute("content.item_id")).isEqualTo(post.id.toString())
