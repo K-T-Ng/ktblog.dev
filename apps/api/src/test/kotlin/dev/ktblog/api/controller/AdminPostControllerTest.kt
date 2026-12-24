@@ -216,6 +216,33 @@ class AdminPostControllerTest(
     }
 
     @Test
+    fun `a NUL character in any text field is 400`() {
+        val id = createPost()
+        val token = lock(id)
+        // The JSON escape, which the parser turns into the character.
+        val nul = "a\\u0000b"
+
+        listOf(
+            Draft(revision = 0, title = nul),
+            Draft(revision = 0, slug = nul),
+            Draft(revision = 0, summary = nul),
+            Draft(revision = 0, text = nul),
+        ).forEach { assertThat(save(id, token, it)).hasStatus(400).hasContentType(MediaType.APPLICATION_PROBLEM_JSON) }
+    }
+
+    @Test
+    fun `listing and reading posts are observed`() {
+        val id = createPost()
+        spanExporter.reset()
+
+        send(HttpMethod.GET, "/api/admin/posts")
+        read(id)
+
+        assertThat(spanExporter.finishedSpanItems.map { it.name })
+            .containsOnlyOnce("posts.admin.list", "posts.admin.get")
+    }
+
+    @Test
     fun `a save without all fields or the lock header is 400`() {
         val id = createPost()
         val uri = "/api/admin/posts/$id/draft"
