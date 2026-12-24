@@ -68,6 +68,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/about/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateAboutDraft"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/logout": {
         parameters: {
             query?: never;
@@ -292,6 +308,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/about": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAdminAbout"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/about": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAbout"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/content/{id}": {
         parameters: {
             query?: never;
@@ -344,6 +392,16 @@ export interface components {
             token: string;
             /** Format: date-time */
             expiresAt: string;
+        };
+        AboutStackGroup: {
+            name: string;
+            items: string[];
+        };
+        SaveAboutDraftRequest: {
+            /** Format: int64 */
+            revision: number;
+            introduction: string;
+            stack: components["schemas"]["AboutStackGroup"][];
         };
         CreatedProjectResponse: {
             /** Format: int64 */
@@ -510,6 +568,22 @@ export interface components {
             /** Format: date-time */
             changedAt: string;
         };
+        AdminAboutResponse: {
+            /** Format: int64 */
+            id: number;
+            introduction: string;
+            stack: components["schemas"]["AboutStackGroup"][];
+            /** Format: int64 */
+            revision: number;
+            /** @enum {string} */
+            status: "draft" | "published" | "published_with_changes";
+            /** Format: date-time */
+            changedAt: string;
+        };
+        AboutResponse: {
+            introduction: string;
+            stack: components["schemas"]["AboutStackGroup"][];
+        };
     };
     responses: never;
     parameters: never;
@@ -668,6 +742,32 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    updateAboutDraft: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Edit-Lock": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveAboutDraftRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedDraftResponse"];
+                };
             };
         };
     };
@@ -1019,6 +1119,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminPostResponse"];
+                };
+            };
+        };
+    };
+    getAdminAbout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAboutResponse"];
+                };
+            };
+        };
+    };
+    getAbout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AboutResponse"];
                 };
             };
         };
