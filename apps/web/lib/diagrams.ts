@@ -21,6 +21,21 @@ export function isDiagramCode(node: Element): boolean {
   return Array.isArray(className) && className.includes("language-mermaid");
 }
 
+// Chart series are numbered without limit and CSS cannot cycle over a number in a
+// class name, so each also gets one of the few colours of globals.css.
+const SERIES_CLASS = /^(?:radarCurve|radarLegendBox|bar-plot|line-plot)-(\d+)$/;
+const SERIES_COLOURS = 6;
+
+function cycleSeriesColours(svg: Element): void {
+  visit(svg, "element", ({ properties: { className } }) => {
+    if (!Array.isArray(className)) return;
+    const series = className
+      .map((name) => SERIES_CLASS.exec(String(name)))
+      .find(Boolean);
+    if (series) className.push(`series-${Number(series[1]) % SERIES_COLOURS}`);
+  });
+}
+
 // role="img" hides the labels from screen readers, so it stays only where the
 // author named the drawing with accTitle.
 function exposeLabels(svg: Element): void {
@@ -41,6 +56,7 @@ async function draw(source: string, id: string): Promise<Element> {
   const children = fromHtml(svg, { fragment: true }).children as Element[];
   const [root] = children;
   exposeLabels(root);
+  cycleSeriesColours(root);
   root.properties.style = `${String(root.properties.style)};min-width:${width * SMALLEST_SCALE}px`;
   return {
     type: "element",

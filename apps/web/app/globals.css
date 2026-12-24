@@ -429,17 +429,23 @@
 .mermaid-timeline .arrowhead {
   fill: var(--muted-foreground);
 }
-.mermaid-xychart :is(.bar-plot-0, .line-plot-0, .bar-plot-3, .line-plot-3),
-.mermaid-radar :is(.radarCurve-0, .radarLegendBox-0) {
+.diagram .series-0 {
   --series: var(--primary);
 }
-.mermaid-xychart :is(.bar-plot-1, .line-plot-1, .bar-plot-4, .line-plot-4),
-.mermaid-radar :is(.radarCurve-1, .radarLegendBox-1) {
+.diagram .series-1 {
   --series: var(--secondary);
 }
-.mermaid-xychart :is(.bar-plot-2, .line-plot-2, .bar-plot-5, .line-plot-5),
-.mermaid-radar :is(.radarCurve-2, .radarLegendBox-2) {
+.diagram .series-2 {
   --series: var(--muted-foreground);
+}
+.diagram .series-3 {
+  --series: var(--destructive);
+}
+.diagram .series-4 {
+  --series: color-mix(in oklab, var(--primary) 50%, var(--foreground));
+}
+.diagram .series-5 {
+  --series: color-mix(in oklab, var(--secondary) 50%, var(--destructive));
 }
 .mermaid-xychart [class^="bar-plot"] rect {
   fill: var(--series);
@@ -451,6 +457,10 @@
 .mermaid-radar :is([class^="radarCurve"], [class^="radarLegendBox"]) {
   fill: var(--series);
   stroke: var(--series);
+}
+/* The palest pie swatches sink into a dark background without an edge. */
+.mermaid-pie .legend rect {
+  stroke: var(--muted-foreground);
 }
 .mermaid-venn .venn-circle text {
   fill: var(--foreground);

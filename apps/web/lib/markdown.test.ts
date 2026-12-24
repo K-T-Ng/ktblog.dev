@@ -270,6 +270,38 @@ describe("renderArticle: diagrams", { timeout: 20_000 }, () => {
     });
   });
 
+  // globals.css colours these by series class, so none may be left without one.
+  describe("chart series", () => {
+    const colours = (html: string, name: string) =>
+      [
+        ...html.matchAll(new RegExp(`class="${name}-\\d+ (series-\\d)"`, "g")),
+      ].map((match) => match[1]);
+    const cycled = [0, 1, 2, 3, 4, 5, 0, 1].map((n) => `series-${n}`);
+    const eight = Array.from({ length: 8 }, (_, n) => n);
+
+    it("cycles the colours over every radar curve and its legend", async () => {
+      const curves = eight.map((n) => `  curve c${n}{1,2,3}`).join("\n");
+      const { html } = await renderArticle(
+        fence(`radar-beta\n  axis a, b, c\n${curves}`),
+      );
+
+      expect(colours(html, "radarCurve")).toEqual(cycled);
+      expect(colours(html, "radarLegendBox")).toEqual(cycled);
+    });
+
+    it.each(["bar", "line"])(
+      "cycles the colours over every xychart %s series",
+      async (kind) => {
+        const series = eight.map(() => `  ${kind} [1, 2]`).join("\n");
+        const { html } = await renderArticle(
+          fence(`xychart-beta\n  x-axis [a, b]\n${series}`),
+        );
+
+        expect(colours(html, `${kind}-plot`)).toEqual(cycled);
+      },
+    );
+  });
+
   it("does not take the id of a heading", async () => {
     const { html } = await renderArticle(
       `${fence("flowchart LR\n  A --> B")}\n\n## Mermaid diagram 1`,
