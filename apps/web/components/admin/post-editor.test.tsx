@@ -29,11 +29,18 @@ function fakeApi(stored: Partial<Post> = {}) {
     issued: 0,
     calls: [] as string[],
     saved: [] as unknown[],
+    signedIn: true,
+    // Saves whose answer gets lost after the API has stored them.
+    lostAnswers: 0,
+    // Every save request, accepted or not.
+    sent: [] as unknown[],
     fetch: vi.fn(async (url: string, init: RequestInit = {}) => {
       const method = init.method ?? "GET";
       const token = new Headers(init.headers).get("X-Edit-Lock");
       const body = init.body ? JSON.parse(String(init.body)) : undefined;
       api.calls.push(`${method} ${url}`);
+      if (url.endsWith("/draft")) api.sent.push(body);
+      if (!api.signedIn) return new Response(null, { status: 401 });
       if (url === "/api/admin/posts/7") return Response.json(api.post);
       if (url === "/api/admin/content/7/lock" && method === "POST") {
         if (api.holder && !body.takeOver) {
@@ -51,11 +58,25 @@ function fakeApi(stored: Partial<Post> = {}) {
         if (api.post.slugFixed && body.slug !== api.post.slug) {
           return problem(409, "action_not_allowed");
         }
+        const stored: Record<string, unknown> = api.post;
+        const isResend =
+          body.revision === api.post.revision - 1 &&
+          ["title", "slug", "summary", "body"].every(
+            (name) => stored[name] === body[name],
+          );
+        if (isResend) {
+          const { revision, status } = api.post;
+          return Response.json({ revision, status });
+        }
         if (body.revision !== api.post.revision) {
           return problem(409, "revision_conflict");
         }
         api.saved.push(body);
         api.post = { ...api.post, ...body, revision: body.revision + 1 };
+        if (api.lostAnswers > 0) {
+          api.lostAnswers -= 1;
+          throw new TypeError("connection reset");
+        }
         return Response.json({
           revision: api.post.revision,
           status: api.post.status,
@@ -150,10 +171,11 @@ describe("PostEditor", () => {
     await open(api);
     await pass(30_000);
     expect(calls(api, `PUT ${LOCK}`)).toBe(1);
+    await pass(29_000);
     type("Body (Markdown)", "unsaved words");
     api.holder = "other-tab";
 
-    await pass(30_000);
+    await pass(1_000);
 
     expect(alertText()).toContain("Editing continued somewhere else.");
     expect(field("Body (Markdown)").readOnly).toBe(true);
@@ -375,5 +397,205 @@ describe("PostEditor", () => {
     expect(alertText()).toContain("reload the page");
     expect(alertText()).not.toContain("Ctrl/Cmd+S");
     expect(field("Title").value).toBe("Mine");
+  });
+});
+
+describe("PostEditor autosave", () => {
+  const closingWarns = () =>
+    !fireEvent(window, new Event("beforeunload", { cancelable: true }));
+  const saveStatus = () =>
+    document.querySelector('[aria-live="polite"]')?.textContent;
+
+  it("saves two seconds after the last change", async () => {
+    const api = fakeApi();
+    await open(api);
+    type("Title", "On");
+    await pass(1_500);
+    type("Title", "One");
+    await pass(1_999);
+    expect(api.saved).toEqual([]);
+
+    await pass(1);
+
+    expect(api.saved).toMatchObject([{ revision: 1, title: "One" }]);
+    await pass(60_000);
+    expect(api.sent).toHaveLength(1);
+  });
+
+  it("retries the same payload after 2, 5, 10 and then every 30 seconds", async () => {
+    const api = fakeApi();
+    await open(api);
+    const answer = api.fetch.getMockImplementation()!;
+    let down = true;
+    api.fetch.mockImplementation(async (url, init) => {
+      if (!down || !url.endsWith("/draft")) return answer(url, init);
+      api.sent.push(JSON.parse(String(init?.body)));
+      return new Response(null, { status: 503 });
+    });
+    type("Title", "First");
+    await pass(2_000);
+    expect(saveStatus()).toBe("Save failed, retrying…");
+    type("Title", "Second");
+
+    let attempts = 1;
+    for (const wait of [2_000, 5_000, 10_000, 30_000, 30_000]) {
+      await pass(wait - 1);
+      expect(api.sent).toHaveLength(attempts);
+      await pass(1);
+      expect(api.sent).toHaveLength(++attempts);
+    }
+    down = false;
+    await pass(30_000);
+
+    expect(api.saved).toMatchObject([
+      { revision: 1, title: "First" },
+      { revision: 2, title: "Second" },
+    ]);
+    expect(api.sent.slice(0, -1)).toEqual(
+      Array(attempts + 1)
+        .fill(0)
+        .map(() => expect.objectContaining({ title: "First" })),
+    );
+    expect(alertText()).toBe("");
+  });
+
+  it("sends newer text once a save whose answer was lost is confirmed", async () => {
+    const api = fakeApi();
+    await open(api);
+    api.lostAnswers = 1;
+    type("Title", "First");
+    await pass(2_000);
+    type("Title", "Second");
+
+    await pass(2_000);
+
+    expect(api.post).toMatchObject({ title: "Second", revision: 3 });
+    expect(alertText()).toBe("");
+  });
+
+  it("keeps newer text when taking over after a lost answer", async () => {
+    const api = fakeApi();
+    await open(api);
+    api.lostAnswers = 1;
+    type("Title", "First");
+    await pass(2_000);
+    type("Title", "Second");
+    api.holder = "other-tab";
+    await pass(2_000);
+
+    fireEvent.click(screen.getByRole("button", { name: "Take over" }));
+    await pass();
+    expect(field("Title").value).toBe("Second");
+    await pass(2_000);
+
+    expect(api.post).toMatchObject({ title: "Second", revision: 3 });
+  });
+
+  it("sends the current text after the API refused a save", async () => {
+    const api = fakeApi();
+    await open(api);
+    api.fetch.mockResolvedValueOnce(problem(400, "bad_request"));
+    type("Title", "Refused");
+    await pass(2_000);
+    type("Title", "Accepted");
+
+    await pass(2_000);
+
+    expect(api.saved).toMatchObject([{ title: "Accepted" }]);
+  });
+
+  it("does not retry when the stored post has moved on", async () => {
+    const api = fakeApi();
+    await open(api);
+    api.post = { ...api.post, revision: 2 };
+    type("Title", "Mine");
+    await pass(2_000);
+    type("Title", "Still mine");
+
+    await pass(60_000);
+
+    expect(api.sent).toHaveLength(1);
+    expect(saveStatus()).toBe("Save failed");
+  });
+
+  it.each([
+    [
+      "Retry",
+      () => fireEvent.click(screen.getByRole("button", { name: "Retry" })),
+    ],
+    ["the window gets focus", () => fireEvent(window, new Event("focus"))],
+    [
+      "the tab is shown again",
+      () => fireEvent(document, new Event("visibilitychange")),
+    ],
+  ])(
+    "keeps the text while signed out and saves it on %s",
+    async (_, comeBack) => {
+      const api = fakeApi();
+      await open(api);
+      api.signedIn = false;
+      type("Title", "Kept");
+      await pass(2_000);
+
+      expect(alertText()).toContain("Sign-in expired");
+      const link = screen.getByRole("link", { name: /Sign in/ });
+      expect(link.getAttribute("href")).toBe("/login?next=%2Fadmin");
+      expect(link.getAttribute("target")).toBe("_blank");
+      await pass(20_000);
+      expect(api.sent).toHaveLength(1);
+      expect(field("Title").value).toBe("Kept");
+
+      api.signedIn = true;
+      comeBack();
+      await pass();
+
+      expect(api.saved).toMatchObject([{ title: "Kept" }]);
+      expect(alertText()).toBe("");
+    },
+  );
+
+  it("says that sign-in expired when a renewal finds it out, until it is back", async () => {
+    const api = fakeApi();
+    await open(api);
+    api.signedIn = false;
+    await pass(30_000);
+    expect(alertText()).toContain("Sign-in expired");
+
+    api.signedIn = true;
+    await pass(30_000);
+
+    expect(alertText()).toBe("");
+  });
+
+  it("warns about closing only while text is unsaved", async () => {
+    const api = fakeApi();
+    await open(api);
+    expect(closingWarns()).toBe(false);
+    type("Title", "Unsaved");
+    expect(closingWarns()).toBe(true);
+
+    await pass(2_000);
+
+    expect(closingWarns()).toBe(false);
+    api.lostAnswers = 1;
+    type("Title", "Changed");
+    await pass(2_000);
+    type("Title", "Unsaved");
+    // The API may hold "Changed", so the screen's text is not known to be saved.
+    expect(closingWarns()).toBe(true);
+  });
+
+  it("saves unsaved text before releasing the lock when the editor closes", async () => {
+    const api = fakeApi();
+    const view = await open(api);
+    type("Title", "One");
+    fireEvent.keyDown(window, { key: "s", ctrlKey: true });
+    type("Title", "Two");
+
+    view.unmount();
+    await pass();
+
+    expect(api.post.title).toBe("Two");
+    expect(api.holder).toBeNull();
   });
 });

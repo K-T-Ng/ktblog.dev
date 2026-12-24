@@ -14,24 +14,26 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { slugFromTitle } from "@/lib/admin/slug";
-import {
-  lockHeader,
-  problemCode,
-  useEditLock,
-} from "@/lib/admin/use-edit-lock";
-import { apiMutation } from "@/lib/api/mutation";
+import { useAutosave, useUnconfirmed } from "@/lib/admin/use-autosave";
+import { useEditLock } from "@/lib/admin/use-edit-lock";
 import type { components } from "@/lib/api/schema";
 import { LockBanner } from "./lock-banner";
+import { SignInBanner } from "./sign-in-banner";
 
 type Post = components["schemas"]["AdminPostResponse"];
-type Fields = Pick<
-  components["schemas"]["SavePostDraftRequest"],
-  "title" | "slug" | "summary" | "body"
->;
+type Payload = components["schemas"]["SavePostDraftRequest"];
+type Fields = Pick<Payload, "title" | "slug" | "summary" | "body">;
+
+const fieldsOf = ({ title, slug, summary, body }: Fields): Fields => ({
+  title,
+  slug,
+  summary,
+  body,
+});
 
 function copyOf(post: Post) {
-  const { title, slug, summary, body, revision, status, slugFixed } = post;
-  const fields: Fields = { title, slug, summary, body };
+  const { title, slug, revision, status, slugFixed } = post;
+  const fields = fieldsOf(post);
   return {
     fields,
     saved: fields,
@@ -45,10 +47,13 @@ function copyOf(post: Post) {
 
 type Copy = ReturnType<typeof copyOf>;
 
-const isDirty = ({ fields, saved }: Copy) =>
-  (Object.keys(fields) as (keyof Fields)[]).some(
-    (name) => fields[name] !== saved[name],
+const sameFields = (one: Fields, other: Fields) =>
+  (Object.keys(one) as (keyof Fields)[]).every(
+    (name) => one[name] === other[name],
   );
+
+const isDirty = ({ fields, saved }: Copy) =>
+  !sameFields(fieldsOf(fields), saved);
 
 const readOnlyStyle = "read-only:bg-muted read-only:text-muted-foreground";
 
@@ -56,12 +61,7 @@ export function PostEditor({ post }: { post: Post }) {
   const [copy, setCopy] = useState(() => copyOf(post));
   // What a save reads: it goes on after the render that started it.
   const latest = useRef(copy);
-  const [saving, setSaving] = useState(false);
-  const [savedAt, setSavedAt] = useState<string | null>(null);
-  // "conflict": the stored copy moved on, so no retry of this one can succeed.
-  const [failure, setFailure] = useState<"retry" | "conflict" | null>(null);
-  const saveRunning = useRef(false);
-  const saveRequested = useRef(false);
+  const unconfirmed = useUnconfirmed<Payload>();
 
   const update = useCallback((change: (current: Copy) => Copy) => {
     latest.current = change(latest.current);
@@ -78,10 +78,18 @@ export function PostEditor({ post }: { post: Post }) {
       }
       const stored: Post = await response.json();
       if (isStale()) return;
-      // A failure of an earlier turn at editing says nothing about this one.
-      setFailure(null);
+      const sent = unconfirmed.get();
+      unconfirmed.set(null);
       // At the same revision, unsaved text of this tab still applies to it.
-      update((current) => {
+      update((before) => {
+        // A save whose answer was lost is this tab's own change, not another's.
+        const wasStored =
+          sent !== null &&
+          stored.revision === sent.revision + 1 &&
+          sameFields(fieldsOf(sent), fieldsOf(stored));
+        const current = wasStored
+          ? { ...before, revision: stored.revision, saved: fieldsOf(sent) }
+          : before;
         if (stored.revision !== current.revision) return copyOf(stored);
         const { status, slugFixed } = stored;
         // A publish elsewhere fixes the slug without raising the revision.
@@ -91,67 +99,36 @@ export function PostEditor({ post }: { post: Post }) {
         return { ...current, fields, status, slugFixed };
       });
     },
-    [post.id, update],
+    [post.id, update, unconfirmed],
   );
 
   const lock = useEditLock(post.id, loadCopy);
   const editing = lock.state === "editing";
 
-  async function saveOnce() {
-    const token = lock.heldToken();
-    if (!token || !isDirty(latest.current)) return;
-    const { fields, revision } = latest.current;
-    setSaving(true);
-    setFailure(null);
-    try {
-      const response = await apiMutation(`/api/admin/posts/${post.id}/draft`, {
-        method: "PUT",
-        headers: lockHeader(token),
-        body: { revision, ...fields },
-      });
-      const code = await problemCode(response);
-      if (code === "edit_lock_lost") {
-        lock.lose(token);
-      } else if (!response.ok) {
-        setFailure(code === "revision_conflict" ? "conflict" : "retry");
-      } else {
-        const draft: components["schemas"]["SavedDraftResponse"] =
-          await response.json();
-        update((current) => ({ ...current, ...draft, saved: fields }));
-        setSavedAt(
-          new Date().toLocaleTimeString("en-GB", {
-            hour: "2-digit",
-            minute: "2-digit",
-          }),
-        );
-      }
-    } catch {
-      setFailure("retry");
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  // One save runs at a time; what is asked for meanwhile goes into the next.
-  async function save() {
-    if (saveRunning.current) {
-      saveRequested.current = true;
-      return;
-    }
-    saveRunning.current = true;
-    do {
-      saveRequested.current = false;
-      await saveOnce();
-    } while (saveRequested.current);
-    saveRunning.current = false;
-  }
+  const autosave = useAutosave({
+    url: `/api/admin/posts/${post.id}/draft`,
+    lock,
+    changes: copy.fields,
+    dirty: isDirty(copy),
+    next: () => {
+      const { fields, revision } = latest.current;
+      return isDirty(latest.current) ? { revision, ...fields } : null;
+    },
+    unconfirmed,
+    onSaved: (payload, draft) =>
+      update((current) => ({
+        ...current,
+        ...draft,
+        saved: fieldsOf(payload),
+      })),
+  });
 
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
     if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
     if (event.key.toLowerCase() !== "s") return;
     // Never the browser's "save page" dialog, also while read-only.
     event.preventDefault();
-    if (editing) void save();
+    if (editing) void autosave.flush();
   });
 
   useEffect(() => {
@@ -175,10 +152,14 @@ export function PostEditor({ post }: { post: Post }) {
     if (lock.state === "held_elsewhere" || lock.state === "lost") {
       return "Read-only";
     }
-    if (saving) return "Saving…";
-    if (failure) return "Save failed";
+    if (autosave.saving) return "Saving…";
+    if (autosave.failure) {
+      return autosave.failure === "retry" && !lock.signedOut
+        ? "Save failed, retrying…"
+        : "Save failed";
+    }
     if (isDirty(copy)) return "Unsaved changes";
-    return savedAt ? `Saved ${savedAt}` : "";
+    return autosave.savedAt ? `Saved ${autosave.savedAt}` : "";
   }
 
   const fieldProps = (name: keyof Fields) => ({
@@ -218,11 +199,14 @@ export function PostEditor({ post }: { post: Post }) {
         onTakeOver={lock.takeOver}
         onTryAgain={lock.tryAgain}
       />
-      {failure && editing ? (
+      {lock.signedOut ? (
+        <SignInBanner onRetry={() => void autosave.resume()} />
+      ) : null}
+      {autosave.failure && editing && !lock.signedOut ? (
         <p role="alert" className="text-destructive mb-4 text-sm">
-          {failure === "conflict"
+          {autosave.failure === "conflict"
             ? "Could not save: the stored post has changed since this tab loaded it. Copy any text you want to keep, then reload the page."
-            : "Could not save. Your text is still here; press Ctrl/Cmd+S to try again."}
+            : "Could not save. Your text is still here and will be sent again; press Ctrl/Cmd+S to try now."}
         </p>
       ) : null}
       <div className="grid gap-4 md:grid-cols-2">

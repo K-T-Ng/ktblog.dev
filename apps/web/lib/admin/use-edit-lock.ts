@@ -34,7 +34,9 @@ export function useEditLock(
 ) {
   const path = `/api/admin/content/${itemId}/lock` as const;
   const [state, setState] = useState<LockState>("acquiring");
+  const [signedOut, setSignedOut] = useState(false);
   const token = useRef<string | null>(null);
+  const lastSave = useRef<((token: string) => Promise<void>) | null>(null);
   // Rises each time the page is left, so that late answers are dropped.
   const visit = useRef(0);
 
@@ -55,6 +57,20 @@ export function useEditLock(
     if (token.current) release(token.current);
     token.current = null;
   }, [release]);
+
+  /** Gives the lock up once the last save, which needs it, is done. */
+  const saveAndDrop = useCallback(() => {
+    const held = token.current;
+    token.current = null;
+    if (!held) return;
+    void Promise.resolve(lastSave.current?.(held)).finally(() => release(held));
+  }, [release]);
+
+  /** Learns from any answer of the API whether the sign-in still holds. */
+  const answered = useCallback((response: Response) => {
+    if (response.status === 401) setSignedOut(true);
+    else if (response.ok) setSignedOut(false);
+  }, []);
 
   /** Resolves to where that leaves the page, or null when it was left. */
   const acquire = useCallback(
@@ -110,25 +126,30 @@ export function useEditLock(
     setState("lost");
   }, []);
 
+  /** Resolves to whether the API renewed the lock. */
   const renew = useCallback(async () => {
     const held = token.current;
-    if (!held) return;
+    if (!held) return false;
     try {
       const response = await apiMutation(path, {
         method: "PUT",
         headers: lockHeader(held),
       });
+      answered(response);
       const code = await problemCode(response);
       if (code === "edit_lock_lost" || code === "item_not_found") lose(held);
+      return response.ok;
     } catch {
       // Offline or asleep: the next renewal tries again.
+      return false;
     }
-  }, [path, lose]);
+  }, [path, answered, lose]);
 
   useEffect(() => {
-    function leave() {
+    // A closing page cannot wait for a save: the browser warns instead.
+    function leave(giveUp: () => void = drop) {
       visit.current += 1;
-      drop();
+      giveUp();
       setState("acquiring");
     }
     // A page restored from the back/forward cache gave its lock up on leaving.
@@ -138,15 +159,16 @@ export function useEditLock(
 
     enter(false);
     const timer = setInterval(renew, RENEW_EVERY_MS);
-    window.addEventListener("pagehide", leave);
+    const onPageHide = () => leave();
+    window.addEventListener("pagehide", onPageHide);
     window.addEventListener("pageshow", comeBack);
     return () => {
       clearInterval(timer);
-      window.removeEventListener("pagehide", leave);
+      window.removeEventListener("pagehide", onPageHide);
       window.removeEventListener("pageshow", comeBack);
-      leave();
+      leave(saveAndDrop);
     };
-  }, [enter, renew, drop]);
+  }, [enter, renew, drop, saveAndDrop]);
 
   const retry = (takeOver: boolean) => {
     setState("acquiring");
@@ -158,7 +180,16 @@ export function useEditLock(
     /** The token to write with, or null when the lock is not ours. */
     heldToken: useCallback(() => token.current, []),
     lose,
+    renew,
+    signedOut,
+    answered,
+    /** `save` gets one last turn when the page is closed within the app. */
+    beforeRelease: useCallback((save: (token: string) => Promise<void>) => {
+      lastSave.current = save;
+    }, []),
     takeOver: () => retry(true),
     tryAgain: () => retry(false),
   };
 }
+
+export type EditLock = ReturnType<typeof useEditLock>;
