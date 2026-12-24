@@ -7,6 +7,7 @@ import dev.ktblog.api.dto.CreatedProjectResponse
 import dev.ktblog.api.dto.PageQuery
 import dev.ktblog.api.dto.SaveProjectDraftRequest
 import dev.ktblog.api.dto.SavedDraftResponse
+import dev.ktblog.api.dto.UpdateProjectPositionRequest
 import dev.ktblog.api.service.ProjectDraftService
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
@@ -58,4 +59,13 @@ class AdminProjectController(
         @Valid @RequestBody request: SaveProjectDraftRequest,
         @Parameter(hidden = true) @AuthenticationPrincipal signedIn: SignedInUser,
     ): SavedDraftResponse = projectDraftService.save(id, token, request, signedIn.userId)
+
+    @PutMapping("/{id}/position")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(operationId = "updateProjectPosition")
+    fun move(
+        @PathVariable id: Long,
+        @RequestBody request: UpdateProjectPositionRequest,
+        @Parameter(hidden = true) @AuthenticationPrincipal signedIn: SignedInUser,
+    ) = projectDraftService.move(id, request.direction, signedIn.userId)
 }

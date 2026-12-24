@@ -5,6 +5,27 @@ info:
 servers:
 - url: /
 paths:
+  /api/admin/projects/{id}/position:
+    put:
+      tags:
+      - admin-project-controller
+      operationId: updateProjectPosition
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProjectPositionRequest"
+        required: true
+      responses:
+        "204":
+          description: No Content
   /api/admin/projects/{id}/draft:
     put:
       tags:
@@ -486,6 +507,16 @@ paths:
           description: No Content
 components:
   schemas:
+    UpdateProjectPositionRequest:
+      type: object
+      properties:
+        direction:
+          type: string
+          enum:
+          - up
+          - down
+      required:
+      - direction
     SaveProjectDraftRequest:
       type: object
       properties:

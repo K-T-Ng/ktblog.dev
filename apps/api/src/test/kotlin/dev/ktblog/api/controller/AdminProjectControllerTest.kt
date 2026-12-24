@@ -156,6 +156,78 @@ class AdminProjectControllerTest(
     }
 
     @Test
+    fun `moving a project swaps it with its neighbour, without an edit lock`() {
+        val (first, second, third) = List(3) { newProjectId() }
+
+        assertThat(move(third, "up")).hasStatus(204)
+        assertThat(order()).containsExactly(first, third, second)
+
+        assertThat(move(first, "down")).hasStatus(204)
+        assertThat(order()).containsExactly(third, first, second)
+    }
+
+    @Test
+    fun `moving past either end changes nothing`() {
+        val (first, second) = List(2) { newProjectId() }
+
+        assertThat(move(first, "up")).hasStatus(204)
+        assertThat(move(second, "down")).hasStatus(204)
+
+        assertThat(order()).containsExactly(first, second)
+    }
+
+    @Test
+    fun `only an existing project can be moved, up or down`() {
+        val post = mvc.send(HttpMethod.POST, "/api/admin/posts").read<Int>("$.id")
+        val project = newProjectId()
+
+        assertProblem(move(post, "up"), 404, "item_not_found")
+        assertProblem(move(Int.MAX_VALUE, "up"), 404, "item_not_found")
+        assertThat(move(project, "left")).hasStatus(400)
+    }
+
+    @Test
+    fun `a move changes what readers see at once, and leaves lock, revision and drafts alone`() {
+        val first = newProject()
+        first.save(Draft(name = "One"))
+        first.publish()
+        val hidden = newProject()
+        val last = newProject()
+        last.save(Draft(name = "Three"))
+        last.publish()
+
+        // Over the draft in between, which keeps its place in the order.
+        move(last.id, "up")
+        move(last.id, "up")
+
+        assertThat(order()).containsExactly(last.id, first.id, hidden.id)
+        assertThat(publicList()).bodyJson().isLenientlyEqualTo("""{"items": [{"name": "Three"}, {"name": "One"}]}""")
+        assertThat(last.read()).bodyJson().isLenientlyEqualTo("""{"revision": 1, "status": "published"}""")
+        assertThat(last.save(Draft(name = "Still held"))).hasStatusOk()
+    }
+
+    @Test
+    fun `projects moved at once never share a place`() {
+        val (first, second, third) = List(3) { newProjectId() }
+        val executor = Executors.newFixedThreadPool(2)
+
+        // Holds back the updates until both moves are under way.
+        val submitted =
+            TransactionTemplate(transactionManager).execute {
+                jdbc.sql("LOCK TABLE content_items IN SHARE MODE").update()
+                val pending = listOf(second, third).map { executor.submit(Callable { move(it, "up") }) }
+                awaitBlocked(2)
+                pending
+            }
+        checkNotNull(submitted).forEach { assertThat(it.get(10, TimeUnit.SECONDS)).hasStatus(204) }
+        executor.shutdown()
+
+        val positions = jdbc.sql("SELECT position FROM content_items ORDER BY position").query(Int::class.java).list()
+        assertThat(positions).containsExactly(1, 2, 3)
+        assertThat(order()).containsExactlyInAnyOrder(first, second, third)
+    }
+
+    @Test
     fun `publishing makes the project public, and the status follows later changes`() {
         val project = newProject()
         project.save(Draft())
@@ -312,6 +384,21 @@ class AdminProjectControllerTest(
     private fun SpanData.attribute(key: String) = attributes.get(AttributeKey.stringKey(key))
 
     @Test
+    fun `moving is observed with its outcome`() {
+        val project = newProjectId()
+        InMemorySpans.exporter.reset()
+
+        move(project, "up")
+        move(Int.MAX_VALUE, "up")
+
+        val spans = InMemorySpans.exporter.finishedSpanItems.filter { it.name == "project.move" }
+        assertThat(spans.map { it.attribute("outcome") }).containsExactly("committed", "rejected")
+        assertThat(spans.first().attribute("content.kind")).isEqualTo("project")
+        assertThat(spans.first().attribute("content.item_id")).isEqualTo(project.toString())
+        assertThat(spans.first().attribute("user.id")).isEqualTo("99")
+    }
+
+    @Test
     fun `a reader gets 403 and a signed out visitor 401`() {
         val project = newProject()
         val uri = "/api/admin/projects"
@@ -321,6 +408,7 @@ class AdminProjectControllerTest(
                 HttpMethod.POST to uri,
                 HttpMethod.GET to "$uri/${project.id}",
                 HttpMethod.PUT to "$uri/${project.id}/draft",
+                HttpMethod.PUT to "$uri/${project.id}/position",
             )
 
         requests.forEach { (method, path) ->
@@ -329,6 +417,15 @@ class AdminProjectControllerTest(
             assertThat(mvc.send(method, path, lockToken = project.token, user = null)).hasStatus(401)
         }
     }
+
+    private fun newProjectId(): Int = mvc.send(HttpMethod.POST, "/api/admin/projects").read("$.id")
+
+    private fun move(
+        id: Int,
+        direction: String,
+    ) = mvc.send(HttpMethod.PUT, "/api/admin/projects/$id/position", """{"direction": "$direction"}""")
+
+    private fun order(): List<Int> = mvc.send(HttpMethod.GET, "/api/admin/projects").read("$.items[*].id")
 
     private fun publicList() = mvc.send(HttpMethod.GET, "/api/projects", user = null)
 
@@ -393,7 +490,7 @@ class AdminProjectControllerTest(
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
         // A new connection each time, outside the transaction that holds the lock.
         while (CompletableFuture.supplyAsync { jdbc.sql(blocked).query(Int::class.java).single() }.join() < count) {
-            check(System.nanoTime() < deadline) { "The creations never got to wait" }
+            check(System.nanoTime() < deadline) { "The requests never got to wait" }
             Thread.sleep(10)
         }
     }

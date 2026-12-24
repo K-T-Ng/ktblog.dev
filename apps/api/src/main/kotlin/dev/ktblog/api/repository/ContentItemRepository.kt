@@ -11,6 +11,10 @@ interface ContentItemRepository : JpaRepository<ContentItem, Long> {
     @Query("SELECT * FROM content_items WHERE id = :id FOR UPDATE", nativeQuery = true)
     fun findForUpdate(id: Long): ContentItem?
 
+    /** Locks every project, always in the same order, so that concurrent moves wait instead of deadlocking. */
+    @Query("SELECT * FROM content_items WHERE kind = 'project' ORDER BY id FOR UPDATE", nativeQuery = true)
+    fun findProjectsForUpdate(): List<ContentItem>
+
     /**
      * Lets one creation of a project at a time read the last position and take the next. Until it commits, every
      * other write to `content_items` waits too, post saves and lock renewals included; reads go on.
