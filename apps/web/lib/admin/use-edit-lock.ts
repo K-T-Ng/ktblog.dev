@@ -138,6 +138,8 @@ export function useEditLock(
   const lose = useCallback((held: string) => {
     if (token.current !== held) return;
     token.current = null;
+    // Its request was answered, even if the copy is still loading.
+    asking.current = null;
     setState("lost");
   }, []);
 

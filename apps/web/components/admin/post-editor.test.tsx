@@ -722,4 +722,35 @@ describe("PostEditor autosave", () => {
     expect(field("Title").readOnly).toBe(false);
     expect(alertText()).toBe("");
   });
+
+  it.each([
+    ["has arrived", true],
+    ["is still loading", false],
+  ])(
+    "takes over a lock lost while the copy loaded, when the copy %s",
+    async (_, arrives) => {
+      const api = fakeApi();
+      const respond = api.fetch.getMockImplementation()!;
+      let answer = () => {};
+      let held = false;
+      api.fetch.mockImplementation((url, init) => {
+        if (url !== "/api/admin/posts/7" || held) return respond(url, init);
+        held = true;
+        return new Promise((resolve) => {
+          answer = () => resolve(Response.json(api.post));
+        });
+      });
+      await open(api);
+      api.holder = "other-tab";
+      await pass(30_000);
+      if (arrives) answer();
+      await pass();
+
+      fireEvent.click(screen.getByRole("button", { name: "Take over" }));
+      await pass();
+
+      expect(field("Title").readOnly).toBe(false);
+      expect(alertText()).toBe("");
+    },
+  );
 });
