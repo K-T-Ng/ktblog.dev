@@ -7,7 +7,7 @@ import { lockHeader, problemCode, type EditLock } from "./use-edit-lock";
 
 export type ContentState = components["schemas"]["ContentStateResponse"];
 export type PublicationAction = "publish" | "unpublish" | "discard" | "delete";
-export type FieldErrors = Partial<Record<string, string>>;
+type FieldErrors<Field extends string> = Partial<Record<Field, string>>;
 type Change = "Published" | "Unpublished";
 
 const FAILURES: Record<PublicationAction, string> = {
@@ -16,16 +16,31 @@ const FAILURES: Record<PublicationAction, string> = {
   discard: "Could not discard the changes. Try again.",
   delete: "Could not delete. Try again.",
 };
+const DONE: Record<PublicationAction, string> = {
+  publish: "published",
+  unpublish: "unpublished",
+  discard: "discarded",
+  delete: "deleted",
+};
+const notSent = (action: PublicationAction) =>
+  `Not ${DONE[action]}, because the changes could not be saved.`;
+// How the API answers when an earlier request, whose answer was lost, did it.
+const ALREADY_DONE: Partial<Record<PublicationAction, string>> = {
+  unpublish: "action_not_allowed",
+  delete: "item_not_found",
+};
 const CONFLICT =
   "The stored copy has changed since this tab loaded it. Copy any text you want to keep, then reload the page.";
 
 /** The field errors a refused publish carries (spec §3.6), if it was one. */
-async function refusedFields(
+async function refusedFields<Field extends string>(
   response: Response,
   code: string | undefined,
-): Promise<FieldErrors | null> {
+): Promise<FieldErrors<Field> | null> {
   if (code === "slug_taken") {
-    return { slug: "Another post already uses this slug." };
+    return {
+      slug: "Another post already uses this slug.",
+    } as FieldErrors<Field>;
   }
   if (code !== "publish_invalid") return null;
   // The contract does not describe the body of a problem.
@@ -34,43 +49,53 @@ async function refusedFields(
   };
   return Object.fromEntries(
     errors.map(({ field, message }) => [field, message]),
-  );
+  ) as FieldErrors<Field>;
 }
 
 /**
  * Publishes, unpublishes, discards and deletes the item whose lock is held,
  * and then expires what readers have cached (spec §3.2, §9.5).
  */
-export function usePublication({
+export function usePublication<Field extends string>({
   itemId,
   kind,
   lock,
   save,
+  settle,
   revision,
   onRefused,
 }: {
   itemId: number;
   kind: Parameters<typeof refreshPublicContent>[0];
   lock: EditLock;
-  /** Resolves to whether everything on screen is now stored. */
+  /**
+   * Stops autosave and tries to store what is on screen. Resolves to whether
+   * it is stored.
+   */
   save: () => Promise<boolean>;
+  /** The action is over, sent or not. */
+  settle: () => void;
   revision: () => number;
-  onRefused: (errors: FieldErrors) => void;
+  onRefused: (errors: FieldErrors<Field>) => void;
 }) {
   const path = `/api/admin/content/${itemId}` as const;
   const [pending, setPending] = useState<PublicationAction | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
-  const [errors, setErrors] = useState<FieldErrors>({});
+  const [errors, setErrors] = useState<FieldErrors<Field>>({});
   // The change readers may not see yet, because the refresh failed.
   const [stale, setStale] = useState<Change | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
   const busy = useRef(false);
 
   async function refresh(change: Change) {
+    setRefreshing(true);
     try {
       await refreshPublicContent(kind);
       setStale(null);
     } catch {
       setStale(change);
+    } finally {
+      setRefreshing(false);
     }
   }
 
@@ -85,19 +110,22 @@ export function usePublication({
     setFailure(null);
     setErrors({});
     try {
-      if (!(await save())) return;
+      // Only publish sends the text; the rest must not wait for it to be stored.
+      const saved = await save();
       const token = lock.heldToken();
-      if (!token) return;
+      if (!token || (action === "publish" && !saved)) {
+        setFailure(notSent(action));
+        return;
+      }
       const response = await send(lockHeader(token));
       lock.noteSignIn(response);
       const code = await problemCode(response);
-      // An item that is already gone was deleted by a request whose answer was lost.
-      if (response.ok || (action === "delete" && code === "item_not_found")) {
+      if (response.ok || (code && code === ALREADY_DONE[action])) {
         await done(response);
       } else if (code === "edit_lock_lost") {
         lock.lose(token);
       } else {
-        const refused = await refusedFields(response, code);
+        const refused = await refusedFields<Field>(response, code);
         if (refused) {
           setErrors(refused);
           onRefused(refused);
@@ -113,6 +141,7 @@ export function usePublication({
     } finally {
       busy.current = false;
       setPending(null);
+      settle();
     }
   }
 
@@ -127,12 +156,13 @@ export function usePublication({
     failure,
     errors,
     stale,
-    clearErrors(fields: string[]) {
-      setErrors((current) =>
-        Object.fromEntries(
-          Object.entries(current).filter(([name]) => !fields.includes(name)),
-        ),
-      );
+    refreshing,
+    clearErrors(fields: Field[]) {
+      setErrors((current) => {
+        const next = { ...current };
+        for (const field of fields) delete next[field];
+        return next;
+      });
     },
     retryRefresh: () => (stale ? refresh(stale) : undefined),
     publish: (onPublished: (state: ContentState) => void) =>
@@ -144,12 +174,12 @@ export function usePublication({
           void refresh("Published");
         },
       ),
-    unpublish: (onUnpublished: (state: ContentState) => void) =>
+    unpublish: (onUnpublished: () => void) =>
       run(
         "unpublish",
         (headers) => post("unpublish", headers),
-        async (response) => {
-          onUnpublished(await response.json());
+        () => {
+          onUnpublished();
           void refresh("Unpublished");
         },
       ),
@@ -173,4 +203,4 @@ export function usePublication({
   };
 }
 
-export type Publication = ReturnType<typeof usePublication>;
+export type Publication = ReturnType<typeof usePublication<string>>;

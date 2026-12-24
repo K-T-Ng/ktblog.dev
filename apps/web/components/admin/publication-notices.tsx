@@ -4,9 +4,12 @@ import type { Publication } from "@/lib/admin/use-publication";
 
 /** What the last publish or removal left to tell. */
 export function PublicationNotices({
-  publication: { failure, errors, stale, retryRefresh },
+  publication: { failure, errors, stale, refreshing, retryRefresh },
 }: {
-  publication: Publication;
+  publication: Pick<
+    Publication,
+    "failure" | "errors" | "stale" | "refreshing" | "retryRefresh"
+  >;
 }) {
   const refused = Object.keys(errors).length;
   return (
@@ -33,8 +36,13 @@ export function PublicationNotices({
           </AlertTitle>
           <AlertDescription>
             <p>The public pages could not be refreshed.</p>
-            <Button size="sm" className="mt-2" onClick={retryRefresh}>
-              Retry
+            <Button
+              size="sm"
+              className="mt-2"
+              disabled={refreshing}
+              onClick={retryRefresh}
+            >
+              {refreshing ? "Retrying…" : "Retry"}
             </Button>
           </AlertDescription>
         </Alert>

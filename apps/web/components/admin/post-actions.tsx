@@ -42,7 +42,7 @@ const CONFIRMATIONS = {
   },
 } as const;
 
-type Confirmed = keyof typeof CONFIRMATIONS;
+export type Confirmed = keyof typeof CONFIRMATIONS;
 
 /** The Publish button and the menu of what else can be done with an item. */
 export function PostActions({

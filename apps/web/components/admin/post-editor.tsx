@@ -17,11 +17,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { slugFromTitle } from "@/lib/admin/slug";
 import { useAutosave, useUnconfirmed } from "@/lib/admin/use-autosave";
 import { useEditLock } from "@/lib/admin/use-edit-lock";
-import { type FieldErrors, usePublication } from "@/lib/admin/use-publication";
+import { usePublication } from "@/lib/admin/use-publication";
 import type { components } from "@/lib/api/schema";
 import { LockBanner } from "./lock-banner";
 import { MarkdownField } from "./markdown-field";
-import { PostActions } from "./post-actions";
+import { type Confirmed, PostActions } from "./post-actions";
 import { PublicationNotices } from "./publication-notices";
 import { SignInBanner } from "./sign-in-banner";
 
@@ -80,18 +80,22 @@ export function PostEditor({ post }: { post: Post }) {
   }, []);
 
   const fetchStored = useCallback(
-    () => fetch(`/api/admin/posts/${post.id}`, { cache: "no-store" }),
+    async (noteAnswer?: (answer: Response) => void): Promise<Post> => {
+      const response = await fetch(`/api/admin/posts/${post.id}`, {
+        cache: "no-store",
+      });
+      noteAnswer?.(response);
+      if (!response.ok) {
+        throw new Error(`GET /api/admin/posts answered ${response.status}`);
+      }
+      return response.json();
+    },
     [post.id],
   );
 
   const loadCopy = useCallback(
     async (isStale: () => boolean, noteSignIn: (answer: Response) => void) => {
-      const response = await fetchStored();
-      noteSignIn(response);
-      if (!response.ok) {
-        throw new Error(`GET /api/admin/posts answered ${response.status}`);
-      }
-      const stored: Post = await response.json();
+      const stored = await fetchStored(noteSignIn);
       if (isStale()) return;
       const sent = unconfirmed.get();
       unconfirmed.set(null);
@@ -140,16 +144,18 @@ export function PostEditor({ post }: { post: Post }) {
       })),
   });
 
-  const publication = usePublication({
+  const publication = usePublication<keyof Fields>({
     itemId: post.id,
     kind: "posts",
     lock,
     save: async () => {
+      autosave.hold(true);
       await autosave.flush();
       return unconfirmed.get() === null && nextPayload() === null;
     },
+    settle: () => autosave.hold(false),
     revision: () => latest.current.revision,
-    onRefused: (errors: FieldErrors) => {
+    onRefused: (errors) => {
       const field = FIELD_ORDER.find((name) => errors[name]);
       if (field) setRefused({ field });
     },
@@ -157,28 +163,39 @@ export function PostEditor({ post }: { post: Post }) {
   // Text typed while an action runs would not be part of it.
   const writable = editing && !publication.pending;
 
+  // Once per refusal: effects run again on return to a page left in the app.
+  const focused = useRef<object>(null);
   useEffect(() => {
-    if (refused) document.getElementById(`post-${refused.field}`)?.focus();
+    if (!refused || focused.current === refused) return;
+    focused.current = refused;
+    document.getElementById(`post-${refused.field}`)?.focus();
   }, [refused]);
 
+  // Unsaved text of a discarded or deleted copy must never be sent.
   async function reloadDiscarded() {
-    const response = await fetchStored();
-    if (!response.ok) {
-      throw new Error(`GET /api/admin/posts answered ${response.status}`);
-    }
-    const stored: Post = await response.json();
+    unconfirmed.set(null);
+    const stored = await fetchStored();
     update(() => copyOf(stored));
+    // With nothing left to send, this also forgets a failed save.
+    await autosave.flush();
   }
 
-  function confirmed(action: "discard" | "unpublish" | "delete") {
+  async function leaveDeleted() {
+    unconfirmed.set(null);
+    update((current) => ({ ...current, saved: fieldsOf(current.fields) }));
+    await autosave.flush();
+    router.replace("/admin/posts");
+  }
+
+  function confirmed(action: Confirmed) {
     if (action === "discard") {
       void publication.discard(reloadDiscarded);
     } else if (action === "unpublish") {
-      void publication.unpublish(({ status }) =>
-        update((current) => ({ ...current, status })),
+      void publication.unpublish(() =>
+        update((current) => ({ ...current, status: "draft" })),
       );
     } else {
-      void publication.remove(() => router.replace("/admin/posts"));
+      void publication.remove(() => void leaveDeleted());
     }
   }
 
@@ -187,7 +204,7 @@ export function PostEditor({ post }: { post: Post }) {
     if (event.key.toLowerCase() !== "s") return;
     // Never the browser's "save page" dialog, also while read-only.
     event.preventDefault();
-    if (editing) void autosave.flush();
+    if (writable) void autosave.flush();
   });
 
   useEffect(() => {

@@ -48,6 +48,8 @@ function fakeApi(stored: Partial<Post> = {}) {
     refusal: null as null | { status: number; code: string; errors?: object },
     published: [] as unknown[],
     deleted: false,
+    // Set to make every save fail.
+    savesFail: false,
     fetch: vi.fn(async (url: string, init: RequestInit = {}) => {
       const method = init.method ?? "GET";
       const token = new Headers(init.headers).get("X-Edit-Lock");
@@ -74,6 +76,9 @@ function fakeApi(stored: Partial<Post> = {}) {
         return new Response(null, { status: 204 });
       }
       if (token !== api.holder) return problem(409, "edit_lock_lost");
+      if (api.savesFail && url.endsWith("/draft")) {
+        return new Response(null, { status: 503 });
+      }
       if (url === "/api/admin/content/7/publish") {
         if (api.refusal) {
           const { status } = api.refusal;
@@ -87,7 +92,14 @@ function fakeApi(stored: Partial<Post> = {}) {
         return Response.json({ status: "published" });
       }
       if (url === "/api/admin/content/7/unpublish") {
+        if (api.post.status === "draft") {
+          return problem(409, "action_not_allowed");
+        }
         api.post = { ...api.post, status: "draft" };
+        if (api.lostAnswers > 0) {
+          api.lostAnswers -= 1;
+          throw new TypeError("connection reset");
+        }
         return Response.json({ status: "draft" });
       }
       if (url === "/api/admin/content/7/discard") {
@@ -901,7 +913,9 @@ describe("PostEditor publishing", () => {
     await press("Publish");
 
     expect(api.published).toEqual([]);
-    expect(alertText()).toContain("Could not save.");
+    expect(
+      screen.getAllByRole("alert").map((alert) => alert.textContent),
+    ).toContainEqual(expect.stringContaining("Could not save."));
   });
 
   it("shows publish errors at their fields and focuses the first", async () => {
@@ -1068,5 +1082,171 @@ describe("PostEditor publishing", () => {
     expect(api.deleted).toBe(true);
     expect(replace).toHaveBeenCalledExactlyOnceWith("/admin/posts");
     expect(refreshPublicContent).not.toHaveBeenCalled();
+  });
+
+  const alerts = () =>
+    screen
+      .queryAllByRole("alert")
+      .map((alert) => alert.textContent)
+      .join(" ");
+
+  it("finishes an unpublish whose answer was lost when tried again", async () => {
+    const api = fakeApi(published as Partial<Post>);
+    await open(api);
+    api.lostAnswers = 1;
+    await choose("Unpublish");
+    await confirm("Unpublish");
+    expect(alerts()).toContain("Could not unpublish.");
+
+    await choose("Unpublish");
+    await confirm("Unpublish");
+
+    expect(screen.getByText("Draft")).toBeTruthy();
+    expect(refreshPublicContent).toHaveBeenCalledExactlyOnceWith("posts");
+    expect(alerts()).toBe("");
+  });
+
+  async function openWithFailingSaves(stored: Partial<Post>) {
+    const api = fakeApi(stored);
+    await open(api);
+    api.savesFail = true;
+    type("Title", "Unsaved");
+    return api;
+  }
+
+  it("unpublishes although the changes cannot be saved", async () => {
+    await openWithFailingSaves(published as Partial<Post>);
+
+    await choose("Unpublish");
+    await confirm("Unpublish");
+
+    expect(screen.getByText("Draft")).toBeTruthy();
+    expect(refreshPublicContent).toHaveBeenCalledExactlyOnceWith("posts");
+    expect(field("Title").value).toBe("Unsaved");
+  });
+
+  it("discards text that cannot be saved, and does not send it again", async () => {
+    const api = await openWithFailingSaves(published as Partial<Post>);
+
+    await choose("Discard changes");
+    await confirm("Discard changes");
+    const attempts = api.sent.length;
+    await pass(60_000);
+
+    expect(field("Title").value).toBe("As published");
+    expect(api.sent).toHaveLength(attempts);
+    expect(alerts()).toBe("");
+    expect(closingWarns()).toBe(false);
+    api.savesFail = false;
+    type("Title", "Next");
+    await pass(2_000);
+    expect(api.saved).toMatchObject([{ title: "Next" }]);
+  });
+
+  it("saves again after discarding text the stored post had moved past", async () => {
+    const api = fakeApi(published as Partial<Post>);
+    await open(api);
+    api.post = { ...api.post, revision: 2 };
+    type("Title", "Mine");
+    await pass(2_000);
+
+    await choose("Discard changes");
+    await confirm("Discard changes");
+    type("Title", "Next");
+    await pass(2_000);
+
+    expect(api.saved).toMatchObject([{ title: "Next" }]);
+    expect(alerts()).toBe("");
+  });
+
+  it("deletes although the changes cannot be saved", async () => {
+    const api = await openWithFailingSaves({});
+
+    await choose("Delete…");
+    await confirm("Delete");
+
+    expect(api.deleted).toBe(true);
+    expect(replace).toHaveBeenCalledExactlyOnceWith("/admin/posts");
+    expect(closingWarns()).toBe(false);
+  });
+
+  it("says that nothing was published when the changes cannot be saved", async () => {
+    await openWithFailingSaves({});
+
+    await press("Publish");
+
+    expect(alerts()).toContain(
+      "Not published, because the changes could not be saved.",
+    );
+  });
+
+  it("says that an action was not sent when saving finds the lock gone", async () => {
+    const api = fakeApi(published as Partial<Post>);
+    await open(api);
+    type("Title", "Mine");
+    api.holder = "other-tab";
+
+    await choose("Unpublish");
+    await confirm("Unpublish");
+
+    expect(alerts()).toContain("Not unpublished,");
+    expect(calls(api, "POST /api/admin/content/7/unpublish")).toBe(0);
+  });
+
+  it("does not autosave while an action runs", async () => {
+    const api = await openWithFailingSaves(published as Partial<Post>);
+    const respond = api.fetch.getMockImplementation()!;
+    api.fetch.mockImplementation((url, init) =>
+      url.endsWith("/discard") ? new Promise(() => {}) : respond(url, init),
+    );
+
+    await choose("Discard changes");
+    await confirm("Discard changes");
+    const attempts = api.sent.length;
+    await pass(60_000);
+
+    expect(api.sent).toHaveLength(attempts);
+  });
+
+  it("shows that Retry is running", async () => {
+    await open(fakeApi());
+    refreshPublicContent.mockRejectedValueOnce(new Error("offline"));
+    await press("Publish");
+    let answer = () => {};
+    refreshPublicContent.mockImplementationOnce(
+      () => new Promise<void>((resolve) => (answer = resolve)),
+    );
+
+    await press("Retry");
+    expect(button("Retrying…").disabled).toBe(true);
+
+    answer();
+    await pass();
+    expect(alerts()).toBe("");
+  });
+
+  it("does not focus a refused field again on return to the editor", async () => {
+    const api = fakeApi();
+    const app = (mode: "visible" | "hidden") => (
+      <Activity mode={mode}>
+        <PostEditor post={api.post} />
+      </Activity>
+    );
+    const view = render(app("visible"));
+    await pass();
+    api.refusal = {
+      status: 422,
+      code: "publish_invalid",
+      errors: [{ field: "title", message: "Must not be blank" }],
+    };
+    await press("Publish");
+    field("Title").blur();
+
+    view.rerender(app("hidden"));
+    await pass();
+    view.rerender(app("visible"));
+    await pass();
+
+    expect(document.activeElement).not.toBe(field("Title"));
   });
 });
