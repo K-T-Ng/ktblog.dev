@@ -10,7 +10,11 @@ import java.time.Instant
 
 @Entity
 @Table(name = "posts")
+@Suppress("LongParameterList") // One parameter per column.
 class Post(
+    // The content item this post is the published version of.
+    @Column(name = "item_id", nullable = false)
+    val itemId: Long,
     @Column(nullable = false)
     val title: String,
     @Column(nullable = false)
@@ -19,8 +23,12 @@ class Post(
     val summary: String,
     @Column(nullable = false)
     val body: String,
-    @Column(name = "published_at")
-    val publishedAt: Instant?,
+    @Column(name = "published_at", nullable = false)
+    val publishedAt: Instant,
+    @Column(nullable = false)
+    val visible: Boolean,
+    @Column(name = "updated_at")
+    val updatedAt: Instant?,
 ) {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

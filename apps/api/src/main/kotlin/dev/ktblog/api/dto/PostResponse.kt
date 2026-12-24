@@ -8,4 +8,5 @@ data class PostResponse(
     val summary: String,
     val body: String,
     val publishedAt: Instant,
+    val updatedAt: Instant?,
 )

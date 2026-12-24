@@ -235,6 +235,11 @@ components:
         publishedAt:
           type: string
           format: date-time
+        updatedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
       required:
       - body
       - publishedAt

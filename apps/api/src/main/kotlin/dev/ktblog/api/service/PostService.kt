@@ -11,7 +11,6 @@ import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
-import java.time.Instant
 
 @Service
 class PostService(
@@ -25,7 +24,7 @@ class PostService(
     ): PostPage =
         observationRegistry.observeOperation("posts.list") {
             val pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "publishedAt", "id"))
-            val result = postRepository.findByPublishedAtLessThanEqual(Instant.now(), pageable)
+            val result = postRepository.findByVisibleTrue(pageable)
             PostPage(
                 items = result.content.map { it.toSummaryResponse() },
                 page = result.number,
@@ -39,15 +38,12 @@ class PostService(
     fun getPublishedBySlug(slug: String): PostResponse =
         observationRegistry.observeOperation("posts.get") {
             postRepository
-                .findBySlugAndPublishedAtLessThanEqual(slug, Instant.now())
+                .findBySlugAndVisibleTrue(slug)
                 ?.toResponse()
                 ?: throw PostNotFoundException(slug)
         }
 
-    // Published posts always have publishedAt; the repository queries guarantee it.
-    private fun Post.publishedInstant(): Instant = requireNotNull(publishedAt) { "Post $slug is not published" }
+    private fun Post.toSummaryResponse() = PostSummaryResponse(slug, title, summary, publishedAt)
 
-    private fun Post.toSummaryResponse() = PostSummaryResponse(slug, title, summary, publishedInstant())
-
-    private fun Post.toResponse() = PostResponse(slug, title, summary, body, publishedInstant())
+    private fun Post.toResponse() = PostResponse(slug, title, summary, body, publishedAt, updatedAt)
 }

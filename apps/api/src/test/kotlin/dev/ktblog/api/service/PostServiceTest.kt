@@ -8,7 +8,6 @@ import io.micrometer.observation.tck.TestObservationRegistryAssert.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.mockito.ArgumentMatchers.any
-import org.mockito.ArgumentMatchers.eq
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.`when`
 import org.springframework.data.domain.PageImpl
@@ -21,14 +20,19 @@ class PostServiceTest {
     private val observationRegistry = TestObservationRegistry.create()
     private val postService = PostService(postRepository, observationRegistry)
 
-    private val post = Post("Title", "a-slug", "Summary", "Body", Instant.parse("2026-01-01T00:00:00Z"))
+    private val post =
+        Post(
+            itemId = 1,
+            title = "Title",
+            slug = "a-slug",
+            summary = "Summary",
+            body = "Body",
+            publishedAt = Instant.parse("2026-01-01T00:00:00Z"),
+            visible = true,
+            updatedAt = null,
+        )
 
     // Mockito matchers return null, which Kotlin rejects for non-null parameters.
-    private fun anyInstant(): Instant {
-        any(Instant::class.java)
-        return Instant.EPOCH
-    }
-
     private fun anyPageable(): Pageable {
         any(Pageable::class.java)
         return Pageable.unpaged()
@@ -36,8 +40,8 @@ class PostServiceTest {
 
     @Test
     fun `listPublished maps entities to a page of summaries inside a posts list observation`() {
-        `when`(postRepository.findByPublishedAtLessThanEqual(anyInstant(), anyPageable()))
-            .thenAnswer { PageImpl(listOf(post), it.getArgument<Pageable>(1), 1) }
+        `when`(postRepository.findByVisibleTrue(anyPageable()))
+            .thenAnswer { PageImpl(listOf(post), it.getArgument<Pageable>(0), 1) }
 
         val page = postService.listPublished(0, 10)
 
@@ -48,7 +52,7 @@ class PostServiceTest {
 
     @Test
     fun `getPublishedBySlug maps the entity inside a posts get observation`() {
-        `when`(postRepository.findBySlugAndPublishedAtLessThanEqual(eq("a-slug") ?: "", anyInstant()))
+        `when`(postRepository.findBySlugAndVisibleTrue("a-slug"))
             .thenReturn(post)
 
         assertEquals("Body", postService.getPublishedBySlug("a-slug").body)
