@@ -14,7 +14,8 @@ import java.lang.reflect.Method
 class ObservedWritePairingTest {
     @Test
     fun `every write transaction in a service is observed, and every observed write is a transaction`() {
-        // SignInService observes inside its transaction; spec §13 leaves moving it to a follow-up.
+        // SignInService observes inside its transaction.
+        // CODING_STANDARDS.md (Observability) names it the one exception.
         val unpaired = productionClasses().filter { it != SignInService::class.java }.flatMap { unpairedMethods(it) }
 
         assertThat(unpaired).isEmpty()

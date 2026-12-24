@@ -8,6 +8,9 @@ import io.micrometer.core.instrument.MeterRegistry
 import io.micrometer.observation.ObservationRegistry
 import io.opentelemetry.api.common.AttributeKey
 import io.opentelemetry.api.trace.StatusCode
+import io.opentelemetry.sdk.logs.LogRecordProcessor
+import io.opentelemetry.sdk.logs.export.SimpleLogRecordProcessor
+import io.opentelemetry.sdk.testing.exporter.InMemoryLogRecordExporter
 import io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter
 import io.opentelemetry.sdk.trace.SpanProcessor
 import io.opentelemetry.sdk.trace.data.SpanData
@@ -43,6 +46,7 @@ class ObservedWriteTest(
     @Autowired private val spanExporter: InMemorySpanExporter,
     @Autowired private val meterRegistry: MeterRegistry,
     @Autowired private val transactions: TransactionTemplate,
+    @Autowired private val logExporter: InMemoryLogRecordExporter,
 ) {
     @TestConfiguration(proxyBeanMethods = false)
     class Fixtures {
@@ -51,6 +55,13 @@ class ObservedWriteTest(
 
         @Bean
         fun inMemorySpanProcessor(exporter: InMemorySpanExporter): SpanProcessor = SimpleSpanProcessor.create(exporter)
+
+        @Bean
+        fun inMemoryLogExporter(): InMemoryLogRecordExporter = InMemoryLogRecordExporter.create()
+
+        @Bean
+        fun inMemoryLogProcessor(exporter: InMemoryLogRecordExporter): LogRecordProcessor =
+            SimpleLogRecordProcessor.create(exporter)
 
         @Bean
         fun probeWrites(
@@ -185,6 +196,16 @@ class ObservedWriteTest(
             .contains("\"level\":\"WARN\"", "\"outcome\":\"conflict\"", "\"traceId\":\"${traceIds[1]}\"")
         assertThat(rolledBack)
             .contains("\"level\":\"ERROR\"", "\"outcome\":\"rolled_back\"", "\"traceId\":\"${traceIds[2]}\"")
+    }
+
+    @Test
+    fun `the exported log record carries the item id, outcome and trace id`() {
+        writes.save("a")
+
+        val record = logExporter.finishedLogRecordItems.last { it.bodyValue?.asString() == "content.save committed" }
+        assertThat(record.attributes.asMap().map { (key, value) -> key.key to value.toString() })
+            .contains("content.item_id" to "41", "outcome" to "committed")
+        assertThat(record.spanContext.traceId).isEqualTo(writeSpan("content.save").traceId)
     }
 
     @Test
