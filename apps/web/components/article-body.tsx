@@ -38,7 +38,7 @@ export function ArticleBody({ html }: { html: string }) {
 
   return (
     <div
-      className="prose dark:prose-invert max-w-[70ch] lg:col-start-1 lg:row-start-1"
+      className="prose dark:prose-invert max-w-[70ch] min-w-0 lg:col-start-1 lg:row-start-1"
       onClick={handleClick}
       dangerouslySetInnerHTML={{ __html: html }}
     />

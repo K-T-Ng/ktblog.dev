@@ -3,11 +3,12 @@ import type { Element, Root } from "hast";
 import { toString } from "hast-util-to-string";
 import rehypeSlug from "rehype-slug";
 import rehypeStringify from "rehype-stringify";
+import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import remarkRehype from "remark-rehype";
 import { createCssVariablesTheme } from "shiki";
 import { unified, type Plugin } from "unified";
-import { visit } from "unist-util-visit";
+import { SKIP, visit } from "unist-util-visit";
 
 const COPY_LABEL = "copy";
 // Same classes as buttonVariants({ variant: "ghost", size: "xs" }) plus ml-auto; lib/ must not import components/.
@@ -50,6 +51,8 @@ const collectWords: Plugin<[], Root> = () => (tree, file) => {
 const collectHeadings: Plugin<[], Root> = () => (tree, file) => {
   const headings: ArticleHeading[] = [];
   visit(tree, "element", (node) => {
+    // The hidden heading of the footnotes is not a section of the article.
+    if (node.properties.dataFootnotes) return SKIP;
     const depth = sectionDepth(node);
     if (depth && typeof node.properties.id === "string") {
       headings.push({ id: node.properties.id, text: toString(node), depth });
@@ -60,6 +63,7 @@ const collectHeadings: Plugin<[], Root> = () => (tree, file) => {
 
 const addHeadingAnchors: Plugin<[], Root> = () => (tree) => {
   visit(tree, "element", (node) => {
+    if (node.properties.dataFootnotes) return SKIP;
     if (!sectionDepth(node) || typeof node.properties.id !== "string") return;
     node.children.push({
       type: "element",
@@ -146,12 +150,41 @@ const wrapCodeWindows: Plugin<[], Root> = () => (tree) => {
   });
 };
 
+// A task list checkbox has no <label>; without this it is announced unnamed.
+const labelTaskCheckboxes: Plugin<[], Root> = () => (tree) => {
+  visit(tree, "element", (node) => {
+    if (node.tagName !== "input" || node.properties.type !== "checkbox") return;
+    node.properties.ariaLabel = node.properties.checked ? "Done" : "Not done";
+  });
+};
+
+// A wide table scrolls inside this box; focusable so the keyboard can scroll it.
+const wrapTables: Plugin<[], Root> = () => (tree) => {
+  visit(tree, "element", (node, index, parent) => {
+    if (node.tagName !== "table" || !parent || index === undefined) return;
+    parent.children[index] = {
+      type: "element",
+      tagName: "div",
+      properties: {
+        className: ["table-scroll"],
+        role: "region",
+        ariaLabel: "Table",
+        tabIndex: 0,
+      },
+      children: [node],
+    };
+    return "skip";
+  });
+};
+
 export async function renderArticle(
   markdown: string,
 ): Promise<RenderedArticle> {
   const file = await unified()
     .use(remarkParse)
-    .use(remarkRehype)
+    .use(remarkGfm)
+    // The class is spelled out so Tailwind, which scans this file, emits it.
+    .use(remarkRehype, { footnoteLabelProperties: { className: ["sr-only"] } })
     .use(collectWords)
     .use(rehypeSlug)
     .use(collectHeadings)
@@ -173,6 +206,8 @@ export async function renderArticle(
       ],
     })
     .use(wrapCodeWindows)
+    .use(wrapTables)
+    .use(labelTaskCheckboxes)
     .use(rehypeStringify)
     .process(markdown);
 
