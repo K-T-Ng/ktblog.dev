@@ -5,6 +5,37 @@ info:
 servers:
 - url: /
 paths:
+  /api/admin/posts/{id}/draft:
+    put:
+      tags:
+      - admin-post-controller
+      operationId: updatePostDraft
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: X-Edit-Lock
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SavePostDraftRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedDraftResponse"
   /api/admin/content/{id}/lock:
     put:
       tags:
@@ -82,6 +113,48 @@ paths:
       responses:
         "204":
           description: No Content
+  /api/admin/posts:
+    get:
+      tags:
+      - admin-post-controller
+      operationId: listAdminPosts
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          maximum: 100000
+          minimum: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 10
+          maximum: 50
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminPostPage"
+    post:
+      tags:
+      - admin-post-controller
+      operationId: createPost
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreatedPostResponse"
   /api/projects:
     get:
       tags:
@@ -198,8 +271,74 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CsrfTokenResponse"
+  /api/admin/posts/{id}:
+    get:
+      tags:
+      - admin-post-controller
+      operationId: getAdminPost
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminPostResponse"
 components:
   schemas:
+    SavePostDraftRequest:
+      type: object
+      properties:
+        revision:
+          type: integer
+          format: int64
+        title:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\x00]*"
+        slug:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\x00]*"
+        summary:
+          type: string
+          maxLength: 500
+          minLength: 0
+          pattern: "[^\\x00]*"
+        body:
+          type: string
+          maxLength: 200000
+          minLength: 0
+          pattern: "[^\\x00]*"
+      required:
+      - body
+      - revision
+      - slug
+      - summary
+      - title
+    SavedDraftResponse:
+      type: object
+      properties:
+        revision:
+          type: integer
+          format: int64
+        status:
+          type: string
+          enum:
+          - draft
+          - published
+          - published_with_changes
+      required:
+      - revision
+      - status
     EditLockResponse:
       type: object
       properties:
@@ -212,6 +351,14 @@ components:
       required:
       - expiresAt
       - token
+    CreatedPostResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+      required:
+      - id
     CreateEditLockRequest:
       type: object
       properties:
@@ -381,3 +528,108 @@ components:
       required:
       - headerName
       - token
+    AdminPostPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminPostSummaryResponse"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+      required:
+      - items
+      - page
+      - size
+      - totalItems
+      - totalPages
+    AdminPostSummaryResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        title:
+          type: string
+        status:
+          type: string
+          enum:
+          - draft
+          - published
+          - published_with_changes
+        publishedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        updatedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        changedAt:
+          type: string
+          format: date-time
+      required:
+      - changedAt
+      - id
+      - status
+      - title
+    AdminPostResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        title:
+          type: string
+        slug:
+          type: string
+        summary:
+          type: string
+        body:
+          type: string
+        revision:
+          type: integer
+          format: int64
+        status:
+          type: string
+          enum:
+          - draft
+          - published
+          - published_with_changes
+        slugFixed:
+          type: boolean
+        publishedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        updatedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        changedAt:
+          type: string
+          format: date-time
+      required:
+      - body
+      - changedAt
+      - id
+      - revision
+      - slug
+      - slugFixed
+      - status
+      - summary
+      - title

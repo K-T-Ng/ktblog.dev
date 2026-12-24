@@ -23,6 +23,16 @@ class ContentItem(
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long? = null
 
+    /** The number of changes to the working copy. */
+    @Column(nullable = false)
+    var revision: Long = 0
+        protected set
+
+    /** When the working copy last changed; the database sets it on insert. */
+    @Column(name = "updated_at", nullable = false, insertable = false)
+    var updatedAt: Instant? = null
+        protected set
+
     @Column(name = "lock_token")
     private var lockToken: UUID? = null
 
@@ -40,6 +50,11 @@ class ContentItem(
     ) {
         lockToken = token
         lockExpiresAt = expiresAt
+    }
+
+    fun recordChangeAt(time: Instant) {
+        revision++
+        updatedAt = time
     }
 
     fun unlock() {
