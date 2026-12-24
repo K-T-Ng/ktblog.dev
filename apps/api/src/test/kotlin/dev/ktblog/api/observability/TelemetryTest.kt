@@ -2,6 +2,9 @@ package dev.ktblog.api.observability
 
 import io.micrometer.core.instrument.MeterRegistry
 import io.micrometer.tracing.Tracer
+import io.opentelemetry.sdk.logs.LogRecordProcessor
+import io.opentelemetry.sdk.logs.export.SimpleLogRecordProcessor
+import io.opentelemetry.sdk.testing.exporter.InMemoryLogRecordExporter
 import io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter
 import io.opentelemetry.sdk.trace.SpanProcessor
 import io.opentelemetry.sdk.trace.data.SpanData
@@ -37,6 +40,13 @@ class TelemetryTest(
 
         @Bean
         fun inMemorySpanProcessor(exporter: InMemorySpanExporter): SpanProcessor = SimpleSpanProcessor.create(exporter)
+
+        @Bean
+        fun inMemoryLogExporter(): InMemoryLogRecordExporter = InMemoryLogRecordExporter.create()
+
+        @Bean
+        fun inMemoryLogProcessor(exporter: InMemoryLogRecordExporter): LogRecordProcessor =
+            SimpleLogRecordProcessor.create(exporter)
     }
 
     @BeforeEach
@@ -67,6 +77,21 @@ class TelemetryTest(
         assertThat(logLine)
             .contains("\"traceId\":\"${span.context().traceId()}\"")
             .contains("\"spanId\":\"${span.context().spanId()}\"")
+    }
+
+    @Test
+    fun `the user id of a log line is exported`(
+        @Autowired logExporter: InMemoryLogRecordExporter,
+    ) {
+        LoggerFactory
+            .getLogger(TelemetryTest::class.java)
+            .atInfo()
+            .addKeyValue("user.id", 7L)
+            .log("who")
+
+        val record = logExporter.finishedLogRecordItems.last { it.bodyValue?.asString() == "who" }
+        assertThat(record.attributes.asMap().map { (key, value) -> key.key to value.toString() })
+            .contains("user.id" to "7")
     }
 
     @Test

@@ -21,6 +21,8 @@ class OpenTelemetryLogAppenderInstaller(
         val appender =
             OpenTelemetryAppender().apply {
                 this.context = context
+                // The appender drops key-values unless named here. Only name ones without personal data or content.
+                setKeyValuePairAttributesIncluded("content.item_id,outcome,user.id")
                 start()
             }
         context.getLogger(Logger.ROOT_LOGGER_NAME).addAppender(appender)

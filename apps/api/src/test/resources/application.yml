@@ -1,6 +1,8 @@
 spring:
   config:
-    import: classpath:oauth2-clients.yml
+    import:
+      - classpath:oauth2-clients.yml
+      - classpath:postgres-driver.yml
   datasource:
     url: ${TEST_DATABASE_URL}
     username: ${TEST_DATABASE_USERNAME}
