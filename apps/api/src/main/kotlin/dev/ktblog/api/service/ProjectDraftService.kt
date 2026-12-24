@@ -1,6 +1,7 @@
 package dev.ktblog.api.service
 
 import dev.ktblog.api.domain.ContentKind
+import dev.ktblog.api.domain.MoveDirection
 import dev.ktblog.api.dto.AdminProjectPage
 import dev.ktblog.api.dto.AdminProjectResponse
 import dev.ktblog.api.dto.AdminProjectSummaryResponse
@@ -61,6 +62,27 @@ class ProjectDraftService(
                 )
             }
         return SavedDraftResponse(item.revision, checkNotNull(projectDraftRepository.findState(itemId)).status)
+    }
+
+    // Needs no edit lock: the order is not part of a working copy. At either end there is nothing to do.
+    @ObservedWrite("project.move")
+    @Transactional
+    fun move(
+        itemId: Long,
+        direction: MoveDirection,
+        userId: Long,
+    ) {
+        observationRegistry.describeWrite(contentKind = ContentKind.PROJECT.value, itemId = itemId, userId = userId)
+        val ordered =
+            contentItemRepository.findProjectsForUpdate().sortedWith(compareBy({ it.position }, { it.id }))
+        val index = ordered.indexOfFirst { it.id == itemId }
+        if (index < 0) throw ContentItemNotFoundException(itemId)
+        val neighbour =
+            when (direction) {
+                MoveDirection.UP -> ordered.getOrNull(index - 1)
+                MoveDirection.DOWN -> ordered.getOrNull(index + 1)
+            }
+        neighbour?.let(ordered[index]::swapPositionWith)
     }
 
     @Transactional(readOnly = true)

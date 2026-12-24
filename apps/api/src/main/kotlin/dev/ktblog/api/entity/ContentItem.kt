@@ -18,13 +18,16 @@ class ContentItem(
     @Convert(converter = ContentKindConverter::class)
     @Column(nullable = false)
     val kind: ContentKind,
-    // The place of a project in the order readers see; other kinds have none.
-    @Column
-    val position: Int? = null,
+    position: Int? = null,
 ) {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long? = null
+
+    /** The place of a project in the order readers see; other kinds have none. */
+    @Column
+    var position: Int? = position
+        protected set
 
     /** The number of changes to the working copy. */
     @Column(nullable = false)
@@ -58,6 +61,10 @@ class ContentItem(
     fun recordChangeAt(time: Instant) {
         revision++
         updatedAt = time
+    }
+
+    fun swapPositionWith(other: ContentItem) {
+        position = other.position.also { other.position = position }
     }
 
     fun unlock() {

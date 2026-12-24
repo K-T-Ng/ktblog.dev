@@ -4,6 +4,22 @@
  */
 
 export interface paths {
+    "/api/admin/projects/{id}/position": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateProjectPosition"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/projects/{id}/draft": {
         parameters: {
             query?: never;
@@ -296,6 +312,10 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        UpdateProjectPositionRequest: {
+            /** @enum {string} */
+            direction: "up" | "down";
+        };
         SaveProjectDraftRequest: {
             /** Format: int64 */
             revision: number;
@@ -499,6 +519,30 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    updateProjectPosition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateProjectPositionRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     updateProjectDraft: {
         parameters: {
             query?: never;
