@@ -335,6 +335,162 @@
   accent-color: var(--primary);
 }
 
+/* Diagrams (spec 9.6): Mermaid reads these variables, so a drawing follows the
+   theme without being redrawn. */
+.diagram {
+  --mermaid-background: var(--code-bg);
+  --mermaid-edgeLabelBackground: var(--code-bg);
+  --mermaid-mainBkg: var(--muted);
+  --mermaid-primaryColor: var(--muted);
+  --mermaid-nodeBorder: var(--primary);
+  --mermaid-primaryBorderColor: var(--primary);
+  --mermaid-textColor: var(--foreground);
+  --mermaid-primaryTextColor: var(--foreground);
+  --mermaid-nodeTextColor: var(--foreground);
+  --mermaid-lineColor: var(--muted-foreground);
+  /* Subgraphs, ER rows, activations, notes and Gantt charts default to colours
+     that do not suit both themes. */
+  --mermaid-clusterBkg: var(--window-bar);
+  --mermaid-clusterBorder: var(--border);
+  --mermaid-rowOdd: var(--code-bg);
+  --mermaid-rowEven: var(--muted);
+  --mermaid-activationBkgColor: var(--border);
+  --mermaid-noteBkgColor: var(--muted);
+  --mermaid-noteBorderColor: var(--primary);
+  --mermaid-noteTextColor: var(--foreground);
+  --mermaid-erMarkerFill: var(--code-bg);
+  --mermaid-gridColor: var(--border);
+  --mermaid-doneTaskBkgColor: var(--border);
+  --mermaid-doneTaskBorderColor: var(--muted-foreground);
+  --mermaid-critBkgColor: color-mix(
+    in oklab,
+    var(--destructive) 35%,
+    var(--code-bg)
+  );
+  --mermaid-critBorderColor: var(--destructive);
+  --mermaid-critTextColor: var(--foreground);
+  --mermaid-todayLineColor: var(--destructive);
+  --mermaid-dropShadow: none;
+  /* Other diagram types: fixed colours that one of the themes cannot show. */
+  --mermaid-pieStrokeColor: var(--muted-foreground);
+  --mermaid-pieOuterStrokeColor: var(--muted-foreground);
+  --mermaid-radarGraticuleColor: var(--border);
+  --mermaid-treeViewLabelColor: var(--foreground);
+  --mermaid-treeViewLineColor: var(--muted-foreground);
+  --mermaid-packetBlockFillColor: var(--muted);
+  --mermaid-packetBlockStrokeColor: var(--primary);
+  --mermaid-packetLabelColor: var(--foreground);
+  --mermaid-packetStartByteColor: var(--foreground);
+  --mermaid-packetEndByteColor: var(--foreground);
+  --mermaid-jsonKeyColor: var(--secondary);
+  --mermaid-jsonStringColor: var(--primary);
+  --mermaid-jsonNumberColor: var(--primary);
+  --mermaid-jsonBooleanColor: var(--primary);
+  --mermaid-jsonSummaryColor: var(--muted-foreground);
+  --mermaid-railroadTerminalFill: var(--muted);
+  --mermaid-railroadTerminalStroke: var(--primary);
+  --mermaid-railroadTerminalTextColor: var(--foreground);
+  --mermaid-railroadNonTerminalFill: var(--code-bg);
+  --mermaid-railroadNonTerminalStroke: var(--secondary);
+  --mermaid-railroadNonTerminalTextColor: var(--foreground);
+  --mermaid-cynefinComplexBg: var(--muted);
+  --mermaid-cynefinComplicatedBg: var(--window-bar);
+  --mermaid-cynefinChaoticBg: var(--window-bar);
+  --mermaid-cynefinClearBg: var(--muted);
+  --mermaid-cynefinConfusionBg: var(--border);
+  --mermaid-cynefinCliffColor: var(--destructive);
+  --mermaid-emSwimlaneBackgroundOdd: var(--muted);
+  --mermaid-emSwimlaneBackgroundStroke: var(--border);
+  --mermaid-emUiFill: var(--code-bg);
+  --mermaid-emUiStroke: var(--muted-foreground);
+  --mermaid-emProcessorFill: var(--code-bg);
+  --mermaid-emProcessorStroke: var(--destructive);
+  --mermaid-emReadModelFill: var(--code-bg);
+  --mermaid-emReadModelStroke: var(--foreground);
+  --mermaid-emCommandFill: var(--code-bg);
+  --mermaid-emCommandStroke: var(--secondary);
+  --mermaid-emEventFill: var(--code-bg);
+  --mermaid-emEventStroke: var(--primary);
+  margin-block: 1.5rem;
+  overflow-x: auto;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--code-bg);
+}
+.diagram svg {
+  display: block;
+  margin-inline: auto;
+}
+/* Colours written into the SVG itself, overridden by diagram type. */
+.mermaid-timeline .lineWrapper line {
+  stroke: var(--muted-foreground);
+}
+.mermaid-timeline .arrowhead {
+  fill: var(--muted-foreground);
+}
+.diagram .series-0 {
+  --series: var(--primary);
+}
+.diagram .series-1 {
+  --series: var(--secondary);
+}
+.diagram .series-2 {
+  --series: var(--muted-foreground);
+}
+.diagram .series-3 {
+  --series: var(--destructive);
+}
+.diagram .series-4 {
+  --series: color-mix(in oklab, var(--primary) 50%, var(--foreground));
+}
+.diagram .series-5 {
+  --series: color-mix(in oklab, var(--secondary) 50%, var(--destructive));
+}
+.mermaid-xychart [class^="bar-plot"] rect {
+  fill: var(--series);
+  stroke: var(--series);
+}
+.mermaid-xychart [class^="line-plot"] path {
+  stroke: var(--series);
+}
+.mermaid-radar :is([class^="radarCurve"], [class^="radarLegendBox"]) {
+  fill: var(--series);
+  stroke: var(--series);
+}
+/* The palest pie swatches sink into a dark background without an edge. */
+.mermaid-pie .legend rect {
+  stroke: var(--muted-foreground);
+}
+.mermaid-venn .venn-circle text {
+  fill: var(--foreground);
+}
+.mermaid-venn .venn-circle path {
+  stroke: var(--primary);
+}
+/* Multiplying the links into a dark background makes them vanish. */
+.mermaid-sankey .link {
+  mix-blend-mode: normal !important;
+}
+.mermaid-treemap :is(.treemapSection, .treemapLeaf) {
+  fill: var(--muted);
+  stroke: var(--primary);
+}
+.mermaid-treemap text {
+  fill: var(--foreground);
+}
+.mermaid-gitGraph .commit-highlight-outer {
+  fill: var(--foreground);
+  stroke: var(--foreground);
+}
+
+.diagram-error > p {
+  margin-bottom: -0.75rem;
+  color: var(--destructive);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
 /* Heading anchors: shown on hover or keyboard focus */
 .heading-anchor {
   margin-left: 0.5rem;

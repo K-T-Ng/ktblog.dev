@@ -199,3 +199,221 @@ describe("renderArticle: GitHub Flavored Markdown", { timeout: 20_000 }, () => {
     expect(html).not.toContain("onerror=");
   });
 });
+
+describe("renderArticle: diagrams", { timeout: 20_000 }, () => {
+  const fence = (source: string) => "```mermaid\n" + source + "\n```";
+
+  it("draws a mermaid block as SVG instead of showing its source", async () => {
+    const { html, diagramErrors } = await renderArticle(
+      fence("flowchart LR\n  Editor --> Lock"),
+    );
+
+    expect(html).toMatch(
+      /<div class="diagram" role="group" aria-label="Diagram" tabindex="0"><svg /,
+    );
+    expect(html).toContain(">Editor</text>");
+    expect(html).not.toContain("flowchart LR");
+    expect(html).not.toContain("code-window");
+    expect(diagramErrors).toEqual([]);
+  });
+
+  it("keeps a diagram at 80% of its natural width or more", async () => {
+    const { html } = await renderArticle(fence("flowchart LR\n  A --> B"));
+
+    const natural = Number(/max-width:(\d+(?:\.\d+)?)px/.exec(html)?.[1]);
+    const smallest = Number(/min-width:(\d+(?:\.\d+)?)px/.exec(html)?.[1]);
+    expect(natural).toBeGreaterThan(0);
+    expect(smallest).toBeCloseTo(natural * 0.8);
+  });
+
+  it("gives each diagram of an article its own id", async () => {
+    const block = fence("flowchart LR\n  A --> B");
+    const { html } = await renderArticle(
+      `${block}\n\n- item\n\n  ${block.replaceAll("\n", "\n  ")}`,
+    );
+
+    const ids = [...html.matchAll(/<svg [^>]*?\sid="([^"]+)"/g)].map(
+      (m) => m[1],
+    );
+    expect(ids).toHaveLength(2);
+    expect(new Set(ids).size).toBe(2);
+  });
+
+  it("does not count diagram source towards reading time", async () => {
+    const prose = Array.from({ length: 200 }, () => "word").join(" ");
+    const diagram = fence("flowchart LR\n  A --> B");
+    const broken = fence("flowchart LR\n  A -->");
+
+    const { readingMinutes } = await renderArticle(
+      `${prose}\n\n${diagram}\n\n${broken}`,
+    );
+
+    expect(readingMinutes).toBe(1);
+  });
+
+  describe("for screen readers", () => {
+    it("lets the labels be read when the author gives no title", async () => {
+      const { html } = await renderArticle(fence("flowchart LR\n  A --> B"));
+
+      expect(html).not.toContain('role="img"');
+      expect(html).not.toContain("aria-roledescription");
+    });
+
+    it("presents a titled diagram as an image with that name", async () => {
+      const { html } = await renderArticle(
+        fence("flowchart LR\n  accTitle: Lock flow\n  A --> B"),
+      );
+
+      const [, titleId] = /<svg [^>]*aria-labelledby="([^"]+)"/.exec(html)!;
+      expect(html).toContain('role="img"');
+      expect(html).toContain(`<title id="${titleId}">Lock flow</title>`);
+    });
+  });
+
+  // globals.css colours these by series class, so none may be left without one.
+  describe("chart series", () => {
+    const colours = (html: string, name: string) =>
+      [
+        ...html.matchAll(new RegExp(`class="${name}-\\d+ (series-\\d)"`, "g")),
+      ].map((match) => match[1]);
+    const cycled = [0, 1, 2, 3, 4, 5, 0, 1].map((n) => `series-${n}`);
+    const eight = Array.from({ length: 8 }, (_, n) => n);
+
+    it("cycles the colours over every radar curve and its legend", async () => {
+      const curves = eight.map((n) => `  curve c${n}{1,2,3}`).join("\n");
+      const { html } = await renderArticle(
+        fence(`radar-beta\n  axis a, b, c\n${curves}`),
+      );
+
+      expect(colours(html, "radarCurve")).toEqual(cycled);
+      expect(colours(html, "radarLegendBox")).toEqual(cycled);
+    });
+
+    it.each(["bar", "line"])(
+      "cycles the colours over every xychart %s series",
+      async (kind) => {
+        const series = eight.map(() => `  ${kind} [1, 2]`).join("\n");
+        const { html } = await renderArticle(
+          fence(`xychart-beta\n  x-axis [a, b]\n${series}`),
+        );
+
+        expect(colours(html, `${kind}-plot`)).toEqual(cycled);
+      },
+    );
+  });
+
+  it("does not take the id of a heading", async () => {
+    const { html } = await renderArticle(
+      `${fence("flowchart LR\n  A --> B")}\n\n## Mermaid diagram 1`,
+    );
+
+    const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  describe("a diagram that cannot be drawn", () => {
+    const markdown = [
+      "## Before",
+      "",
+      "```mermaid",
+      "flowchart LR",
+      "  A --> B",
+      "  B -->",
+      "```",
+      "",
+      "After the diagram.",
+      "",
+      fence("flowchart LR\n  C --> D"),
+    ].join("\n");
+
+    it("shows its source in a code window with the message and line", async () => {
+      const { html } = await renderArticle(markdown);
+
+      expect(html).toMatch(
+        /<div class="diagram-error"><p>This diagram cannot be drawn\. Line 3, column 8: Expected a node id[^<]*<\/p><figure class="code-window">/,
+      );
+      expect(html).toMatch(/class="window-label">mermaid</);
+      expect(html).toContain('data-line-numbers="true"');
+    });
+
+    it("highlights the line of the error in the source", async () => {
+      const { html } = await renderArticle(markdown);
+
+      const highlighted = html.match(/<span class="line highlighted">.*/g);
+      expect(highlighted).toHaveLength(1);
+      expect(highlighted?.[0]).toContain("B ");
+      expect(highlighted?.[0]).not.toContain("A ");
+    });
+
+    it("highlights the line when the fence has extra words", async () => {
+      const { html } = await renderArticle(
+        "```mermaid title=Lock\nflowchart LR\n  A -->\n```",
+      );
+
+      expect(html).toContain('<span class="line highlighted">');
+    });
+
+    it("says that an empty block is empty", async () => {
+      const { diagramErrors } = await renderArticle("```mermaid\n```");
+
+      expect(diagramErrors).toEqual([
+        { line: 2, message: "The diagram is empty." },
+      ]);
+    });
+
+    it("renders the rest of the article", async () => {
+      const { html } = await renderArticle(markdown);
+
+      expect(html).toContain("Before");
+      expect(html).toContain("After the diagram.");
+      expect(html).toContain(">C</text>");
+    });
+
+    it("reports the line in the Markdown document", async () => {
+      const { diagramErrors } = await renderArticle(markdown);
+
+      expect(diagramErrors).toEqual([
+        { line: 6, message: expect.stringMatching(/^Expected a node id/) },
+      ]);
+    });
+
+    it("treats an unknown diagram type the same way", async () => {
+      const { html, diagramErrors } = await renderArticle(fence("nonsense"));
+
+      expect(html).toContain("diagram-error");
+      expect(diagramErrors).toHaveLength(1);
+      expect(diagramErrors[0].line).toBe(2);
+    });
+  });
+
+  // The SVG goes into the page with dangerouslySetInnerHTML.
+  it.each([
+    [
+      "a label",
+      'flowchart LR\n  A["</text></svg><script>alert(1)</script><img src=x onerror=alert(1)>"]',
+    ],
+    ["a link", 'flowchart LR\n  A --> B\n  click A "javascript:alert(1)"'],
+    [
+      "a config directive",
+      '%%{init: {"securityLevel":"loose","themeCSS":"</style><script>alert(1)</script>"}}%%\nflowchart LR\n  A --> B',
+    ],
+  ])("lets no markup or script through %s", async (_name, source) => {
+    const { html, diagramErrors } = await renderArticle(fence(source));
+
+    expect(diagramErrors).toEqual([]);
+    expect(html).not.toMatch(/<(script|style|img|foreignObject)[\s>]/);
+    expect(html).not.toContain("javascript:");
+    expect(html).not.toMatch(/<[^>]*\sonerror=/);
+  });
+
+  it("does not let one diagram's settings change the next one", async () => {
+    const plain = fence("flowchart LR\n  A --> B");
+    const alone = await renderArticle(plain);
+
+    await renderArticle(
+      fence("---\nconfig:\n  theme: forest\n---\nflowchart LR\n  A --> B"),
+    );
+
+    expect((await renderArticle(plain)).html).toBe(alone.html);
+  });
+});
