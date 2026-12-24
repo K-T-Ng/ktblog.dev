@@ -58,32 +58,41 @@ export function PostEditor({ post }: { post: Post }) {
   const latest = useRef(copy);
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
-  const running = useRef(false);
-  const again = useRef(false);
+  // "conflict": the stored copy moved on, so no retry of this one can succeed.
+  const [failure, setFailure] = useState<"retry" | "conflict" | null>(null);
+  const saveRunning = useRef(false);
+  const saveRequested = useRef(false);
 
   const update = useCallback((change: (current: Copy) => Copy) => {
     latest.current = change(latest.current);
     setCopy(latest.current);
   }, []);
 
-  const loadCopy = useCallback(async () => {
-    const response = await fetch(`/api/admin/posts/${post.id}`, {
-      cache: "no-store",
-    });
-    if (!response.ok) {
-      throw new Error(`GET /api/admin/posts answered ${response.status}`);
-    }
-    const stored: Post = await response.json();
-    // A failure of an earlier turn at editing says nothing about this one.
-    setFailed(false);
-    // At the same revision, unsaved text of this tab still applies to it.
-    update((current) =>
-      stored.revision === current.revision
-        ? { ...current, status: stored.status, slugFixed: stored.slugFixed }
-        : copyOf(stored),
-    );
-  }, [post.id, update]);
+  const loadCopy = useCallback(
+    async (isStale: () => boolean) => {
+      const response = await fetch(`/api/admin/posts/${post.id}`, {
+        cache: "no-store",
+      });
+      if (!response.ok) {
+        throw new Error(`GET /api/admin/posts answered ${response.status}`);
+      }
+      const stored: Post = await response.json();
+      if (isStale()) return;
+      // A failure of an earlier turn at editing says nothing about this one.
+      setFailure(null);
+      // At the same revision, unsaved text of this tab still applies to it.
+      update((current) => {
+        if (stored.revision !== current.revision) return copyOf(stored);
+        const { status, slugFixed } = stored;
+        // A publish elsewhere fixes the slug without raising the revision.
+        const fields = slugFixed
+          ? { ...current.fields, slug: stored.slug }
+          : current.fields;
+        return { ...current, fields, status, slugFixed };
+      });
+    },
+    [post.id, update],
+  );
 
   const lock = useEditLock(post.id, loadCopy);
   const editing = lock.state === "editing";
@@ -93,17 +102,18 @@ export function PostEditor({ post }: { post: Post }) {
     if (!token || !isDirty(latest.current)) return;
     const { fields, revision } = latest.current;
     setSaving(true);
-    setFailed(false);
+    setFailure(null);
     try {
       const response = await apiMutation(`/api/admin/posts/${post.id}/draft`, {
         method: "PUT",
         headers: lockHeader(token),
         body: { revision, ...fields },
       });
-      if ((await problemCode(response)) === "edit_lock_lost") {
+      const code = await problemCode(response);
+      if (code === "edit_lock_lost") {
         lock.lose(token);
       } else if (!response.ok) {
-        setFailed(true);
+        setFailure(code === "revision_conflict" ? "conflict" : "retry");
       } else {
         const draft: components["schemas"]["SavedDraftResponse"] =
           await response.json();
@@ -116,7 +126,7 @@ export function PostEditor({ post }: { post: Post }) {
         );
       }
     } catch {
-      setFailed(true);
+      setFailure("retry");
     } finally {
       setSaving(false);
     }
@@ -124,16 +134,16 @@ export function PostEditor({ post }: { post: Post }) {
 
   // One save runs at a time; what is asked for meanwhile goes into the next.
   async function save() {
-    if (running.current) {
-      again.current = true;
+    if (saveRunning.current) {
+      saveRequested.current = true;
       return;
     }
-    running.current = true;
+    saveRunning.current = true;
     do {
-      again.current = false;
+      saveRequested.current = false;
       await saveOnce();
-    } while (again.current);
-    running.current = false;
+    } while (saveRequested.current);
+    saveRunning.current = false;
   }
 
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
@@ -166,7 +176,7 @@ export function PostEditor({ post }: { post: Post }) {
       return "Read-only";
     }
     if (saving) return "Saving…";
-    if (failed) return "Save failed";
+    if (failure) return "Save failed";
     if (isDirty(copy)) return "Unsaved changes";
     return savedAt ? `Saved ${savedAt}` : "";
   }
@@ -208,10 +218,11 @@ export function PostEditor({ post }: { post: Post }) {
         onTakeOver={lock.takeOver}
         onTryAgain={lock.tryAgain}
       />
-      {failed && editing ? (
+      {failure && editing ? (
         <p role="alert" className="text-destructive mb-4 text-sm">
-          Could not save. Your text is still here; press Ctrl/Cmd+S to try
-          again.
+          {failure === "conflict"
+            ? "Could not save: the stored post has changed since this tab loaded it. Copy any text you want to keep, then reload the page."
+            : "Could not save. Your text is still here; press Ctrl/Cmd+S to try again."}
         </p>
       ) : null}
       <div className="grid gap-4 md:grid-cols-2">

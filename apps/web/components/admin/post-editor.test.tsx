@@ -48,6 +48,12 @@ function fakeApi(stored: Partial<Post> = {}) {
       }
       if (token !== api.holder) return problem(409, "edit_lock_lost");
       if (method === "PUT" && url.endsWith("/draft")) {
+        if (api.post.slugFixed && body.slug !== api.post.slug) {
+          return problem(409, "action_not_allowed");
+        }
+        if (body.revision !== api.post.revision) {
+          return problem(409, "revision_conflict");
+        }
         api.saved.push(body);
         api.post = { ...api.post, ...body, revision: body.revision + 1 };
         return Response.json({
@@ -307,5 +313,67 @@ describe("PostEditor", () => {
     await open(fakeApi({ slug: "locks", slugFixed: true }));
 
     expect(field("Slug").readOnly).toBe(true);
+  });
+
+  it("takes the stored slug once a publish elsewhere has fixed it", async () => {
+    const api = fakeApi({ title: "Locks", slug: "locks" });
+    await open(api);
+    type("Title", "Leases");
+    api.holder = "other-tab";
+    await pass(30_000);
+    // Publishing fixes the slug and leaves the revision as it is.
+    api.post = { ...api.post, status: "published", slugFixed: true };
+
+    fireEvent.click(screen.getByRole("button", { name: "Take over" }));
+    await pass();
+    await pressSave();
+
+    expect(field("Slug").value).toBe("locks");
+    expect(api.saved).toMatchObject([{ title: "Leases", slug: "locks" }]);
+    expect(alertText()).toBe("");
+  });
+
+  it("drops a copy that arrives after the page was left", async () => {
+    const api = fakeApi({ title: "Old" });
+    const stale = Response.json(api.post);
+    let answer = () => {};
+    const respond = api.fetch.getMockImplementation()!;
+    let held = false;
+    api.fetch.mockImplementation((url, init) => {
+      if (url !== "/api/admin/posts/7" || held) return respond(url, init);
+      held = true;
+      return new Promise((resolve) => (answer = () => resolve(stale)));
+    });
+    await open(api);
+    fireEvent(window, new Event("pagehide"));
+    fireEvent(window, new PageTransitionEvent("pageshow", { persisted: true }));
+    await pass();
+    type("Title", "Saved");
+    await pressSave();
+    type("Title", "Typed later");
+
+    answer();
+    await pass();
+    await pressSave();
+
+    expect(field("Title").value).toBe("Typed later");
+    expect(api.saved).toMatchObject([
+      { revision: 1, title: "Saved" },
+      { revision: 2, title: "Typed later" },
+    ]);
+  });
+
+  it("asks to copy and reload when the stored post has moved on", async () => {
+    const api = fakeApi();
+    await open(api);
+    type("Title", "Mine");
+    api.post = { ...api.post, revision: 2 };
+
+    await pressSave();
+
+    expect(alertText()).toContain("Copy any text you want to keep");
+    expect(alertText()).toContain("reload the page");
+    expect(alertText()).not.toContain("Ctrl/Cmd+S");
+    expect(field("Title").value).toBe("Mine");
   });
 });

@@ -23,11 +23,15 @@ export async function problemCode(response: Response) {
 }
 
 /**
- * Holds the edit lock of a content item while the page is shown (spec §3.8).
+ * Holds the edit lock of a content item while the page is shown (ADR 0011).
  * `loadCopy` runs once the lock is ours and before editing starts, so that the
- * text is the latest saved one; it must keep its identity between renders.
+ * text is the latest saved one. It must drop its answer when `isStale()`, and
+ * keep its identity between renders.
  */
-export function useEditLock(itemId: number, loadCopy: () => Promise<void>) {
+export function useEditLock(
+  itemId: number,
+  loadCopy: (isStale: () => boolean) => Promise<void>,
+) {
   const path = `/api/admin/content/${itemId}/lock` as const;
   const [state, setState] = useState<LockState>("acquiring");
   const token = useRef<string | null>(null);
@@ -79,8 +83,9 @@ export function useEditLock(itemId: number, loadCopy: () => Promise<void>) {
           return null;
         }
         token.current = lock.token;
-        await loadCopy();
-        return !left() && token.current === lock.token ? "editing" : null;
+        const isStale = () => left() || token.current !== lock.token;
+        await loadCopy(isStale);
+        return isStale() ? null : "editing";
       } catch {
         if (left()) return null;
         drop();
