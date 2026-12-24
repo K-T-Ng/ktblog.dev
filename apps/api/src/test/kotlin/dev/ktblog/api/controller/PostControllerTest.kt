@@ -126,7 +126,16 @@ class PostControllerTest(
         publishedAt: Instant,
         visible: Boolean = true,
         updatedAt: Instant? = null,
-    ) = Post(newItemId(), "Title $slug", slug, "Summary of $slug", "Body of $slug", publishedAt, visible, updatedAt)
+    ) = Post(
+        itemId = newItemId(),
+        title = "Title $slug",
+        slug = slug,
+        summary = "Summary of $slug",
+        body = "Body of $slug",
+        publishedAt = publishedAt,
+        visible = visible,
+        updatedAt = updatedAt,
+    )
 
     private fun newItemId(): Long =
         jdbc

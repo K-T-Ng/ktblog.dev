@@ -20,7 +20,17 @@ class PostServiceTest {
     private val observationRegistry = TestObservationRegistry.create()
     private val postService = PostService(postRepository, observationRegistry)
 
-    private val post = Post(1, "Title", "a-slug", "Summary", "Body", Instant.parse("2026-01-01T00:00:00Z"), true, null)
+    private val post =
+        Post(
+            itemId = 1,
+            title = "Title",
+            slug = "a-slug",
+            summary = "Summary",
+            body = "Body",
+            publishedAt = Instant.parse("2026-01-01T00:00:00Z"),
+            visible = true,
+            updatedAt = null,
+        )
 
     // Mockito matchers return null, which Kotlin rejects for non-null parameters.
     private fun anyPageable(): Pageable {

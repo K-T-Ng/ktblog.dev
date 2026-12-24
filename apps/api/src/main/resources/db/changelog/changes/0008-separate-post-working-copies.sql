@@ -50,6 +50,6 @@ ALTER TABLE posts
 --rollback ALTER TABLE posts ALTER COLUMN published_at DROP NOT NULL;
 --rollback UPDATE posts SET published_at = NULL WHERE NOT visible;
 --rollback INSERT INTO posts (item_id, title, slug, summary, body, visible, created_at, updated_at) SELECT d.item_id, d.title, d.slug, d.summary, d.body, FALSE, c.created_at, c.updated_at FROM post_drafts d JOIN content_items c ON c.id = d.item_id WHERE d.item_id NOT IN (SELECT item_id FROM posts);
---rollback UPDATE posts SET updated_at = created_at WHERE updated_at IS NULL;
+--rollback UPDATE posts p SET updated_at = c.updated_at FROM content_items c WHERE c.id = p.item_id AND p.updated_at IS NULL;
 --rollback ALTER TABLE posts ALTER COLUMN updated_at SET DEFAULT now(), ALTER COLUMN updated_at SET NOT NULL, DROP COLUMN item_id, DROP COLUMN visible;
 --rollback DROP TABLE post_drafts, content_items;

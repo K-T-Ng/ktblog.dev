@@ -3,7 +3,9 @@ package dev.ktblog.api.migration
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.springframework.core.io.ByteArrayResource
 import org.springframework.core.io.ClassPathResource
+import org.springframework.core.io.Resource
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.jdbc.datasource.SingleConnectionDataSource
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator
@@ -25,7 +27,7 @@ class WorkingCopyMigrationTest {
         execute("DROP SCHEMA IF EXISTS $SCHEMA CASCADE")
         execute("CREATE SCHEMA $SCHEMA")
         execute("SET search_path TO $SCHEMA")
-        run("0002-create-posts")
+        runChangeset("0002-create-posts")
         execute(
             """
             INSERT INTO posts (title, slug, summary, body, published_at, created_at, updated_at) VALUES
@@ -34,7 +36,7 @@ class WorkingCopyMigrationTest {
                 ('Future', 'future', 'S3', 'B3', now() + interval '1 day', '2026-03-01Z', '2026-03-02Z')
             """,
         )
-        run("0008-separate-post-working-copies")
+        runChangeset("0008-separate-post-working-copies")
     }
 
     @AfterEach
@@ -79,15 +81,50 @@ class WorkingCopyMigrationTest {
     }
 
     @Test
+    fun `rolling back restores every post with its publication and update dates`() {
+        rollBack("0008-separate-post-working-copies")
+
+        val posts =
+            rows(
+                """
+                SELECT concat_ws('|', slug, coalesce(published_at::date::text, 'unpublished'), updated_at::date)
+                FROM posts ORDER BY created_at
+                """,
+            )
+
+        assertEquals(
+            listOf(
+                "public|2026-01-02|2026-01-03",
+                "draft|unpublished|2026-02-02",
+                "future|unpublished|2026-03-02",
+            ),
+            posts,
+        )
+    }
+
+    @Test
     fun `deleting an item removes its working copy and published post`() {
         execute("DELETE FROM content_items")
 
         assertEquals(listOf("0"), rows("SELECT (SELECT count(*) FROM posts) + (SELECT count(*) FROM post_drafts)"))
     }
 
-    private fun run(changeset: String) =
-        ResourceDatabasePopulator(ClassPathResource("db/changelog/changes/$changeset.sql"))
-            .execute(dataSource)
+    private fun runChangeset(changeset: String) = runScript(changelog(changeset))
+
+    // Liquibase's formatted SQL keeps each rollback statement in a comment.
+    private fun rollBack(changeset: String) {
+        val statements =
+            changelog(changeset)
+                .getContentAsString(Charsets.UTF_8)
+                .lines()
+                .filter { it.startsWith(ROLLBACK) }
+                .joinToString("\n") { it.removePrefix(ROLLBACK) }
+        runScript(ByteArrayResource(statements.toByteArray()))
+    }
+
+    private fun changelog(changeset: String) = ClassPathResource("db/changelog/changes/$changeset.sql")
+
+    private fun runScript(script: Resource) = ResourceDatabasePopulator(script).execute(dataSource)
 
     private fun execute(sql: String) {
         jdbc.sql(sql).update()
@@ -102,5 +139,6 @@ class WorkingCopyMigrationTest {
 
     private companion object {
         const val SCHEMA = "working_copy_migration_test"
+        const val ROLLBACK = "--rollback "
     }
 }
