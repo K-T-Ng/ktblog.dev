@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("next/cache", () => ({ cacheLife: vi.fn() }));
+const cacheTag = vi.hoisted(() => vi.fn());
+vi.mock("next/cache", () => ({ cacheLife: vi.fn(), cacheTag }));
 
 import { fetchProjects } from "./projects";
 
@@ -46,5 +47,19 @@ describe("projects api", () => {
     );
 
     await expect(fetchProjects()).rejects.toThrow("Failed to load projects");
+  });
+
+  // Set before the request, so that a cached "not found" carries it too.
+  it("tags the projects", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response("{}", { status: 500 }));
+    vi.stubGlobal("fetch", fetchMock);
+    cacheTag.mockClear();
+
+    await expect(fetchProjects()).rejects.toThrow();
+
+    expect(cacheTag).toHaveBeenCalledExactlyOnceWith("projects");
+    expect(cacheTag).toHaveBeenCalledBefore(fetchMock);
   });
 });

@@ -53,9 +53,13 @@ const highlighting = syntaxHighlighting(
   ]),
 );
 
-const access = (readOnly: boolean) => [
+// What the editable element says about itself, as it changes.
+const access = (readOnly: boolean, errorId: string | undefined) => [
   EditorState.readOnly.of(readOnly),
-  EditorView.contentAttributes.of({ "aria-readonly": String(readOnly) }),
+  EditorView.contentAttributes.of({
+    "aria-readonly": String(readOnly),
+    ...(errorId ? { "aria-invalid": "true", "aria-describedby": errorId } : {}),
+  }),
 ];
 
 const atMost = (length: number) =>
@@ -102,17 +106,22 @@ function CopyButton({ text }: { text: string }) {
 
 /** A box to write Markdown in, with a button that copies all of it. */
 export function MarkdownEditor({
+  id,
   label,
   value,
   readOnly,
   maxLength,
   onChange,
+  errorId,
 }: {
+  id?: string;
   label: string;
   value: string;
   readOnly: boolean;
   maxLength: number;
   onChange: (value: string) => void;
+  /** The element that says why the text is refused. */
+  errorId?: string;
 }) {
   const parent = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView>(null);
@@ -131,8 +140,11 @@ export function MarkdownEditor({
           highlighting,
           theme,
           EditorView.lineWrapping,
-          EditorView.contentAttributes.of({ "aria-label": label }),
-          accessSlot.of(access(readOnly)),
+          EditorView.contentAttributes.of({
+            "aria-label": label,
+            ...(id ? { id } : {}),
+          }),
+          accessSlot.of(access(readOnly, errorId)),
           atMost(maxLength),
           EditorView.updateListener.of((update) => {
             const typed = update.transactions.some(
@@ -152,9 +164,9 @@ export function MarkdownEditor({
 
   useEffect(() => {
     view.current!.dispatch({
-      effects: accessSlot.reconfigure(access(readOnly)),
+      effects: accessSlot.reconfigure(access(readOnly, errorId)),
     });
-  }, [readOnly, accessSlot]);
+  }, [readOnly, errorId, accessSlot]);
 
   useEffect(() => {
     const { doc } = view.current!.state;

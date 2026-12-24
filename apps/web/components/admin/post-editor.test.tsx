@@ -1,11 +1,18 @@
 import { Transaction } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { Activity } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { components } from "@/lib/api/schema";
 import { PostEditor } from "./post-editor";
+
+const { refreshPublicContent, replace } = vi.hoisted(() => ({
+  refreshPublicContent: vi.fn(),
+  replace: vi.fn(),
+}));
+vi.mock("@/app/admin/actions", () => ({ refreshPublicContent }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
 
 type Post = components["schemas"]["AdminPostResponse"];
 
@@ -37,6 +44,10 @@ function fakeApi(stored: Partial<Post> = {}) {
     lostAnswers: 0,
     // Every save request, accepted or not.
     sent: [] as unknown[],
+    // What the next publish is refused with.
+    refusal: null as null | { status: number; code: string; errors?: object },
+    published: [] as unknown[],
+    deleted: false,
     fetch: vi.fn(async (url: string, init: RequestInit = {}) => {
       const method = init.method ?? "GET";
       const token = new Headers(init.headers).get("X-Edit-Lock");
@@ -63,6 +74,36 @@ function fakeApi(stored: Partial<Post> = {}) {
         return new Response(null, { status: 204 });
       }
       if (token !== api.holder) return problem(409, "edit_lock_lost");
+      if (url === "/api/admin/content/7/publish") {
+        if (api.refusal) {
+          const { status } = api.refusal;
+          return Response.json(api.refusal, { status });
+        }
+        if (body.revision !== api.post.revision) {
+          return problem(409, "revision_conflict");
+        }
+        api.published.push(body);
+        api.post = { ...api.post, status: "published", slugFixed: true };
+        return Response.json({ status: "published" });
+      }
+      if (url === "/api/admin/content/7/unpublish") {
+        api.post = { ...api.post, status: "draft" };
+        return Response.json({ status: "draft" });
+      }
+      if (url === "/api/admin/content/7/discard") {
+        const revision = api.post.revision + 1;
+        api.post = {
+          ...api.post,
+          title: "As published",
+          status: "published",
+          revision,
+        };
+        return Response.json({ revision, status: "published" });
+      }
+      if (url === "/api/admin/content/7" && method === "DELETE") {
+        api.deleted = true;
+        return new Response(null, { status: 204 });
+      }
       if (method === "PUT" && url.endsWith("/draft")) {
         if (api.post.slugFixed && body.slug !== api.post.slug) {
           return problem(409, "action_not_allowed");
@@ -135,6 +176,8 @@ const LOCK = "/api/admin/content/7/lock";
 
 beforeEach(() => {
   vi.useFakeTimers();
+  refreshPublicContent.mockReset();
+  replace.mockReset();
   document.cookie = "XSRF-TOKEN=csrf";
   vi.spyOn(window, "addEventListener");
 });
@@ -805,4 +848,225 @@ describe("PostEditor autosave", () => {
       expect(alertText()).toBe("");
     },
   );
+});
+
+describe("PostEditor publishing", () => {
+  const button = (name: string) =>
+    screen.getByRole<HTMLButtonElement>("button", { name });
+  const press = async (name: string) => {
+    fireEvent.click(button(name));
+    await pass();
+  };
+  const openMenu = () => press("More actions");
+  const item = (name: string) => screen.getByRole("menuitem", { name });
+  const choose = async (name: string) => {
+    await openMenu();
+    fireEvent.click(item(name));
+    await pass();
+  };
+  const confirm = async (name: string) => {
+    fireEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", { name }),
+    );
+    await pass();
+  };
+  const published = { title: "Locks", slug: "locks", status: "published" };
+  const described = (element: HTMLElement) =>
+    document.getElementById(element.getAttribute("aria-describedby")!)
+      ?.textContent;
+
+  it("saves pending changes and then publishes the revision on screen", async () => {
+    const api = fakeApi();
+    await open(api);
+    type("Title", "Locks");
+
+    fireEvent.click(button("Publish"));
+    expect(field("Title").readOnly).toBe(true);
+    await pass();
+
+    expect(api.saved).toMatchObject([{ revision: 1, title: "Locks" }]);
+    expect(api.published).toEqual([{ revision: 2 }]);
+    expect(screen.getByText("Published")).toBeTruthy();
+    expect(field("Title").readOnly).toBe(false);
+    expect(field("Slug").readOnly).toBe(true);
+    expect(refreshPublicContent).toHaveBeenCalledExactlyOnceWith("posts");
+  });
+
+  it("does not publish when the changes cannot be saved", async () => {
+    const api = fakeApi();
+    await open(api);
+    type("Title", "Mine");
+    api.fetch.mockRejectedValueOnce(new TypeError("network down"));
+
+    await press("Publish");
+
+    expect(api.published).toEqual([]);
+    expect(alertText()).toContain("Could not save.");
+  });
+
+  it("shows publish errors at their fields and focuses the first", async () => {
+    const api = fakeApi();
+    await open(api);
+    api.refusal = {
+      status: 422,
+      code: "publish_invalid",
+      errors: [
+        { field: "summary", message: "Must not be blank" },
+        { field: "title", message: "Must not be blank" },
+      ],
+    };
+
+    await press("Publish");
+
+    for (const name of ["Title", "Summary"]) {
+      expect(field(name).getAttribute("aria-invalid")).toBe("true");
+      expect(described(field(name))).toBe("Must not be blank");
+    }
+    expect(document.activeElement).toBe(field("Title"));
+    expect(alertText()).toContain("This cannot be published yet.");
+    expect(refreshPublicContent).not.toHaveBeenCalled();
+
+    type("Title", "Locks");
+
+    expect(field("Title").getAttribute("aria-invalid")).toBeNull();
+    // The slug follows the title, so only the summary is still refused.
+    expect(field("Summary").getAttribute("aria-invalid")).toBe("true");
+  });
+
+  it("shows the Markdown box and focuses it when the body is refused", async () => {
+    const api = fakeApi();
+    await open(api);
+    fireEvent.click(button("Preview"));
+    api.refusal = {
+      status: 422,
+      code: "publish_invalid",
+      errors: [{ field: "body", message: "Must not be blank" }],
+    };
+
+    await press("Publish");
+
+    expect(button("Write").getAttribute("aria-pressed")).toBe("true");
+    expect(document.activeElement).toBe(body());
+    expect(body().getAttribute("aria-invalid")).toBe("true");
+    expect(described(body())).toBe("Must not be blank");
+  });
+
+  it("says at the slug that another post has it", async () => {
+    const api = fakeApi({ title: "Locks", slug: "locks" });
+    await open(api);
+    api.refusal = { status: 409, code: "slug_taken" };
+
+    await press("Publish");
+
+    expect(described(field("Slug"))).toBe(
+      "Another post already uses this slug.",
+    );
+    expect(document.activeElement).toBe(field("Slug"));
+  });
+
+  it("says when publishing fails for another reason", async () => {
+    const api = fakeApi();
+    await open(api);
+    api.refusal = { status: 500, code: "internal_error" };
+
+    await press("Publish");
+
+    expect(alertText()).toContain("Could not publish. Try again.");
+  });
+
+  it("turns read-only when publishing finds the lock gone", async () => {
+    const api = fakeApi();
+    await open(api);
+    api.holder = "other-tab";
+
+    await press("Publish");
+
+    expect(alertText()).toContain("Editing continued somewhere else.");
+    expect(button("Publish").disabled).toBe(true);
+    expect(button("More actions").disabled).toBe(true);
+  });
+
+  it("offers Retry when the public pages could not be refreshed", async () => {
+    await open(fakeApi());
+    refreshPublicContent.mockRejectedValueOnce(new Error("offline"));
+
+    await press("Publish");
+
+    expect(alertText()).toContain(
+      "Published, but readers may see the old version for up to 5 minutes.",
+    );
+    await press("Retry");
+    expect(refreshPublicContent).toHaveBeenCalledTimes(2);
+    expect(alertText()).toBe("");
+  });
+
+  it.each([
+    ["draft", { "Discard changes": true, Unpublish: true, "Delete…": false }],
+    [
+      "published",
+      { "Discard changes": false, Unpublish: false, "Delete…": true },
+    ],
+  ] as const)("offers what a %s post allows", async (status, disabled) => {
+    await open(fakeApi({ status }));
+
+    await openMenu();
+
+    for (const [name, off] of Object.entries(disabled)) {
+      expect(item(name).getAttribute("aria-disabled") === "true").toBe(off);
+    }
+  });
+
+  it("unpublishes only after a confirmation, then refreshes", async () => {
+    const api = fakeApi(published as Partial<Post>);
+    await open(api);
+    await choose("Unpublish");
+    await confirm("Cancel");
+    expect(calls(api, "POST /api/admin/content/7/unpublish")).toBe(0);
+
+    await choose("Unpublish");
+    await confirm("Unpublish");
+
+    expect(screen.getByText("Draft")).toBeTruthy();
+    expect(refreshPublicContent).toHaveBeenCalledExactlyOnceWith("posts");
+  });
+
+  it("says that readers may still see an unpublished post", async () => {
+    await open(fakeApi(published as Partial<Post>));
+    refreshPublicContent.mockRejectedValueOnce(new Error("offline"));
+
+    await choose("Unpublish");
+    await confirm("Unpublish");
+
+    expect(alertText()).toContain("Unpublished, but readers may see");
+  });
+
+  it("discards after a confirmation and loads the published text", async () => {
+    const api = fakeApi(published as Partial<Post>);
+    await open(api);
+    type("Title", "Unwanted");
+
+    await choose("Discard changes");
+    expect(screen.getByRole("alertdialog").textContent).toContain(
+      "You cannot undo this.",
+    );
+    await confirm("Discard changes");
+
+    expect(field("Title").value).toBe("As published");
+    expect(closingWarns()).toBe(false);
+    await pass(2_000);
+    expect(alertText()).toBe("");
+  });
+
+  it("deletes after a confirmation and goes back to the list", async () => {
+    const api = fakeApi();
+    await open(api);
+
+    await choose("Delete…");
+    expect(api.deleted).toBe(false);
+    await confirm("Delete");
+
+    expect(api.deleted).toBe(true);
+    expect(replace).toHaveBeenCalledExactlyOnceWith("/admin/posts");
+    expect(refreshPublicContent).not.toHaveBeenCalled();
+  });
 });
