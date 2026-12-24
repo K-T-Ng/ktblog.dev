@@ -694,6 +694,8 @@ describe("PostEditor autosave", () => {
       );
       await open(api);
       expect(screen.getByText("Sign-in expired.")).toBeTruthy();
+      // Not the connection's fault, so nothing says so.
+      expect(screen.getAllByRole("alert")).toHaveLength(1);
 
       signedIn = true;
       fireEvent.click(screen.getByRole("button", { name: "Retry" }));
@@ -703,4 +705,21 @@ describe("PostEditor autosave", () => {
       expect(field("Title").readOnly).toBe(false);
     },
   );
+
+  it("asks for the lock once when both return events arrive together", async () => {
+    const api = fakeApi();
+    api.signedIn = false;
+    await open(api);
+    api.signedIn = true;
+
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+      window.dispatchEvent(new Event("focus"));
+    });
+    await pass(1_000);
+
+    expect(calls(api, `POST ${LOCK}`)).toBe(2);
+    expect(field("Title").readOnly).toBe(false);
+    expect(alertText()).toBe("");
+  });
 });

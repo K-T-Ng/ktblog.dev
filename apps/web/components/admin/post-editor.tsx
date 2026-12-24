@@ -197,11 +197,14 @@ export function PostEditor({ post }: { post: Post }) {
           {saveState()}
         </span>
       </div>
-      <LockBanner
-        state={lock.state}
-        onTakeOver={lock.takeOver}
-        onTryAgain={lock.tryAgain}
-      />
+      {/* With the sign-in expired, that is why the post did not open. */}
+      {lock.signedOut && lock.state === "failed" ? null : (
+        <LockBanner
+          state={lock.state}
+          onTakeOver={lock.takeOver}
+          onTryAgain={lock.tryAgain}
+        />
+      )}
       {lock.signedOut ? (
         <SignInBanner onRetry={() => void autosave.resume()} />
       ) : null}

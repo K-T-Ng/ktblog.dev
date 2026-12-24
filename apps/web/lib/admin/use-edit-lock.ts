@@ -42,6 +42,8 @@ export function useEditLock(
   const lastSave = useRef<((token: string) => Promise<void>) | null>(null);
   // Rises each time the page is left, so that late answers are dropped.
   const visit = useRef(0);
+  // The visit whose request for the lock is under way, if any.
+  const asking = useRef<number | null>(null);
 
   const release = useCallback(
     (held: string) => {
@@ -121,10 +123,14 @@ export function useEditLock(
   );
 
   const enter = useCallback(
-    (takeOver: boolean) =>
+    (takeOver: boolean) => {
+      asking.current = visit.current;
       void acquire(takeOver).then((next) => {
-        if (next) setState(next);
-      }),
+        if (!next) return;
+        asking.current = null;
+        setState(next);
+      });
+    },
     [acquire],
   );
 
@@ -180,6 +186,8 @@ export function useEditLock(
   }, [enter, renew, drop, saveAndDrop]);
 
   const retry = (takeOver: boolean) => {
+    // A second request would find the lock held by this very tab.
+    if (asking.current === visit.current) return;
     setState("acquiring");
     enter(takeOver);
   };
