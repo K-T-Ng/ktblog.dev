@@ -39,6 +39,11 @@ function sectionDepth(node: Element): 2 | 3 | null {
   return null;
 }
 
+// The hidden heading of the footnotes is not a section of the article.
+function isFootnotes(node: Element): boolean {
+  return Boolean(node.properties.dataFootnotes);
+}
+
 // Counts the words a reader reads: all text of the document, code included.
 const collectWords: Plugin<[], Root> = () => (tree, file) => {
   const text = toString(tree).trim();
@@ -51,8 +56,7 @@ const collectWords: Plugin<[], Root> = () => (tree, file) => {
 const collectHeadings: Plugin<[], Root> = () => (tree, file) => {
   const headings: ArticleHeading[] = [];
   visit(tree, "element", (node) => {
-    // The hidden heading of the footnotes is not a section of the article.
-    if (node.properties.dataFootnotes) return SKIP;
+    if (isFootnotes(node)) return SKIP;
     const depth = sectionDepth(node);
     if (depth && typeof node.properties.id === "string") {
       headings.push({ id: node.properties.id, text: toString(node), depth });
@@ -63,7 +67,7 @@ const collectHeadings: Plugin<[], Root> = () => (tree, file) => {
 
 const addHeadingAnchors: Plugin<[], Root> = () => (tree) => {
   visit(tree, "element", (node) => {
-    if (node.properties.dataFootnotes) return SKIP;
+    if (isFootnotes(node)) return SKIP;
     if (!sectionDepth(node) || typeof node.properties.id !== "string") return;
     node.children.push({
       type: "element",
@@ -167,13 +171,13 @@ const wrapTables: Plugin<[], Root> = () => (tree) => {
       tagName: "div",
       properties: {
         className: ["table-scroll"],
-        role: "region",
+        role: "group",
         ariaLabel: "Table",
         tabIndex: 0,
       },
       children: [node],
     };
-    return "skip";
+    return SKIP;
   });
 };
 

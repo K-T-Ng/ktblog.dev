@@ -137,7 +137,7 @@ describe("renderArticle: GitHub Flavored Markdown", { timeout: 20_000 }, () => {
     const { html } = await renderArticle("| a | b |\n| - | - |\n| 1 | 2 |");
 
     expect(html).toMatch(
-      /<div class="table-scroll" role="region" aria-label="Table" tabindex="0">\s*<table>/,
+      /<div class="table-scroll" role="group" aria-label="Table" tabindex="0">\s*<table>/,
     );
     expect(html).toContain("<th>a</th>");
     expect(html).toContain("<td>2</td>");
