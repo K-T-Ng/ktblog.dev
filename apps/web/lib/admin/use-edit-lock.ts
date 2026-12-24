@@ -30,13 +30,20 @@ export async function problemCode(response: Response) {
  */
 export function useEditLock(
   itemId: number,
-  loadCopy: (isStale: () => boolean) => Promise<void>,
+  loadCopy: (
+    isStale: () => boolean,
+    noteSignIn: (response: Response) => void,
+  ) => Promise<void>,
 ) {
   const path = `/api/admin/content/${itemId}/lock` as const;
   const [state, setState] = useState<LockState>("acquiring");
+  const [signedOut, setSignedOut] = useState(false);
   const token = useRef<string | null>(null);
+  const lastSave = useRef<((token: string) => Promise<void>) | null>(null);
   // Rises each time the page is left, so that late answers are dropped.
   const visit = useRef(0);
+  // The visit whose request for the lock is under way, if any.
+  const asking = useRef<number | null>(null);
 
   const release = useCallback(
     (held: string) => {
@@ -56,13 +63,33 @@ export function useEditLock(
     token.current = null;
   }, [release]);
 
+  /** Gives the lock up once the last save, which needs it, is done. */
+  const saveAndDrop = useCallback(() => {
+    const held = token.current;
+    token.current = null;
+    if (!held) return;
+    void Promise.resolve(lastSave.current?.(held)).finally(() => release(held));
+  }, [release]);
+
+  /** Learns from an answer of the API whether the sign-in still holds. */
+  const noteSignIn = useCallback((response: Response) => {
+    // A server error may come from before the sign-in was looked at.
+    if (response.status < 500) setSignedOut(response.status === 401);
+  }, []);
+
   /** Resolves to where that leaves the page, or null when it was left. */
   const acquire = useCallback(
     async (takeOver: boolean): Promise<LockState | null> => {
       const started = visit.current;
       const left = () => visit.current !== started;
-      const request = () =>
-        apiMutation(path, { method: "POST", body: { takeOver } });
+      const request = async () => {
+        const response = await apiMutation(path, {
+          method: "POST",
+          body: { takeOver },
+        });
+        noteSignIn(response);
+        return response;
+      };
       try {
         let response = await request();
         if ((await problemCode(response)) === "edit_lock_held") {
@@ -84,7 +111,7 @@ export function useEditLock(
         }
         token.current = lock.token;
         const isStale = () => left() || token.current !== lock.token;
-        await loadCopy(isStale);
+        await loadCopy(isStale, noteSignIn);
         return isStale() ? null : "editing";
       } catch {
         if (left()) return null;
@@ -92,14 +119,18 @@ export function useEditLock(
         return "failed";
       }
     },
-    [path, loadCopy, release, drop],
+    [path, loadCopy, release, drop, noteSignIn],
   );
 
   const enter = useCallback(
-    (takeOver: boolean) =>
+    (takeOver: boolean) => {
+      asking.current = visit.current;
       void acquire(takeOver).then((next) => {
-        if (next) setState(next);
-      }),
+        if (!next) return;
+        asking.current = null;
+        setState(next);
+      });
+    },
     [acquire],
   );
 
@@ -107,28 +138,35 @@ export function useEditLock(
   const lose = useCallback((held: string) => {
     if (token.current !== held) return;
     token.current = null;
+    // Its request was answered, even if the copy is still loading.
+    asking.current = null;
     setState("lost");
   }, []);
 
+  /** Resolves to whether the API renewed the lock. */
   const renew = useCallback(async () => {
     const held = token.current;
-    if (!held) return;
+    if (!held) return false;
     try {
       const response = await apiMutation(path, {
         method: "PUT",
         headers: lockHeader(held),
       });
+      noteSignIn(response);
       const code = await problemCode(response);
       if (code === "edit_lock_lost" || code === "item_not_found") lose(held);
+      return response.ok;
     } catch {
       // Offline or asleep: the next renewal tries again.
+      return false;
     }
-  }, [path, lose]);
+  }, [path, noteSignIn, lose]);
 
   useEffect(() => {
-    function leave() {
+    // A closing page cannot wait for a save: the browser warns instead.
+    function leave(giveUp: () => void = drop) {
       visit.current += 1;
-      drop();
+      giveUp();
       setState("acquiring");
     }
     // A page restored from the back/forward cache gave its lock up on leaving.
@@ -138,17 +176,20 @@ export function useEditLock(
 
     enter(false);
     const timer = setInterval(renew, RENEW_EVERY_MS);
-    window.addEventListener("pagehide", leave);
+    const onPageHide = () => leave();
+    window.addEventListener("pagehide", onPageHide);
     window.addEventListener("pageshow", comeBack);
     return () => {
       clearInterval(timer);
-      window.removeEventListener("pagehide", leave);
+      window.removeEventListener("pagehide", onPageHide);
       window.removeEventListener("pageshow", comeBack);
-      leave();
+      leave(saveAndDrop);
     };
-  }, [enter, renew, drop]);
+  }, [enter, renew, drop, saveAndDrop]);
 
   const retry = (takeOver: boolean) => {
+    // A second request would find the lock held by this very tab.
+    if (asking.current === visit.current) return;
     setState("acquiring");
     enter(takeOver);
   };
@@ -158,7 +199,16 @@ export function useEditLock(
     /** The token to write with, or null when the lock is not ours. */
     heldToken: useCallback(() => token.current, []),
     lose,
+    renew,
+    signedOut,
+    noteSignIn,
+    /** `save` gets one last turn when the page is closed within the app. */
+    beforeRelease: useCallback((save: (token: string) => Promise<void>) => {
+      lastSave.current = save;
+    }, []),
     takeOver: () => retry(true),
     tryAgain: () => retry(false),
   };
 }
+
+export type EditLock = ReturnType<typeof useEditLock>;
