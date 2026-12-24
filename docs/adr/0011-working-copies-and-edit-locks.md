@@ -11,7 +11,7 @@ The admin writes posts, projects and the About page in the browser, with autosav
 - **Working copy apart from the published version.** Each kind has a working-copy table and a published table. Saving changes only the working copy; publishing copies it to the published table. Unpublishing hides the published row and keeps it, which reserves the slug and the first publish date. Public queries read only the published tables.
 - **One `content_items` row per item** holds what all kinds share, including the revision and the edit lock. Every write to an item is one transaction that first locks this row with `SELECT … FOR UPDATE`, which serialises save, publish, takeover and delete.
 - **The edit lock is a lease in PostgreSQL:** a secret token per browser tab with an expiry, renewed while the editor is open. Another tab can take it over, which makes the old token worthless. An expired lease only lets others acquire it: as long as the token still matches, nobody else has written, so its holder may continue. Expiry uses the database clock, `clock_timestamp()`, because `now()` is the start of a transaction that may have waited for the row lock.
-- **A revision number** grows with each change of the working copy. Saving and publishing must name the current one, as a second guard.
+- **A revision number** grows with each change of the working copy. Saving and publishing must name the current one, as a second guard. The one exception is the retry of a save whose answer was lost: it succeeds when the stored revision is exactly one higher and the content is equal.
 
 Alternatives considered:
 

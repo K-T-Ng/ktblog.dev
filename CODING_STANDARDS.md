@@ -24,7 +24,7 @@ Judgement rules only. Anything a tool can enforce (ktlint/detekt, ESLint/Prettie
 - Every controller method sets an explicit `operationId` with `@Operation(operationId = "listPosts")`; the generated frontend client takes its names from them. `OpenApiContractLintTest` enforces it, along with the allowed verbs (`VERBS` in that file), uniqueness, no trailing digit and one path and method per handler.
 - Services throw domain exceptions that extend `ApiException` (in `exception/`, no web-layer types beyond `HttpStatus`).
 - Only the `@RestControllerAdvice` and, for 401/403 raised inside the security filter chain, `ProblemDetailsSecurityHandlers` turn exceptions into RFC 9457 Problem Details, including a catch-all that hides internal messages; controllers and services never build error responses.
-- Problem Details for a domain error carry a `code` property, a stable `snake_case` name (`edit_lock_lost`). Clients decide by `code`, never by comparing message texts.
+- Problem Details for a domain error carry a `code` property, a stable `snake_case` name (`edit_lock_lost`). For domain errors, clients decide by `code`, never by comparing message texts.
 - No N+1 queries (fetch join or entity graph). List endpoints are paginated.
 - Merged Liquibase changesets are immutable; changes go in new changesets.
 - A database `CHECK` list that mirrors a Kotlin enum is updated by a new changeset in the same PR that adds an enum value.
@@ -38,7 +38,7 @@ Judgement rules only. Anything a tool can enforce (ktlint/detekt, ESLint/Prettie
 ## Frontend
 
 - Server Components by default; `'use client'` only where interaction is needed, as low in the tree as possible.
-- Fetch data on the server. The browser calls same-origin `/api/*` only for user actions (likes, comments, admin edits). The one browser call outside `/api/*` is the admin's article preview, `POST /admin/preview`, a route handler of the web app.
+- Fetch data on the server. The browser calls same-origin `/api/*` only for user actions (likes, comments, admin edits). Outside `/api/*`, the browser calls only the web app: the admin's article preview (`POST /admin/preview`, a route handler) and the cache-expiry server action (ADR 0009).
 - TypeScript strict, no `any`.
 - Server code calls the API through `createApiClient()` (`lib/api/client.ts`); no hand-written `fetch` to `API_INTERNAL_URL` and no `as` casts of response bodies.
 - `lib/` does not import from `components/`; share class names through CSS or a constant.
@@ -57,7 +57,7 @@ Judgement rules only. Anything a tool can enforce (ktlint/detekt, ESLint/Prettie
 
 - Meaningful business operations (e.g. publish article, post comment) get an Observation/span and metrics with consistent names.
 - A write transaction is a `service/` method with both `@ObservedWrite("<name>")` and `@Transactional`, so the observation starts before `BEGIN`, ends after `COMMIT` or `ROLLBACK` and reports the real outcome. Do not also observe it inside the transaction with `observeOperation`, and call it from another bean, because a call within the same class bypasses both annotations. `SignInService` is the one exception.
-- Wrap each read operation in a service method with `observationRegistry.observeOperation("<name>") { ... }` (`service/Observations.kt`); do not call `Observation.createNotStarted` directly or write a per-service helper.
+- Wrap each read, and each other operation without a write transaction, in a service method with `observationRegistry.observeOperation("<name>") { ... }` (`service/Observations.kt`); do not call `Observation.createNotStarted` directly or write a per-service helper.
 - Use `observeTaggedOperation` instead of `observeOperation` when the operation sets low-cardinality key values on its observation (`service/Observations.kt`).
 - Instrumentation is asserted in tests (`TestObservationRegistry` or an in-memory exporter).
 - Propagate W3C trace context end to end; do not add custom propagation formats.
