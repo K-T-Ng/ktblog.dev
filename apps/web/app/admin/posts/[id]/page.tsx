@@ -7,6 +7,7 @@ import { PostStatus } from "@/components/admin/post-status";
 import { PostTableSkeleton } from "@/components/admin/post-table-skeleton";
 import { fetchAdminPost } from "@/lib/api/admin";
 import { requireAdmin } from "@/lib/auth/require-admin";
+import { parseItemId } from "@/lib/item-id";
 
 export const metadata: Metadata = {
   title: "Edit post",
@@ -19,7 +20,8 @@ type Params = PageProps<"/admin/posts/[id]">["params"];
 async function AdminPost({ params }: { params: Params }) {
   const { id } = await params;
   await requireAdmin(`/admin/posts/${encodeURIComponent(id)}`);
-  const post = /^\d+$/.test(id) ? await fetchAdminPost(Number(id)) : null;
+  const itemId = parseItemId(id);
+  const post = itemId === null ? null : await fetchAdminPost(itemId);
   if (!post) notFound();
 
   return (

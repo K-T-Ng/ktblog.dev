@@ -16,7 +16,7 @@ import { PostStatus } from "./post-status";
 // semantics that some browsers drop once `display` changes.
 const row = "max-sm:flex max-sm:flex-col max-sm:gap-1 max-sm:py-3";
 const cell = "max-sm:p-0";
-const dateCell = `${cell} text-muted-foreground font-mono text-xs`;
+const dateCell = `${cell} text-muted-foreground font-mono text-sm`;
 
 function ColumnLabel({ children }: { children: string }) {
   return <span className="sm:hidden">{children} </span>;
