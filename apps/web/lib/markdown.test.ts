@@ -131,3 +131,71 @@ describe("renderArticle", { timeout: 20_000 }, () => {
     });
   });
 });
+
+describe("renderArticle: GitHub Flavored Markdown", { timeout: 20_000 }, () => {
+  it("renders a table inside its own keyboard-scrollable box", async () => {
+    const { html } = await renderArticle("| a | b |\n| - | - |\n| 1 | 2 |");
+
+    expect(html).toMatch(
+      /<div class="table-scroll" role="group" aria-label="Table" tabindex="0">\s*<table>/,
+    );
+    expect(html).toContain("<th>a</th>");
+    expect(html).toContain("<td>2</td>");
+  });
+
+  it("renders strikethrough", async () => {
+    const { html } = await renderArticle("~~gone~~");
+
+    expect(html).toContain("<del>gone</del>");
+  });
+
+  it("turns bare URLs and email addresses into links", async () => {
+    const { html } = await renderArticle(
+      "See https://example.com/a or mail me@example.com",
+    );
+
+    expect(html).toContain('<a href="https://example.com/a">');
+    expect(html).toContain('<a href="mailto:me@example.com">');
+  });
+
+  it("renders task lists as disabled checkboxes that state their status", async () => {
+    const { html } = await renderArticle("- [x] shipped\n- [ ] pending");
+
+    expect(html).toContain(
+      '<input type="checkbox" checked disabled aria-label="Done"> shipped',
+    );
+    expect(html).toContain(
+      '<input type="checkbox" disabled aria-label="Not done"> pending',
+    );
+  });
+
+  describe("footnotes", () => {
+    const markdown = "## Section\n\nClaim.[^1]\n\n[^1]: Source.";
+
+    it("links the reference and the note both ways under a hidden heading", async () => {
+      const { html } = await renderArticle(markdown);
+
+      expect(html).toContain('href="#user-content-fn-1"');
+      expect(html).toContain('href="#user-content-fnref-1"');
+      expect(html).toMatch(/<h2 [^>]*class="sr-only"[^>]*>Footnotes<\/h2>/);
+    });
+
+    it("leaves the footnotes heading out of the table of contents", async () => {
+      const { html, headings } = await renderArticle(markdown);
+
+      expect(headings).toEqual([{ id: "section", text: "Section", depth: 2 }]);
+      expect(html).not.toContain('href="#footnote-label"');
+    });
+  });
+
+  it.each([
+    ["a table cell", "| a |\n| - |\n| <img src=x onerror=alert(1)> |"],
+    ["a footnote", "x[^1]\n\n[^1]: <script>alert(1)</script>"],
+    ["strikethrough", "~~<iframe></iframe>~~"],
+  ])("still drops raw HTML in %s", async (_name, source) => {
+    const { html } = await renderArticle(source);
+
+    expect(html).not.toMatch(/<(script|iframe|img)[\s>]/);
+    expect(html).not.toContain("onerror=");
+  });
+});

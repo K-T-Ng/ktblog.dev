@@ -157,7 +157,8 @@
 }
 
 .prose h2,
-.prose h3 {
+.prose h3,
+.prose [id^="user-content-fn"] {
   scroll-margin-top: 6rem;
 }
 
@@ -317,6 +318,21 @@
 .code-window .line.highlighted {
   background: var(--line-highlight);
   box-shadow: inset 2px 0 0 var(--primary);
+}
+
+/* GFM (spec 3.9) */
+.table-scroll {
+  margin-block: 1.5rem;
+  overflow-x: auto;
+}
+.prose .table-scroll table {
+  margin: 0;
+}
+.prose .task-list-item {
+  list-style-type: none;
+}
+.task-list-item input {
+  accent-color: var(--primary);
 }
 
 /* Heading anchors: shown on hover or keyboard focus */
