@@ -69,10 +69,11 @@ export function PostEditor({ post }: { post: Post }) {
   }, []);
 
   const loadCopy = useCallback(
-    async (isStale: () => boolean) => {
+    async (isStale: () => boolean, noteSignIn: (answer: Response) => void) => {
       const response = await fetch(`/api/admin/posts/${post.id}`, {
         cache: "no-store",
       });
+      noteSignIn(response);
       if (!response.ok) {
         throw new Error(`GET /api/admin/posts answered ${response.status}`);
       }
@@ -102,6 +103,11 @@ export function PostEditor({ post }: { post: Post }) {
     [post.id, update, unconfirmed],
   );
 
+  const nextPayload = useCallback(() => {
+    const { fields, revision } = latest.current;
+    return isDirty(latest.current) ? { revision, ...fields } : null;
+  }, []);
+
   const lock = useEditLock(post.id, loadCopy);
   const editing = lock.state === "editing";
 
@@ -110,10 +116,7 @@ export function PostEditor({ post }: { post: Post }) {
     lock,
     changes: copy.fields,
     dirty: isDirty(copy),
-    next: () => {
-      const { fields, revision } = latest.current;
-      return isDirty(latest.current) ? { revision, ...fields } : null;
-    },
+    next: nextPayload,
     unconfirmed,
     onSaved: (payload, draft) =>
       update((current) => ({

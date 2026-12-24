@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import { Activity } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { components } from "@/lib/api/schema";
@@ -115,8 +116,19 @@ const LOCK = "/api/admin/content/7/lock";
 beforeEach(() => {
   vi.useFakeTimers();
   document.cookie = "XSRF-TOKEN=csrf";
+  vi.spyOn(window, "addEventListener");
 });
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  // A leave warning outlives its editor while text is unsaved; drop it here.
+  for (const [type, listener] of vi.mocked(window.addEventListener).mock
+    .calls) {
+    if (type === "beforeunload") window.removeEventListener(type, listener);
+  }
+});
+
+const closingWarns = () =>
+  !fireEvent(window, new Event("beforeunload", { cancelable: true }));
 
 describe("PostEditor", () => {
   it("takes the lock and then edits the latest saved copy", async () => {
@@ -401,8 +413,6 @@ describe("PostEditor", () => {
 });
 
 describe("PostEditor autosave", () => {
-  const closingWarns = () =>
-    !fireEvent(window, new Event("beforeunload", { cancelable: true }));
   const saveStatus = () =>
     document.querySelector('[aria-live="polite"]')?.textContent;
 
@@ -598,4 +608,99 @@ describe("PostEditor autosave", () => {
     expect(api.post.title).toBe("Two");
     expect(api.holder).toBeNull();
   });
+
+  // Navigating within the app hides the page: effects stop, state is kept.
+  const app = (api: ReturnType<typeof fakeApi>, mode: "visible" | "hidden") => (
+    <Activity mode={mode}>
+      <PostEditor post={api.post} />
+    </Activity>
+  );
+
+  it.each([
+    [
+      "sign-in has expired",
+      (api: ReturnType<typeof fakeApi>) => {
+        api.signedIn = false;
+      },
+    ],
+    [
+      "the lock is lost",
+      (api: ReturnType<typeof fakeApi>) => {
+        api.holder = "other-tab";
+      },
+    ],
+  ])(
+    "still warns about closing after leaving the editor when %s",
+    async (_, breakSaving) => {
+      const api = fakeApi();
+      const view = render(app(api, "visible"));
+      await pass();
+      breakSaving(api);
+      type("Title", "Unsaved");
+      await pass(2_000);
+
+      view.rerender(app(api, "hidden"));
+      await pass();
+
+      expect(closingWarns()).toBe(true);
+    },
+  );
+
+  it("stops warning once the last save of a left editor gets through", async () => {
+    const api = fakeApi();
+    const view = render(app(api, "visible"));
+    await pass();
+    type("Title", "One");
+
+    view.rerender(app(api, "hidden"));
+    await pass();
+
+    expect(api.post.title).toBe("One");
+    expect(closingWarns()).toBe(false);
+    view.rerender(app(api, "visible"));
+    await pass();
+    expect(closingWarns()).toBe(false);
+  });
+
+  it("drops the sign-in banner when signing in again finds the lock taken", async () => {
+    const api = fakeApi();
+    await open(api);
+    api.signedIn = false;
+    type("Title", "Mine");
+    await pass(2_000);
+    api.signedIn = true;
+    api.holder = "other-tab";
+
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await pass();
+
+    expect(screen.queryByText("Sign-in expired.")).toBeNull();
+    expect(alertText()).toContain("Editing continued somewhere else.");
+  });
+
+  it.each([
+    ["taking the lock", "/api/admin/content/7/lock"],
+    ["loading the copy", "/api/admin/posts/7"],
+  ])(
+    "offers to sign in when %s finds the sign-in expired, then opens the post",
+    async (_, expired) => {
+      const api = fakeApi();
+      const answer = api.fetch.getMockImplementation()!;
+      let signedIn = false;
+      api.fetch.mockImplementation(async (url, init) =>
+        url === expired && !signedIn
+          ? new Response(null, { status: 401 })
+          : answer(url, init),
+      );
+      await open(api);
+      expect(screen.getByText("Sign-in expired.")).toBeTruthy();
+
+      signedIn = true;
+      fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+      await pass();
+
+      expect(screen.queryByText("Sign-in expired.")).toBeNull();
+      expect(field("Title").readOnly).toBe(false);
+    },
+  );
 });

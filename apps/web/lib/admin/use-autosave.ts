@@ -1,5 +1,12 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
 
+import { useLeaveWarning } from "./use-leave-warning";
 import { problemCode, lockHeader, type EditLock } from "./use-edit-lock";
 import { apiMutation } from "@/lib/api/mutation";
 import type { components } from "@/lib/api/schema";
@@ -49,7 +56,10 @@ export function useAutosave<Payload>({
   /** What is on screen: a new value restarts the wait before saving. */
   changes: unknown;
   dirty: boolean;
-  /** The payload that saves what is on screen now, or null when it is saved. */
+  /**
+   * The payload that saves what is on screen now, or null when it is saved.
+   * Keeps its identity between renders.
+   */
   next: () => Payload | null;
   unconfirmed: ReturnType<typeof useUnconfirmed<Payload>>;
   onSaved: (payload: Payload, draft: SavedDraft) => void;
@@ -81,7 +91,7 @@ export function useAutosave<Payload>({
         headers: lockHeader(token),
         body: payload,
       });
-      lock.answered(response);
+      lock.noteSignIn(response);
       const code = await problemCode(response);
       if (code === "edit_lock_lost") {
         lock.lose(token);
@@ -160,9 +170,10 @@ export function useAutosave<Payload>({
     return () => clearTimeout(timer);
   }, [active, failure]);
 
-  /** For a sign-in that had expired: saves if it is back. */
+  /** For a sign-in that had expired: opens or saves if it is back. */
   async function resume() {
-    if (await lock.renew()) await flush();
+    if (lock.state === "failed") lock.tryAgain();
+    else if (await lock.renew()) await flush();
   }
 
   const onReturn = useEffectEvent(() => {
@@ -180,14 +191,11 @@ export function useAutosave<Payload>({
     };
   }, [lock.signedOut]);
 
-  const unsaved = dirty || saving || failure !== null;
-
-  useEffect(() => {
-    if (!unsaved) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [unsaved]);
+  const hasUnsaved = useCallback(
+    () => unconfirmed.get() !== null || next() !== null,
+    [unconfirmed, next],
+  );
+  useLeaveWarning(dirty || saving || failure !== null, hasUnsaved);
 
   return {
     saving,
