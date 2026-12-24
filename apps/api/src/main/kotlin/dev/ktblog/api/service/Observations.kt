@@ -16,3 +16,19 @@ fun <T> ObservationRegistry.observeTaggedOperation(
     val observation = Observation.createNotStarted(name, this)
     return observation.observe<T> { operation(observation) }
 }
+
+/** Adds what a write knows about itself to the current observation; only the content kind reaches metrics. */
+fun ObservationRegistry.describeWrite(
+    contentKind: String? = null,
+    itemId: Long? = null,
+    revision: Long? = null,
+    userId: Long? = null,
+) {
+    val observation = currentObservation ?: return
+    contentKind?.let { observation.lowCardinalityKeyValue("content.kind", it) }
+    itemId?.let { observation.highCardinalityKeyValue(ITEM_ID_KEY, it.toString()) }
+    revision?.let { observation.highCardinalityKeyValue("content.revision", it.toString()) }
+    userId?.let { observation.highCardinalityKeyValue("user.id", it.toString()) }
+}
+
+internal const val ITEM_ID_KEY = "content.item_id"

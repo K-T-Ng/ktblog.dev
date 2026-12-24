@@ -1,6 +1,8 @@
 spring:
   config:
-    import: classpath:oauth2-clients.yml
+    import:
+      - classpath:oauth2-clients.yml
+      - classpath:postgres-driver.yml
   application:
     name: ktblog-api
   security:

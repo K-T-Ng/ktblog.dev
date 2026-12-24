@@ -1,0 +1,7 @@
+# PostgreSQL appends row values to error messages ("Key (slug)=(…) already exists"), which would put content into
+# logs and spans.
+spring:
+  datasource:
+    hikari:
+      data-source-properties:
+        logServerErrorDetail: false
