@@ -26,16 +26,21 @@ async function fetchCsrfToken(): Promise<string> {
 type MutationInit = {
   method: "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
+  headers?: Record<string, string>;
+  /** Lets the request finish after the page is gone. */
+  keepalive?: boolean;
 };
 
 function send(path: string, init: MutationInit, token: string) {
-  const headers = new Headers({ [CSRF_HEADER]: token });
+  const headers = new Headers(init.headers);
+  headers.set(CSRF_HEADER, token);
   if (init.body !== undefined) headers.set("Content-Type", "application/json");
   return fetch(path, {
     method: init.method,
     headers,
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
     credentials: "same-origin",
+    keepalive: init.keepalive,
   });
 }
 
