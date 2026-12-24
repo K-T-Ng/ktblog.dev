@@ -49,9 +49,4 @@ class EditLockController(
         @RequestHeader(LOCK_HEADER) token: UUID,
         @Parameter(hidden = true) @AuthenticationPrincipal signedIn: SignedInUser,
     ) = editLockService.release(id, token, signedIn.userId)
-
-    private companion object {
-        /** A header keeps the token out of URLs, and so out of traces. */
-        const val LOCK_HEADER = "X-Edit-Lock"
-    }
 }

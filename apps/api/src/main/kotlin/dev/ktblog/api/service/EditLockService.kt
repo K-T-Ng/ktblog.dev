@@ -29,7 +29,7 @@ class EditLockService(
         observationRegistry.describeWrite(itemId = itemId, userId = userId, lockTakeover = takeOver)
         val item = lockRow(itemId)
         if (!takeOver && !item.isAcquirableAt(contentItemRepository.clockTimestamp())) throw EditLockHeldException()
-        return extend(item, UUID.randomUUID())
+        return lease(item, UUID.randomUUID())
     }
 
     @ObservedWrite("content.lock.renew")
@@ -40,7 +40,7 @@ class EditLockService(
         userId: Long,
     ): EditLockResponse {
         observationRegistry.describeWrite(itemId = itemId, userId = userId)
-        return extend(requireHeld(itemId, token), token)
+        return lease(requireHeld(itemId, token), token)
     }
 
     @ObservedWrite("content.lock.release")
@@ -77,7 +77,8 @@ class EditLockService(
         return item
     }
 
-    private fun extend(
+    /** Gives [token] the lock on [item], whose row the caller has locked, for another lease from now. */
+    fun lease(
         item: ContentItem,
         token: UUID,
     ): EditLockResponse {

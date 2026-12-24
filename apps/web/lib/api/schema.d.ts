@@ -4,6 +4,22 @@
  */
 
 export interface paths {
+    "/api/admin/posts/{id}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updatePostDraft"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/content/{id}/lock": {
         parameters: {
             query?: never;
@@ -30,6 +46,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["deleteSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/posts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listAdminPosts"];
+        put?: never;
+        post: operations["createPost"];
         delete?: never;
         options?: never;
         head?: never;
@@ -132,15 +164,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/posts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAdminPost"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        SavePostDraftRequest: {
+            /** Format: int64 */
+            revision: number;
+            title: string;
+            slug: string;
+            summary: string;
+            body: string;
+        };
+        SavedDraftResponse: {
+            /** Format: int64 */
+            revision: number;
+            /** @enum {string} */
+            status: "draft" | "published" | "published_with_changes";
+        };
         EditLockResponse: {
             /** Format: uuid */
             token: string;
             /** Format: date-time */
             expiresAt: string;
+        };
+        CreatedPostResponse: {
+            /** Format: int64 */
+            id: number;
         };
         CreateEditLockRequest: {
             takeOver: boolean;
@@ -209,6 +275,49 @@ export interface components {
             headerName: string;
             token: string;
         };
+        AdminPostPage: {
+            items: components["schemas"]["AdminPostSummaryResponse"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalItems: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
+        AdminPostSummaryResponse: {
+            /** Format: int64 */
+            id: number;
+            title: string;
+            /** @enum {string} */
+            status: "draft" | "published" | "published_with_changes";
+            /** Format: date-time */
+            publishedAt?: string | null;
+            /** Format: date-time */
+            updatedAt?: string | null;
+            /** Format: date-time */
+            changedAt: string;
+        };
+        AdminPostResponse: {
+            /** Format: int64 */
+            id: number;
+            title: string;
+            slug: string;
+            summary: string;
+            body: string;
+            /** Format: int64 */
+            revision: number;
+            /** @enum {string} */
+            status: "draft" | "published" | "published_with_changes";
+            slugFixed: boolean;
+            /** Format: date-time */
+            publishedAt?: string | null;
+            /** Format: date-time */
+            updatedAt?: string | null;
+            /** Format: date-time */
+            changedAt: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -218,6 +327,34 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    updatePostDraft: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Edit-Lock": string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavePostDraftRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedDraftResponse"];
+                };
+            };
+        };
+    };
     updateEditLock: {
         parameters: {
             query?: never;
@@ -305,6 +442,49 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    listAdminPosts: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminPostPage"];
+                };
+            };
+        };
+    };
+    createPost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedPostResponse"];
+                };
             };
         };
     };
@@ -432,6 +612,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CsrfTokenResponse"];
+                };
+            };
+        };
+    };
+    getAdminPost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminPostResponse"];
                 };
             };
         };
