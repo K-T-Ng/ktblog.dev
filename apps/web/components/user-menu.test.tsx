@@ -115,6 +115,22 @@ describe("UserMenu sign out", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  it("links the admin, and only the admin, to the admin area", async () => {
+    const actor = userEvent.setup();
+    const trigger = { name: "Account menu for Ada Lovelace" };
+    const { unmount } = render(<UserMenu user={{ ...user, admin: true }} />);
+    await actor.click(screen.getByRole("button", trigger));
+
+    const link = await screen.findByRole("menuitem", { name: "Admin" });
+    expect(link.getAttribute("href")).toBe("/admin");
+
+    unmount();
+    render(<UserMenu user={user} />);
+    await actor.click(screen.getByRole("button", trigger));
+    await screen.findByRole("menuitem", { name: "Sign out" });
+    expect(screen.queryByRole("menuitem", { name: "Admin" })).toBeNull();
+  });
+
   it("clears the failure when a retry succeeds", async () => {
     mutation
       .mockResolvedValueOnce(new Response(null, { status: 500 }))

@@ -1,0 +1,65 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("next/headers", () => ({
+  cookies: async () => ({ toString: () => "SESSION=abc" }),
+}));
+
+import { fetchAdminPost, fetchAdminPostPage } from "./admin";
+
+describe("admin api", () => {
+  beforeEach(() => {
+    vi.stubEnv("API_INTERNAL_URL", "http://api.test:8080");
+    vi.stubEnv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://otel.test:4318");
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it("reads a page of posts as the signed-in user, never cached", async () => {
+    const page = { items: [], page: 1, size: 10, totalItems: 0, totalPages: 0 };
+    const fetchMock = vi.fn().mockResolvedValue(Response.json(page));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(fetchAdminPostPage(1)).resolves.toEqual(page);
+    const request: Request = fetchMock.mock.calls[0][0];
+    expect(request.url).toBe("http://api.test:8080/api/admin/posts?page=1");
+    expect(request.headers.get("cookie")).toBe("SESSION=abc");
+    expect(request.cache).toBe("no-store");
+  });
+
+  it("throws when the list request fails", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response("boom", { status: 500 })),
+    );
+
+    await expect(fetchAdminPostPage(0)).rejects.toThrow("answered 500");
+  });
+
+  it("reads one working copy", async () => {
+    const post = { id: 7, title: "", status: "draft" };
+    const fetchMock = vi.fn().mockResolvedValue(Response.json(post));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(fetchAdminPost(7)).resolves.toEqual(post);
+    const request: Request = fetchMock.mock.calls[0][0];
+    expect(request.url).toBe("http://api.test:8080/api/admin/posts/7");
+    expect(request.headers.get("cookie")).toBe("SESSION=abc");
+    expect(request.cache).toBe("no-store");
+  });
+
+  it("returns null for an unknown post and throws on other failures", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce(new Response("{}", { status: 404 }))
+        .mockResolvedValueOnce(new Response("boom", { status: 500 })),
+    );
+
+    await expect(fetchAdminPost(7)).resolves.toBeNull();
+    await expect(fetchAdminPost(7)).rejects.toThrow("answered 500");
+  });
+});
