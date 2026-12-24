@@ -18,7 +18,9 @@ class ProblemDetailsAdvice : ResponseEntityExceptionHandler() {
 
     @ExceptionHandler(ApiException::class)
     fun handleApiException(exception: ApiException): ProblemDetail =
-        ProblemDetail.forStatusAndDetail(exception.status, exception.message)
+        ProblemDetail.forStatusAndDetail(exception.status, exception.message).apply {
+            exception.code?.let { setProperty("code", it) }
+        }
 
     @ExceptionHandler(Exception::class)
     fun handleUnexpected(exception: Exception): ProblemDetail {

@@ -6,4 +6,6 @@ import org.springframework.http.HttpStatus
 abstract class ApiException(
     val status: HttpStatus,
     message: String,
+    /** A stable `snake_case` name that clients decide by. */
+    val code: String? = null,
 ) : RuntimeException(message)

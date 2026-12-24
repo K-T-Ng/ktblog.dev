@@ -5,6 +5,75 @@ info:
 servers:
 - url: /
 paths:
+  /api/admin/content/{id}/lock:
+    put:
+      tags:
+      - edit-lock-controller
+      operationId: updateEditLock
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: X-Edit-Lock
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EditLockResponse"
+    post:
+      tags:
+      - edit-lock-controller
+      operationId: createEditLock
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateEditLockRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EditLockResponse"
+    delete:
+      tags:
+      - edit-lock-controller
+      operationId: deleteEditLock
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: X-Edit-Lock
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
   /api/auth/logout:
     post:
       tags:
@@ -131,6 +200,25 @@ paths:
                 $ref: "#/components/schemas/CsrfTokenResponse"
 components:
   schemas:
+    EditLockResponse:
+      type: object
+      properties:
+        token:
+          type: string
+          format: uuid
+        expiresAt:
+          type: string
+          format: date-time
+      required:
+      - expiresAt
+      - token
+    CreateEditLockRequest:
+      type: object
+      properties:
+        takeOver:
+          type: boolean
+      required:
+      - takeOver
     ProjectPage:
       type: object
       properties:
