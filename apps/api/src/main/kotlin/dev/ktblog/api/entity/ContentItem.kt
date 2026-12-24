@@ -1,0 +1,49 @@
+package dev.ktblog.api.entity
+
+import dev.ktblog.api.domain.ContentKind
+import jakarta.persistence.Column
+import jakarta.persistence.Convert
+import jakarta.persistence.Entity
+import jakarta.persistence.GeneratedValue
+import jakarta.persistence.GenerationType
+import jakarta.persistence.Id
+import jakarta.persistence.Table
+import java.time.Instant
+import java.util.UUID
+
+/** What all kinds of content share. The edit lock is a lease on it (ADR 0011). */
+@Entity
+@Table(name = "content_items")
+class ContentItem(
+    @Convert(converter = ContentKindConverter::class)
+    @Column(nullable = false)
+    val kind: ContentKind,
+) {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    val id: Long? = null
+
+    @Column(name = "lock_token")
+    private var lockToken: UUID? = null
+
+    @Column(name = "lock_expires_at")
+    private var lockExpiresAt: Instant? = null
+
+    /** An expired lock is still held by its token; it only means that others may acquire it. */
+    fun isHeldBy(token: UUID): Boolean = lockToken == token
+
+    fun isAcquirableAt(time: Instant): Boolean = lockExpiresAt?.isAfter(time) != true
+
+    fun lock(
+        token: UUID,
+        expiresAt: Instant,
+    ) {
+        lockToken = token
+        lockExpiresAt = expiresAt
+    }
+
+    fun unlock() {
+        lockToken = null
+        lockExpiresAt = null
+    }
+}

@@ -17,15 +17,17 @@ fun <T> ObservationRegistry.observeTaggedOperation(
     return observation.observe<T> { operation(observation) }
 }
 
-/** Adds what a write knows about itself to the current observation; only the content kind reaches metrics. */
+/** Adds what a write knows about itself to the current observation; only kind and takeover reach metrics. */
 fun ObservationRegistry.describeWrite(
     contentKind: String? = null,
     itemId: Long? = null,
     revision: Long? = null,
     userId: Long? = null,
+    lockTakeover: Boolean? = null,
 ) {
     val observation = currentObservation ?: return
     contentKind?.let { observation.lowCardinalityKeyValue("content.kind", it) }
+    lockTakeover?.let { observation.lowCardinalityKeyValue("lock.takeover", it.toString()) }
     itemId?.let { observation.highCardinalityKeyValue(ITEM_ID_KEY, it.toString()) }
     revision?.let { observation.highCardinalityKeyValue("content.revision", it.toString()) }
     userId?.let { observation.highCardinalityKeyValue("user.id", it.toString()) }
