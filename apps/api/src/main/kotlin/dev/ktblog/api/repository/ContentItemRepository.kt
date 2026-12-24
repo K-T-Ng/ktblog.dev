@@ -11,7 +11,10 @@ interface ContentItemRepository : JpaRepository<ContentItem, Long> {
     @Query("SELECT * FROM content_items WHERE id = :id FOR UPDATE", nativeQuery = true)
     fun findForUpdate(id: Long): ContentItem?
 
-    /** Lets one creation of a project at a time read the last position and take the next; reads go on. */
+    /**
+     * Lets one creation of a project at a time read the last position and take the next. Until it commits, every
+     * other write to `content_items` waits too, post saves and lock renewals included; reads go on.
+     */
     @Modifying
     @Query("LOCK TABLE content_items IN SHARE ROW EXCLUSIVE MODE", nativeQuery = true)
     fun lockProjectOrder()

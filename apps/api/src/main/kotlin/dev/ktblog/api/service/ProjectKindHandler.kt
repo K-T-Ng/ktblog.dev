@@ -9,11 +9,7 @@ import dev.ktblog.api.repository.ProjectDraftRepository
 import dev.ktblog.api.repository.ProjectRepository
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Component
-import java.net.URI
-import java.net.URISyntaxException
 import java.time.Instant
-
-private val WEB_SCHEMES = setOf("http", "https")
 
 @Component
 class ProjectKindHandler(
@@ -64,16 +60,6 @@ class ProjectKindHandler(
         published(itemId).hide()
         return NO_DATES
     }
-
-    // The raw authority, because `URI.host` is null for host names beyond ASCII.
-    private fun isWebUrl(link: String): Boolean =
-        try {
-            val uri = URI(link)
-            val authority = uri.rawAuthority.orEmpty()
-            uri.scheme?.lowercase() in WEB_SCHEMES && authority.isNotEmpty() && !authority.startsWith(":")
-        } catch (_: URISyntaxException) {
-            false
-        }
 
     private fun draft(itemId: Long): ProjectDraft =
         projectDraftRepository.findByIdOrNull(itemId) ?: throw ContentItemNotFoundException(itemId)

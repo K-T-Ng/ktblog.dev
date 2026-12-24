@@ -1,12 +1,15 @@
 package dev.ktblog.api.controller
 
 import com.jayway.jsonpath.JsonPath
+import io.opentelemetry.api.common.AttributeKey
+import io.opentelemetry.sdk.trace.data.SpanData
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.context.annotation.Import
 import org.springframework.http.HttpMethod
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.simple.JdbcClient
@@ -22,6 +25,7 @@ import java.util.concurrent.TimeUnit
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@Import(InMemorySpans::class)
 class AdminProjectControllerTest(
     @Autowired private val mvc: MockMvcTester,
     @Autowired private val jdbc: JdbcClient,
@@ -216,6 +220,15 @@ class AdminProjectControllerTest(
                 "https://exa mple.com",
                 " https://example.com",
                 "",
+                "https://@",
+                "https://user@",
+                "https://user@:80",
+                "https://%20",
+                "https://example.com:abc",
+                "https://example.com:99999",
+                "https://example.com:65536",
+                "https://999.999.999.999",
+                "https://[fe80::1%25eth0]",
             )
 
         bad.forEach { link ->
@@ -230,7 +243,15 @@ class AdminProjectControllerTest(
         }
         assertThat(publicList()).bodyJson().extractingPath("$.totalItems").isEqualTo(0)
 
-        project.save(Draft(links = listOf("http://localhost:8080/a?b=c#d", "HTTPS://例え.jp/ü")))
+        val good =
+            listOf(
+                "http://localhost:8080/a?b=c#d",
+                "HTTPS://例え.jp/ü",
+                "https://user:secret@my_host.example.com:65535",
+                "http://127.0.0.1",
+                "http://[::1]:3000/",
+            )
+        project.save(Draft(links = good))
         assertThat(project.publish()).hasStatusOk()
     }
 
@@ -253,6 +274,42 @@ class AdminProjectControllerTest(
         assertThat(project.delete()).hasStatus(204)
         assertProblem(project.read(), 404, "item_not_found")
     }
+
+    @Test
+    fun `listing and reading projects are observed`() {
+        val project = newProject()
+        InMemorySpans.exporter.reset()
+
+        mvc.send(HttpMethod.GET, "/api/admin/projects")
+        project.read()
+
+        assertThat(InMemorySpans.exporter.finishedSpanItems.map { it.name })
+            .containsOnlyOnce("projects.admin.list", "projects.admin.get")
+    }
+
+    @Test
+    fun `creating and saving are observed without any content`() {
+        InMemorySpans.exporter.reset()
+
+        val project = newProject()
+        project.save(Draft(name = "secret-name", description = "secret-description"))
+        project.save(Draft(name = "secret-other"), revision = 0)
+
+        val spans = InMemorySpans.exporter.finishedSpanItems.toList()
+        val created = spans.single { it.name == "content.create" }
+        val saves = spans.filter { it.name == "content.save" }
+        assertThat(saves.map { it.attribute("outcome") }).containsExactly("committed", "conflict")
+        assertThat(created.attribute("outcome")).isEqualTo("committed")
+        listOf(created, saves.first()).forEach {
+            assertThat(it.attribute("content.kind")).isEqualTo("project")
+            assertThat(it.attribute("content.item_id")).isEqualTo(project.id.toString())
+            assertThat(it.attribute("user.id")).isEqualTo("99")
+        }
+        assertThat(saves.first().attribute("content.revision")).isEqualTo("1")
+        assertThat(spans.toString()).doesNotContain("secret-", project.token)
+    }
+
+    private fun SpanData.attribute(key: String) = attributes.get(AttributeKey.stringKey(key))
 
     @Test
     fun `a reader gets 403 and a signed out visitor 401`() {
