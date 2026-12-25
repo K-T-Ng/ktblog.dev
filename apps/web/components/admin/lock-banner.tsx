@@ -2,7 +2,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import type { LockState } from "@/lib/admin/use-edit-lock";
 
-const messages = {
+const messagesAbout = (noun: string) => ({
   held_elsewhere: {
     title: "This is being edited in another tab or device.",
     text: "You can read it here. Taking over makes the other tab read-only.",
@@ -14,23 +14,25 @@ const messages = {
     action: "Take over",
   },
   failed: {
-    title: "Could not open this post for editing.",
+    title: `Could not open this ${noun} for editing.`,
     text: "Check the connection and try again.",
     action: "Try again",
   },
-};
+});
 
 export function LockBanner({
+  noun,
   state,
   onTakeOver,
   onTryAgain,
 }: {
+  noun: string;
   state: LockState;
   onTakeOver: () => void;
   onTryAgain: () => void;
 }) {
   if (state === "acquiring" || state === "editing") return null;
-  const { title, text, action } = messages[state];
+  const { title, text, action } = messagesAbout(noun)[state];
   return (
     <Alert className="mb-4">
       <AlertTitle>{title}</AlertTitle>
