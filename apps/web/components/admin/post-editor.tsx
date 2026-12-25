@@ -69,7 +69,11 @@ export function PostEditor({ post }: { post: Post }) {
       : null;
 
   return (
-    <ContentEditorFrame editor={editor} title={fields.title}>
+    <ContentEditorFrame
+      editor={editor}
+      title={fields.title}
+      howToKeepText="Before you take over, keep any unsaved text: the copy button of the editor takes all the Markdown."
+    >
       <div className="grid gap-4 md:grid-cols-2">
         <div className="space-y-1">
           <Label htmlFor="post-title">Title</Label>
