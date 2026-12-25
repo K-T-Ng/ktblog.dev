@@ -23,6 +23,8 @@ const POST: ContentType<Post, Fields, Slug> = {
   noun: "post",
   list: { href: "/admin/posts", label: "Posts" },
   refreshes: "posts",
+  unpublishWarning:
+    "Readers get a 404 page at once. The slug and your text are kept.",
   url: (id) => `/api/admin/posts/${id}`,
   fieldsOf: ({ title, slug, summary, body }) => ({
     title,

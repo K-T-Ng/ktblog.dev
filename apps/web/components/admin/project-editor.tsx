@@ -9,8 +9,8 @@ import {
   useContentEditor,
 } from "@/lib/admin/use-content-editor";
 import type { components } from "@/lib/api/schema";
-import { ContentEditorFrame } from "./content-editor-frame";
-import { LinkFields } from "./link-fields";
+import { ContentEditorFrame, FieldError } from "./content-editor-frame";
+import { isStored, LinkFields } from "./link-fields";
 import { TagInput } from "./tag-input";
 
 type Project = components["schemas"]["AdminProjectResponse"];
@@ -25,6 +25,8 @@ const PROJECT: ContentType<Project, Fields, LinkRows> = {
   noun: "project",
   list: { href: "/admin/projects", label: "Projects" },
   refreshes: "projects",
+  unpublishWarning:
+    "It leaves the public projects page at once. Your text is kept.",
   url: (id) => `/api/admin/projects/${id}`,
   fieldsOf: ({ name, summary, description, techTags, links }) => ({
     name,
@@ -38,8 +40,12 @@ const PROJECT: ContentType<Project, Fields, LinkRows> = {
     const next = { ...fields, [name]: value };
     if (name !== "links") return { fields: next, extra, changed: [name] };
     const linkRows = value as string[];
-    next.links = linkRows.filter((link) => link.trim() !== "");
-    return { fields: next, extra: { linkRows }, changed: [name] };
+    next.links = linkRows.filter(isStored);
+    // Only the places that now hold another link lose their publish error.
+    const changed = fields.links.flatMap((link, index) =>
+      link === next.links[index] ? [] : [`links[${index}]` as const],
+    );
+    return { fields: next, extra: { linkRows }, changed };
   },
   merge: (draft) => draft,
   published: (extra) => extra,
@@ -47,13 +53,16 @@ const PROJECT: ContentType<Project, Fields, LinkRows> = {
 
 export function ProjectEditor({ project }: { project: Project }) {
   const editor = useContentEditor(PROJECT, project);
-  const { fields, extra, writable, fieldProps } = editor;
+  const { fields, extra, writable, publication, errorId, fieldProps } = editor;
+
+  const fieldError = (name: "name" | "summary" | "description") => (
+    <FieldError id={errorId(name)} message={publication.errors[name]} />
+  );
 
   return (
     <ContentEditorFrame
       editor={editor}
       title={fields.name}
-      publishable={false}
       howToKeepText="Before you take over, copy any unsaved text from the fields."
     >
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_24rem]">
@@ -61,18 +70,25 @@ export function ProjectEditor({ project }: { project: Project }) {
           <div className="space-y-1">
             <Label htmlFor="project-name">Name</Label>
             <Input {...fieldProps("name")} maxLength={200} />
+            {fieldError("name")}
           </div>
           <div className="space-y-1">
             <Label htmlFor="project-summary">Summary</Label>
             <Textarea {...fieldProps("summary")} maxLength={500} />
+            {fieldError("summary")}
           </div>
           <div className="space-y-1">
             <Label htmlFor="project-description">Description</Label>
             <Textarea
               {...fieldProps("description")}
               maxLength={2_000}
-              aria-describedby="project-description-hint"
+              aria-describedby={
+                publication.errors.description
+                  ? `${errorId("description")} project-description-hint`
+                  : "project-description-hint"
+              }
             />
+            {fieldError("description")}
             <p
               id="project-description-hint"
               className="text-muted-foreground text-xs"
@@ -88,6 +104,7 @@ export function ProjectEditor({ project }: { project: Project }) {
           <LinkFields
             links={extra.linkRows}
             readOnly={!writable}
+            errors={publication.errors}
             onChange={(links) => editor.change("links", links)}
           />
         </div>

@@ -21,6 +21,7 @@ const ABOUT: ContentType<About, Fields, null> = {
   noun: "page",
   list: { href: "/admin/posts", label: "Posts" },
   refreshes: "about",
+  unpublishWarning: "",
   url: () => "/api/admin/about",
   fieldsOf: ({ introduction, stack }) => ({ introduction, stack }),
   extraOf: () => null,
