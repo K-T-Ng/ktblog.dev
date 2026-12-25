@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { EmptyState } from "@/components/empty-state";
-import { ProjectCard } from "@/components/project-card";
+import { ProjectGrid } from "@/components/project-grid";
 import { ProjectGridSkeleton } from "@/components/project-grid-skeleton";
 import { fetchProjects } from "@/lib/api/projects";
 
@@ -22,15 +22,7 @@ async function ProjectList() {
     );
   }
 
-  return (
-    <ul className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
-      {projects.map((project) => (
-        <li key={project.name}>
-          <ProjectCard project={project} />
-        </li>
-      ))}
-    </ul>
-  );
+  return <ProjectGrid projects={projects} className="mt-6" />;
 }
 
 export default function ProjectsPage() {

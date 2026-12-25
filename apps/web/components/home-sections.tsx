@@ -5,7 +5,7 @@ import { fetchPostPage } from "@/lib/api/posts";
 import { fetchProjects } from "@/lib/api/projects";
 import { EmptyState } from "./empty-state";
 import { PostListItem } from "./post-list-item";
-import { ProjectCard } from "./project-card";
+import { ProjectGrid } from "./project-grid";
 
 const LATEST_POST_COUNT = 5;
 const FEATURED_PROJECT_COUNT = 3;
@@ -64,13 +64,7 @@ export async function FeaturedProjects() {
       {projects.length === 0 ? (
         <EmptyState>No projects yet. Something is brewing at 2 a.m.</EmptyState>
       ) : (
-        <ul className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
-          {projects.map((project) => (
-            <li key={project.name}>
-              <ProjectCard project={project} />
-            </li>
-          ))}
-        </ul>
+        <ProjectGrid projects={projects} className="mt-4" />
       )}
     </HomeSection>
   );

@@ -1,3 +1,4 @@
+import { render, screen } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
@@ -24,6 +25,7 @@ vi.mock("@/lib/api/projects", () => ({
 }));
 
 import { fetchPostPage } from "@/lib/api/posts";
+import { fetchProjects } from "@/lib/api/projects";
 import { LatestPosts, FeaturedProjects } from "./home-sections";
 
 describe("home sections", () => {
@@ -41,5 +43,18 @@ describe("home sections", () => {
     expect(html).toContain("Projects");
     expect(html).toContain('href="/projects"');
     expect(html).toContain("No projects yet");
+  });
+
+  it("shows two projects that share a name once each", async () => {
+    const project = { name: "Twin", description: "d", techTags: [], links: [] };
+    vi.mocked(fetchProjects).mockResolvedValueOnce([
+      { ...project, summary: "First twin" },
+      { ...project, summary: "Second twin" },
+    ]);
+
+    render(await FeaturedProjects());
+
+    expect(screen.getAllByText("First twin")).toHaveLength(1);
+    expect(screen.getAllByText("Second twin")).toHaveLength(1);
   });
 });
