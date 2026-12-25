@@ -1,8 +1,13 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
+import { Suspense } from "react";
+import { AboutSkeleton } from "@/components/about-skeleton";
+import { ArticleBody } from "@/components/article-body";
 import { GithubIcon, InstagramIcon } from "@/components/brand-icons";
-import { Badge } from "@/components/ui/badge";
+import { StackWindow } from "@/components/stack-window";
 import { buttonVariants } from "@/components/ui/button";
-import { WindowFrame } from "@/components/window-frame";
+import { fetchAbout } from "@/lib/api/about";
+import { renderCachedArticle } from "@/lib/render-cached-article";
 import { site } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -11,11 +16,21 @@ export const metadata: Metadata = {
   openGraph: { title: "About", description: "About K-T-Ng and this blog." },
 };
 
-const STACK = [
-  { name: "backend", items: ["Kotlin", "Spring Boot", "PostgreSQL"] },
-  { name: "frontend", items: ["Next.js", "TypeScript", "Tailwind CSS"] },
-  { name: "ops", items: ["OpenTelemetry", "Docker", "Caddy"] },
-] as const;
+async function AboutContent() {
+  await connection();
+  const { introduction, stack } = await fetchAbout();
+  const { html } = await renderCachedArticle(introduction);
+
+  return (
+    <>
+      <ArticleBody
+        html={html}
+        className="prose-p:my-4 mt-6 max-w-none leading-6"
+      />
+      <StackWindow stack={stack} />
+    </>
+  );
+}
 
 const LINKS = [
   { label: "GitHub", href: site.social.github, Icon: GithubIcon },
@@ -29,31 +44,9 @@ export default function AboutPage() {
       <h1 className="font-heading text-4xl font-extrabold tracking-tight sm:text-5xl">
         About
       </h1>
-      <p className="mt-6">
-        Hi, I&apos;m K-T-Ng, a backend engineer who writes about software and
-        builds side projects. This blog is one of them.
-      </p>
-      <p className="mt-4">
-        This is placeholder copy; the real content will come later.
-      </p>
-      <WindowFrame title="stack.txt" className="mt-8">
-        <dl className="grid gap-x-6 gap-y-3 p-4 sm:grid-cols-[auto_1fr]">
-          {STACK.map(({ name, items }) => (
-            <div key={name} className="contents">
-              <dt className="text-muted-foreground font-mono text-sm">
-                {name}
-              </dt>
-              <dd className="flex flex-wrap gap-2">
-                {items.map((item) => (
-                  <Badge key={item} variant="secondary">
-                    {item}
-                  </Badge>
-                ))}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </WindowFrame>
+      <Suspense fallback={<AboutSkeleton />}>
+        <AboutContent />
+      </Suspense>
       <h2 className="font-heading mt-10 text-2xl font-bold tracking-tight">
         Say hi
       </h2>

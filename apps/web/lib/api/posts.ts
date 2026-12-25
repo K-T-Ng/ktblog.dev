@@ -6,7 +6,7 @@ export type PostPage = components["schemas"]["PostPage"];
 export type Post = components["schemas"]["PostResponse"];
 export type PostSummary = components["schemas"]["PostSummaryResponse"];
 
-export const POST_REVALIDATE_SECONDS = 300;
+const POST_REVALIDATE_SECONDS = 300;
 
 export async function fetchPostPage(
   page: number,
