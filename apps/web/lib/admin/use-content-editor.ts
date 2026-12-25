@@ -20,9 +20,9 @@ type Stored = Pick<
 >;
 export type Confirmed = "discard" | "unpublish" | "delete";
 
-/** A field, or one entry of a list field, as a publish error names it. */
+/** A field, or a place in a list field, as a publish error names it. */
 type ErrorField<Name extends PropertyKey> =
-  Name | `${Name & string}[${number}]`;
+  Name | `${Name & string}[${number}]${string}`;
 
 /** The text on screen, and what a kind keeps track of beside it. */
 type Draft<Fields, Extra> = { fields: Fields; extra: Extra };
@@ -35,11 +35,14 @@ export type ContentType<
 > = {
   /** For element ids and messages, such as "post". */
   noun: string;
-  /** The admin list the editor belongs to. */
-  list: { href: "/admin/posts" | "/admin/projects"; label: string };
+  /** The admin list the editor belongs to; About, a single page, has none. */
+  list?: { href: "/admin/posts" | "/admin/projects"; label: string };
   refreshes: Parameters<typeof refreshPublicContent>[0];
-  /** What the confirmation says that unpublishing does to readers. */
-  unpublishWarning: string;
+  /**
+   * What the confirmation says that unpublishing does to readers. Left out for
+   * an item that is always public: it cannot be unpublished or deleted.
+   */
+  unpublishWarning?: string;
   /** Where the working copy is read; it is saved to `/draft` below it. */
   url: (id: number) => `/api/${string}`;
   /**
@@ -251,7 +254,7 @@ export function useContentEditor<
       saved: type.fieldsOf(current.fields),
     }));
     await autosave.flush();
-    router.replace(type.list.href);
+    if (type.list) router.replace(type.list.href);
   }
 
   function publish() {

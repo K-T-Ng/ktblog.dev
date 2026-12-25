@@ -17,16 +17,26 @@ type Tab = keyof typeof TABS;
  */
 export function MarkdownField({
   error,
+  refusedBelow,
+  fields,
+  previewExtra,
   ...props
 }: Omit<React.ComponentProps<typeof MarkdownEditor>, "errorId"> & {
   error?: string;
+  /** A publish error among `fields`. */
+  refusedBelow?: string;
+  /** More fields of the same item, written under the Markdown. */
+  fields?: React.ReactNode;
+  /** What they look like, shown under the preview. */
+  previewExtra?: React.ReactNode;
 }) {
   const [tab, setTab] = useState<Tab>("write");
-  const [seen, setSeen] = useState(error);
-  // A refused text is shown, also when the preview was open.
-  if (error !== seen) {
-    setSeen(error);
-    if (error) setTab("write");
+  const refused = error ?? refusedBelow;
+  const [seen, setSeen] = useState(refused);
+  // A refused field is shown, also when the preview was open.
+  if (refused !== seen) {
+    setSeen(refused);
+    if (refused) setTab("write");
   }
   const errorId = error ? `${props.id}-error` : undefined;
   const panel = (of: Tab) => ({
@@ -57,9 +67,11 @@ export function MarkdownField({
               {error}
             </p>
           ) : null}
+          {fields}
         </div>
         <div {...panel("preview")}>
           <ArticlePreview markdown={props.value} />
+          {previewExtra}
         </div>
       </div>
     </div>

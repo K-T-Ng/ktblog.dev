@@ -69,3 +69,14 @@ export async function fetchAdminProject(id: number) {
   }
   return data;
 }
+
+export async function fetchAdminAbout() {
+  const { data, response } = await createApiClient().GET(
+    "/api/admin/about",
+    await asSignedInUser(),
+  );
+  if (!data) {
+    throw new Error(`GET /api/admin/about answered ${response.status}`);
+  }
+  return data;
+}

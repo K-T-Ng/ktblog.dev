@@ -57,12 +57,18 @@ export function ContentEditorFrame({
     <>
       <h1 className="sr-only">{title || "Untitled"}</h1>
       <div className="bg-background sticky top-[93px] z-20 -mx-4 mb-4 flex flex-wrap items-center gap-3 border-b px-4 py-3 sm:top-16">
-        <Link
-          href={list.href}
-          className="text-muted-foreground hover:text-foreground font-mono text-sm"
-        >
-          ← {list.label}
-        </Link>
+        {list ? (
+          <Link
+            href={list.href}
+            className="text-muted-foreground hover:text-foreground font-mono text-sm"
+          >
+            ← {list.label}
+          </Link>
+        ) : (
+          <span className="text-muted-foreground font-mono text-sm">
+            ~/admin/{noun}
+          </span>
+        )}
         <PostStatus status={status} />
         <span
           aria-live="polite"

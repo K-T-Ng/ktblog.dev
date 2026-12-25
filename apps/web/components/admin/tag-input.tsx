@@ -7,16 +7,32 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { readOnlyStyle } from "@/lib/admin/use-content-editor";
 import { useLeaveWarning } from "@/lib/admin/use-leave-warning";
+import { FieldError } from "./content-editor-frame";
 
 const MAX_TAGS = 20;
 const MAX_TAG_LENGTH = 50;
 
-/** The tech tags of a project: added with Enter, or on leaving the field. */
+/**
+ * A short list of words, such as the tech tags of a project: added with Enter,
+ * or on leaving the field.
+ */
 export function TagInput({
+  id,
+  label,
+  listLabel,
+  noun,
+  error,
   tags,
   readOnly,
   onChange,
 }: {
+  id: string;
+  label: string;
+  listLabel: string;
+  /** What the hint calls the entries, such as "tags". */
+  noun: string;
+  /** Why publishing was refused for the list. */
+  error?: string;
   tags: string[];
   readOnly: boolean;
   onChange: (tags: string[]) => void;
@@ -50,9 +66,9 @@ export function TagInput({
 
   return (
     <div className="space-y-1">
-      <Label htmlFor="project-tag">Add tech tag</Label>
+      <Label htmlFor={id}>{label}</Label>
       {tags.length > 0 ? (
-        <ul aria-label="Tech tags" className="flex flex-wrap gap-2">
+        <ul aria-label={listLabel} className="flex flex-wrap gap-2">
           {tags.map((tag, index) => (
             <li key={`${index}-${tag}`}>
               <Badge variant="secondary" className="h-6 font-mono">
@@ -74,12 +90,13 @@ export function TagInput({
       ) : null}
       <Input
         ref={input}
-        id="project-tag"
+        id={id}
         value={text}
         maxLength={MAX_TAG_LENGTH}
         readOnly={readOnly || full}
         className={readOnlyStyle}
-        aria-describedby="project-tag-hint"
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error ${id}-hint` : `${id}-hint`}
         onChange={(event) => type(event.target.value)}
         onKeyDown={(event) => {
           // The editor's save shortcut runs after this, and saves the tag too.
@@ -92,8 +109,9 @@ export function TagInput({
         }}
         onBlur={add}
       />
-      <p id="project-tag-hint" className="text-muted-foreground text-xs">
-        Press Enter to add. Up to {MAX_TAGS} tags.
+      <FieldError id={`${id}-error`} message={error} />
+      <p id={`${id}-hint`} className="text-muted-foreground text-xs">
+        Press Enter to add. Up to {MAX_TAGS} {noun}.
       </p>
     </div>
   );
