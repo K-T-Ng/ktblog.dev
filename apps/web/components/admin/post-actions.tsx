@@ -19,6 +19,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { AdminPostSummary } from "@/lib/api/admin";
+import type { Confirmed } from "@/lib/admin/use-content-editor";
 import type { PublicationAction } from "@/lib/admin/use-publication";
 
 const CONFIRMATIONS = {
@@ -40,9 +41,7 @@ const CONFIRMATIONS = {
     action: "Delete",
     variant: "destructive",
   },
-} as const;
-
-export type Confirmed = keyof typeof CONFIRMATIONS;
+} as const satisfies Record<Confirmed, unknown>;
 
 /** The Publish button and the menu of what else can be done with an item. */
 export function PostActions({
