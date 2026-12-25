@@ -24,7 +24,8 @@ beforeEach(() => {
   });
 });
 
-describe("AboutPage", () => {
+// The first render loads the highlighter and Mermaid, which can take seconds.
+describe("AboutPage", { timeout: 20_000 }, () => {
   it("renders the published introduction as Markdown", async () => {
     const html = await page();
 
