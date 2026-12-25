@@ -11,16 +11,12 @@ import {
 } from "@/components/ui/table";
 import type { AdminPostSummary } from "@/lib/api/admin";
 import { PostStatus } from "./post-status";
-
-// Below 640px each row stacks into a block. The explicit roles keep the table
-// semantics that some browsers drop once `display` changes.
-const row = "max-sm:flex max-sm:flex-col max-sm:gap-1 max-sm:py-3";
-const cell = "max-sm:p-0";
-const dateCell = `${cell} text-muted-foreground font-mono text-sm`;
-
-function ColumnLabel({ children }: { children: string }) {
-  return <span className="sm:hidden">{children} </span>;
-}
+import {
+  ColumnLabel,
+  stackedCell,
+  stackedDateCell,
+  stackedRow,
+} from "./stacked-table";
 
 export function PostTable({ posts }: { posts: AdminPostSummary[] }) {
   return (
@@ -35,8 +31,11 @@ export function PostTable({ posts }: { posts: AdminPostSummary[] }) {
       </TableHeader>
       <TableBody role="rowgroup" className="max-sm:block">
         {posts.map((post) => (
-          <TableRow key={post.id} role="row" className={row}>
-            <TableCell role="cell" className={`${cell} whitespace-normal`}>
+          <TableRow key={post.id} role="row" className={stackedRow}>
+            <TableCell
+              role="cell"
+              className={`${stackedCell} whitespace-normal`}
+            >
               <Link
                 href={`/admin/posts/${post.id}`}
                 className="font-heading hover:text-primary font-bold"
@@ -44,10 +43,10 @@ export function PostTable({ posts }: { posts: AdminPostSummary[] }) {
                 {post.title || "Untitled"}
               </Link>
             </TableCell>
-            <TableCell role="cell" className={cell}>
+            <TableCell role="cell" className={stackedCell}>
               <PostStatus status={post.status} />
             </TableCell>
-            <TableCell role="cell" className={dateCell}>
+            <TableCell role="cell" className={stackedDateCell}>
               <ColumnLabel>published</ColumnLabel>
               {post.publishedAt ? (
                 <DateLabel isoDate={post.publishedAt} />
@@ -55,7 +54,7 @@ export function PostTable({ posts }: { posts: AdminPostSummary[] }) {
                 "—"
               )}
             </TableCell>
-            <TableCell role="cell" className={dateCell}>
+            <TableCell role="cell" className={stackedDateCell}>
               <ColumnLabel>changed</ColumnLabel>
               <DateLabel isoDate={post.changedAt} />
             </TableCell>

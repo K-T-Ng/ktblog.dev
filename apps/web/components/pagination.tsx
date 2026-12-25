@@ -5,6 +5,8 @@ type PaginationProps = {
   page: number;
   totalPages: number;
   basePath: string;
+  /** For lists that are not ordered by date. */
+  labels?: { previous: string; next: string };
 };
 
 function pageHref(basePath: string, page: number): string {
@@ -13,7 +15,12 @@ function pageHref(basePath: string, page: number): string {
 
 const dimmed = "text-muted-foreground/50";
 
-export function Pagination({ page, totalPages, basePath }: PaginationProps) {
+export function Pagination({
+  page,
+  totalPages,
+  basePath,
+  labels = { previous: "Newer", next: "Older" },
+}: PaginationProps) {
   if (totalPages <= 1) {
     return null;
   }
@@ -29,11 +36,11 @@ export function Pagination({ page, totalPages, basePath }: PaginationProps) {
           rel="prev"
           className={buttonVariants({ variant: "outline" })}
         >
-          ← Newer
+          ← {labels.previous}
         </Link>
       ) : (
         <span className={dimmed} aria-hidden="true">
-          ← Newer
+          ← {labels.previous}
         </span>
       )}
       <span className="text-muted-foreground">
@@ -45,11 +52,11 @@ export function Pagination({ page, totalPages, basePath }: PaginationProps) {
           rel="next"
           className={buttonVariants({ variant: "outline" })}
         >
-          Older →
+          {labels.next} →
         </Link>
       ) : (
         <span className={dimmed} aria-hidden="true">
-          Older →
+          {labels.next} →
         </span>
       )}
     </nav>

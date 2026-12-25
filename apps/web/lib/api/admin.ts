@@ -35,3 +35,23 @@ export async function fetchAdminPost(id: number) {
   }
   return data;
 }
+
+export type AdminProjectSummary =
+  components["schemas"]["AdminProjectSummaryResponse"];
+
+// The largest page the API gives, so that moves rarely cross pages.
+const PROJECT_PAGE_SIZE = 50;
+
+export async function fetchAdminProjectPage(page: number) {
+  const { data, response } = await createApiClient().GET(
+    "/api/admin/projects",
+    {
+      params: { query: { page, size: PROJECT_PAGE_SIZE } },
+      ...(await asSignedInUser()),
+    },
+  );
+  if (!data) {
+    throw new Error(`GET /api/admin/projects answered ${response.status}`);
+  }
+  return data;
+}

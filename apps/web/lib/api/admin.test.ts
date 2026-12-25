@@ -4,7 +4,11 @@ vi.mock("next/headers", () => ({
   cookies: async () => ({ toString: () => "SESSION=abc" }),
 }));
 
-import { fetchAdminPost, fetchAdminPostPage } from "./admin";
+import {
+  fetchAdminPost,
+  fetchAdminPostPage,
+  fetchAdminProjectPage,
+} from "./admin";
 
 describe("admin api", () => {
   beforeEach(() => {
@@ -36,6 +40,29 @@ describe("admin api", () => {
     );
 
     await expect(fetchAdminPostPage(0)).rejects.toThrow("answered 500");
+  });
+
+  it("reads a page of the largest size of projects, never cached", async () => {
+    const page = { items: [], page: 1, size: 50, totalItems: 0, totalPages: 0 };
+    const fetchMock = vi.fn().mockResolvedValue(Response.json(page));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(fetchAdminProjectPage(1)).resolves.toEqual(page);
+    const request: Request = fetchMock.mock.calls[0][0];
+    expect(request.url).toBe(
+      "http://api.test:8080/api/admin/projects?page=1&size=50",
+    );
+    expect(request.headers.get("cookie")).toBe("SESSION=abc");
+    expect(request.cache).toBe("no-store");
+  });
+
+  it("throws when the project list request fails", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response("boom", { status: 500 })),
+    );
+
+    await expect(fetchAdminProjectPage(0)).rejects.toThrow("answered 500");
   });
 
   it("reads one working copy", async () => {

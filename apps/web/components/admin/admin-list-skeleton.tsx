@@ -1,9 +1,9 @@
 import { Skeleton } from "@/components/ui/skeleton";
 
-export function PostTableSkeleton() {
+export function AdminListSkeleton({ label }: { label: string }) {
   return (
     <div role="status" aria-live="polite">
-      <span className="sr-only">Loading posts…</span>
+      <span className="sr-only">{label}</span>
       <ul className="divide-y border-y" aria-hidden="true">
         {Array.from({ length: 4 }, (_, index) => (
           <li key={index} className="py-3">
