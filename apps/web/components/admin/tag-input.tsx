@@ -67,27 +67,30 @@ export function TagInput({
   return (
     <div className="space-y-1">
       <Label htmlFor={id}>{label}</Label>
-      {tags.length > 0 ? (
-        <ul aria-label={listLabel} className="flex flex-wrap gap-2">
-          {tags.map((tag, index) => (
-            <li key={`${index}-${tag}`}>
-              <Badge variant="secondary" className="h-6 font-mono">
-                {tag}
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  className="-mr-1.5 size-4"
-                  aria-label={`Remove ${tag}`}
-                  disabled={readOnly}
-                  onClick={() => remove(index)}
-                >
-                  <X />
-                </Button>
-              </Badge>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      {/* Keeps its height, so that the first entry does not move what follows. */}
+      <div className="min-h-6">
+        {tags.length > 0 ? (
+          <ul aria-label={listLabel} className="flex flex-wrap gap-2">
+            {tags.map((tag, index) => (
+              <li key={`${index}-${tag}`}>
+                <Badge variant="secondary" className="h-6 font-mono">
+                  {tag}
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    className="-mr-1.5 size-4"
+                    aria-label={`Remove ${tag}`}
+                    disabled={readOnly}
+                    onClick={() => remove(index)}
+                  >
+                    <X />
+                  </Button>
+                </Badge>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
       <Input
         ref={input}
         id={id}

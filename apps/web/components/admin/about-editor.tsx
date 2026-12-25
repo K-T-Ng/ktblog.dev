@@ -1,5 +1,6 @@
 "use client";
 
+import { introductionClassName } from "@/components/about-introduction";
 import { StackWindow } from "@/components/stack-window";
 import {
   type ContentType,
@@ -18,6 +19,7 @@ type Fields = Pick<
 
 const ABOUT: ContentType<About, Fields, null> = {
   noun: "about",
+  name: "About page",
   refreshes: "about",
   url: () => "/api/admin/about",
   fieldsOf: ({ introduction, stack }) => ({ introduction, stack }),
@@ -70,6 +72,7 @@ export function AboutEditor({ about }: { about: About }) {
             onChange={(stack) => editor.change("stack", stack)}
           />
         }
+        previewClassName={introductionClassName}
         previewExtra={
           <section aria-label="Stack preview">
             <StackWindow stack={fields.stack} />

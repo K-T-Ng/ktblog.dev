@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { introductionClassName } from "@/components/about-introduction";
 import { AboutSkeleton } from "@/components/about-skeleton";
 import { ArticleBody } from "@/components/article-body";
 import { GithubIcon, InstagramIcon } from "@/components/brand-icons";
@@ -9,6 +10,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { fetchAbout } from "@/lib/api/about";
 import { renderCachedArticle } from "@/lib/render-cached-article";
 import { site } from "@/lib/site";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: "About",
@@ -23,10 +25,7 @@ async function AboutContent() {
 
   return (
     <>
-      <ArticleBody
-        html={html}
-        className="prose-p:my-4 mt-6 max-w-none leading-6"
-      />
+      <ArticleBody html={html} className={cn("mt-6", introductionClassName)} />
       <StackWindow stack={stack} />
     </>
   );

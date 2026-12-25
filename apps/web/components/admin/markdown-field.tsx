@@ -20,6 +20,7 @@ export function MarkdownField({
   refusedBelow,
   fields,
   previewExtra,
+  previewClassName,
   ...props
 }: Omit<React.ComponentProps<typeof MarkdownEditor>, "errorId"> & {
   error?: string;
@@ -29,6 +30,7 @@ export function MarkdownField({
   fields?: React.ReactNode;
   /** What they look like, shown under the preview. */
   previewExtra?: React.ReactNode;
+  previewClassName?: string;
 }) {
   const [tab, setTab] = useState<Tab>("write");
   const refused = error ?? refusedBelow;
@@ -70,7 +72,7 @@ export function MarkdownField({
           {fields}
         </div>
         <div {...panel("preview")}>
-          <ArticlePreview markdown={props.value} />
+          <ArticlePreview markdown={props.value} className={previewClassName} />
           {previewExtra}
         </div>
       </div>

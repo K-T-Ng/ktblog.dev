@@ -130,6 +130,55 @@ describe("AboutEditor", () => {
     ]);
   });
 
+  // A blur between press and release would grow the list and move the button.
+  it("keeps the focus while Add group is pressed, then keeps the typed item", async () => {
+    const { api } = await open();
+    box("Add item to group 1").focus();
+    type("Add item to group 1", "Go");
+
+    expect(fireEvent.mouseDown(button("Add group"))).toBe(false);
+    click("Add group");
+
+    expect(document.activeElement).toBe(box("Name of group 3"));
+    await pass(2000);
+    expect(api.saved).toMatchObject([
+      {
+        stack: [
+          { name: "backend", items: ["Kotlin", "Spring Boot", "Go"] },
+          { name: "ops", items: ["Docker"] },
+          { name: "", items: [] },
+        ],
+      },
+    ]);
+  });
+
+  it("spaces the previewed introduction as the public page does", async () => {
+    await open();
+    await pass(400);
+
+    const body = screen.getByText("Hi there.", {
+      selector: "p",
+    }).parentElement!;
+    expect([...body.classList]).toEqual(
+      expect.arrayContaining(["prose-p:my-4", "max-w-none", "leading-6"]),
+    );
+  });
+
+  it("names the About page in its messages", async () => {
+    const api = fakeApi();
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit = {}) =>
+      url === "/api/admin/content/1/lock"
+        ? new Response(null, { status: 500 })
+        : api.fetch(url, init),
+    );
+    render(<AboutEditor about={published} />);
+    await pass();
+
+    expect(
+      screen.getByText("Could not open this About page for editing."),
+    ).toBeTruthy();
+  });
+
   it("stops at ten groups", async () => {
     const stack = Array.from({ length: 10 }, (_, i) => ({
       name: `g${i}`,

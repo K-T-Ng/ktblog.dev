@@ -35,6 +35,8 @@ export type ContentType<
 > = {
   /** For element ids and messages, such as "post". */
   noun: string;
+  /** What messages call the item, where the noun does not read well. */
+  name?: string;
   /** The admin list the editor belongs to; About, a single page, has none. */
   list?: { href: "/admin/posts" | "/admin/projects"; label: string };
   refreshes: Parameters<typeof refreshPublicContent>[0];
@@ -316,6 +318,7 @@ export function useContentEditor<
 
   return {
     noun: type.noun,
+    name: type.name ?? type.noun,
     list: type.list,
     unpublishWarning: type.unpublishWarning,
     fields: copy.fields,

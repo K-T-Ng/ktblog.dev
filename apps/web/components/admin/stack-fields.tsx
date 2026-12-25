@@ -36,6 +36,13 @@ export function StackFields({
     addButton.current?.focus();
   }
 
+  // The new name takes the focus. An item still being typed is added on that
+  // blur, when the click is over, and to the stack that has the new group.
+  function add() {
+    flushSync(() => onChange([...stack, { name: "", items: [] }]));
+    document.getElementById(`about-stack[${stack.length}].name`)?.focus();
+  }
+
   return (
     <fieldset className="mt-6 space-y-3">
       <legend className="mb-2 text-sm font-medium">Stack</legend>
@@ -93,7 +100,9 @@ export function StackFields({
         variant="outline"
         size="sm"
         disabled={readOnly || stack.length >= MAX_GROUPS}
-        onClick={() => onChange([...stack, { name: "", items: [] }])}
+        // A blur now would add the typed item and move this button away.
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={add}
       >
         Add group
       </Button>
