@@ -34,7 +34,7 @@ type FlowState = Pick<
   | "autosave"
   | "publication"
   | "publish"
-  | "confirmed"
+  | "runConfirmed"
 >;
 
 /** The top bar and banners around the fields of a content editor. */
@@ -70,7 +70,7 @@ export function ContentEditorFrame({
           disabled={!editing || lock.signedOut}
           pending={publication.pending}
           onPublish={editor.publish}
-          onConfirmed={editor.confirmed}
+          onConfirmed={editor.runConfirmed}
         />
       </div>
       {/* With the sign-in expired, that is why the item did not open. */}

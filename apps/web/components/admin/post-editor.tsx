@@ -57,10 +57,10 @@ const POST: ContentType<Post, Fields, Slug> = {
 
 export function PostEditor({ post }: { post: Post }) {
   const editor = useContentEditor(POST, post);
-  const { fields, extra, writable, publication, fieldProps } = editor;
+  const { fields, extra, writable, publication, errorId, fieldProps } = editor;
 
   const fieldError = (name: keyof Fields) => (
-    <FieldError id={`post-${name}-error`} message={publication.errors[name]} />
+    <FieldError id={errorId(name)} message={publication.errors[name]} />
   );
   const slugHint = extra.slugFixed
     ? "Fixed since the first publish."
@@ -84,7 +84,7 @@ export function PostEditor({ post }: { post: Post }) {
             maxLength={200}
             aria-describedby={
               publication.errors.slug
-                ? "post-slug-error"
+                ? errorId("slug")
                 : slugHint
                   ? "post-slug-hint"
                   : undefined

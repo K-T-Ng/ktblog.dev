@@ -26,7 +26,7 @@ type Draft<Fields, Extra> = { fields: Fields; extra: Extra };
 /** What sets one kind of content apart from another in its editor. */
 export type ContentType<
   Item extends Stored & Fields,
-  Fields extends Record<string, string>,
+  Fields extends Record<string, unknown>,
   Extra,
 > = {
   /** For element ids and messages, such as "post". */
@@ -36,14 +36,17 @@ export type ContentType<
   refreshes: Parameters<typeof refreshPublicContent>[0];
   /** Where the working copy is read; it is saved to `/draft` below it. */
   url: (id: number) => `/api/${string}`;
-  /** Only the fields, in the order they appear on screen. */
+  /**
+   * Only the fields, in the order they appear on screen: a refused publish
+   * focuses the first refused one in that order.
+   */
   fieldsOf: (source: Fields) => Fields;
   extraOf: (item: Item) => Extra;
   /** `changed` names the fields that are no longer what a publish refused. */
-  change: (
+  change: <Name extends keyof Fields>(
     draft: Draft<Fields, Extra>,
-    name: keyof Fields,
-    value: string,
+    name: Name,
+    value: Fields[Name],
   ) => Draft<Fields, Extra> & { changed: (keyof Fields)[] };
   /** Takes over what the API may have changed without raising the revision. */
   merge: (draft: Draft<Fields, Extra>, stored: Item) => Draft<Fields, Extra>;
@@ -53,22 +56,29 @@ export type ContentType<
 
 const readOnlyStyle = "read-only:bg-muted read-only:text-muted-foreground";
 
-const sameFields = (
-  one: Record<string, string>,
-  other: Record<string, string>,
-) => Object.keys(one).every((name) => one[name] === other[name]);
+/** Whether two JSON values hold the same, however deeply. */
+function sameValue(one: unknown, other: unknown): boolean {
+  if (one === other) return true;
+  if (typeof one !== "object" || typeof other !== "object") return false;
+  if (one === null || other === null) return false;
+  const names = Object.keys(one);
+  return (
+    names.length === Object.keys(other).length &&
+    names.every((name) =>
+      sameValue(
+        (one as Record<string, unknown>)[name],
+        (other as Record<string, unknown>)[name],
+      ),
+    )
+  );
+}
 
-const isDirty = ({
-  fields,
-  saved,
-}: {
-  fields: Record<string, string>;
-  saved: Record<string, string>;
-}) => !sameFields(fields, saved);
+const isDirty = ({ fields, saved }: { fields: unknown; saved: unknown }) =>
+  !sameValue(fields, saved);
 
 function copyOf<
   Item extends Stored & Fields,
-  Fields extends Record<string, string>,
+  Fields extends Record<string, unknown>,
   Extra,
 >(type: ContentType<Item, Fields, Extra>, item: Item) {
   const fields = type.fieldsOf(item);
@@ -88,10 +98,13 @@ function copyOf<
  */
 export function useContentEditor<
   Item extends Stored & Fields,
-  Fields extends Record<string, string>,
+  Fields extends Record<string, unknown>,
   Extra,
 >(type: ContentType<Item, Fields, Extra>, item: Item) {
   type Name = keyof Fields & string;
+  type TextName = {
+    [Key in Name]: Fields[Key] extends string ? Key : never;
+  }[Name];
   type Payload = Fields & { revision: number };
 
   type Copy = ReturnType<typeof copyOf<Item, Fields, Extra>>;
@@ -134,7 +147,7 @@ export function useContentEditor<
         const wasStored =
           sent !== null &&
           stored.revision === sent.revision + 1 &&
-          sameFields(type.fieldsOf(sent), type.fieldsOf(stored));
+          sameValue(type.fieldsOf(sent), type.fieldsOf(stored));
         const current = wasStored
           ? {
               ...before,
@@ -234,7 +247,7 @@ export function useContentEditor<
     );
   }
 
-  function confirmed(action: Confirmed) {
+  function runConfirmed(action: Confirmed) {
     if (action === "discard") {
       void publication.discard(reloadDiscarded);
     } else if (action === "unpublish") {
@@ -260,24 +273,25 @@ export function useContentEditor<
     return () => window.removeEventListener("keydown", listener);
   }, []);
 
-  function change(name: Name, value: string) {
+  function change<Changed extends Name>(name: Changed, value: Fields[Changed]) {
     const { changed, fields, extra } = type.change(latest.current, name, value);
     update((current) => ({ ...current, fields, extra }));
     publication.clearErrors(changed as Name[]);
   }
 
-  /** What an input of one field needs. */
-  const fieldProps = (name: Name) => ({
+  /** The id of the element that shows a field's publish error. */
+  const errorId = (name: Name) => `${type.noun}-${name}-error`;
+
+  /** What a text input of one field needs. */
+  const fieldProps = (name: TextName) => ({
     id: `${type.noun}-${name}`,
-    value: copy.fields[name],
+    value: copy.fields[name] as string,
     readOnly: !writable,
     "aria-invalid": publication.errors[name] ? true : undefined,
-    "aria-describedby": publication.errors[name]
-      ? `${type.noun}-${name}-error`
-      : undefined,
+    "aria-describedby": publication.errors[name] ? errorId(name) : undefined,
     className: readOnlyStyle,
     onChange: (event: { target: { value: string } }) =>
-      change(name, event.target.value),
+      change(name, event.target.value as Fields[TextName]),
   });
 
   return {
@@ -293,8 +307,9 @@ export function useContentEditor<
     autosave,
     publication,
     publish,
-    confirmed,
+    runConfirmed,
     change,
+    errorId,
     fieldProps,
   };
 }
