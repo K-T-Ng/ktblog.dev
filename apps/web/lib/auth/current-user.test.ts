@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const cookieStore = vi.hoisted(() => ({ value: "" }));
+const io = vi.hoisted(() => vi.fn<() => Promise<void>>());
+vi.mock("next/cache", () => ({ io }));
 vi.mock("next/headers", () => ({
   cookies: async () => ({
     has: (name: string) => cookieStore.value.includes(`${name}=`),
@@ -23,6 +25,7 @@ describe("getCurrentUser", () => {
     vi.stubEnv("API_INTERNAL_URL", "http://api.test:8080");
     vi.stubEnv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://otel.test:4318");
     cookieStore.value = "SESSION=abc; theme=dark";
+    io.mockReset().mockResolvedValue(undefined);
     vi.spyOn(console, "error").mockImplementation(() => {});
   });
 
@@ -86,5 +89,21 @@ describe("getCurrentUser", () => {
 
     await getCurrentUser();
     expect(timeout).toHaveBeenCalledWith(2000);
+  });
+
+  // The fetch reads the clock, which Next rejects during a prerender. `io()`
+  // never resolves there, so nothing after it may run before it does.
+  it("does not call the API until io() resolves", async () => {
+    const gate = Promise.withResolvers<void>();
+    io.mockReturnValue(gate.promise);
+    const fetchMock = vi.fn().mockResolvedValue(Response.json(USER));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const user = getCurrentUser();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    gate.resolve();
+    await expect(user).resolves.toEqual(USER);
   });
 });

@@ -1,4 +1,5 @@
 import { trace } from "@opentelemetry/api";
+import { io } from "next/cache";
 import { cookies } from "next/headers";
 import { createApiClient } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
@@ -18,6 +19,10 @@ function reportFailure(error: Error): null {
 export async function getCurrentUser(): Promise<CurrentUser | null> {
   const cookieStore = await cookies();
   if (!cookieStore.has(SESSION_COOKIE)) return null;
+
+  // A runtime prefetch prerender resolves cookies(), and fetch reads the clock,
+  // which Next rejects there. Outside the `try`: this is not an API failure.
+  await io();
 
   try {
     const { data, response } = await createApiClient().GET("/api/auth/me", {
