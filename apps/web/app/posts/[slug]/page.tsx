@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { cacheLife } from "next/cache";
 import { Suspense } from "react";
 import { ArticleBody } from "@/components/article-body";
 import { PostMeta } from "@/components/post-meta";
 import { ArticleSkeleton } from "@/components/article-skeleton";
 import { TableOfContents } from "@/components/table-of-contents";
-import { fetchPost, POST_REVALIDATE_SECONDS } from "@/lib/api/posts";
-import { renderArticle } from "@/lib/markdown";
+import { fetchPost } from "@/lib/api/posts";
+import { renderCachedArticle } from "@/lib/render-cached-article";
 
 export async function generateMetadata({
   params,
@@ -26,13 +25,6 @@ export async function generateMetadata({
       publishedTime: post.publishedAt,
     },
   };
-}
-
-// Shiki calls Date.now(), which Next rejects during prerender outside a cache scope.
-async function renderCachedArticle(body: string) {
-  "use cache";
-  cacheLife({ revalidate: POST_REVALIDATE_SECONDS });
-  return renderArticle(body);
 }
 
 async function PostArticle({

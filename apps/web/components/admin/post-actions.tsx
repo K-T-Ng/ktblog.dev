@@ -54,7 +54,8 @@ export function PostActions({
   status: AdminPostSummary["status"];
   disabled: boolean;
   pending: PublicationAction | null;
-  unpublishWarning: string;
+  /** Left out for an item that is always public. */
+  unpublishWarning?: string;
   onPublish: () => void;
   onConfirmed: (action: Confirmed) => void;
 }) {
@@ -93,21 +94,28 @@ export function PostActions({
           <DropdownMenuItem disabled={draft} onClick={() => ask("discard")}>
             Discard changes
           </DropdownMenuItem>
-          <DropdownMenuItem disabled={draft} onClick={() => ask("unpublish")}>
-            Unpublish
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            variant="destructive"
-            disabled={!draft}
-            onClick={() => ask("delete")}
-          >
-            Delete…
-          </DropdownMenuItem>
-          {draft ? null : (
-            <p className="text-muted-foreground border-t px-1.5 py-1 text-xs">
-              Unpublish first to delete.
-            </p>
-          )}
+          {unpublishWarning ? (
+            <>
+              <DropdownMenuItem
+                disabled={draft}
+                onClick={() => ask("unpublish")}
+              >
+                Unpublish
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                variant="destructive"
+                disabled={!draft}
+                onClick={() => ask("delete")}
+              >
+                Delete…
+              </DropdownMenuItem>
+              {draft ? null : (
+                <p className="text-muted-foreground border-t px-1.5 py-1 text-xs">
+                  Unpublish first to delete.
+                </p>
+              )}
+            </>
+          ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
       <AlertDialog open={open} onOpenChange={setOpen}>

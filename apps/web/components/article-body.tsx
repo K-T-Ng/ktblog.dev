@@ -2,9 +2,17 @@
 
 import { useRef } from "react";
 
+import { cn } from "@/lib/utils";
+
 const FEEDBACK_MS = 1200;
 
-export function ArticleBody({ html }: { html: string }) {
+export function ArticleBody({
+  html,
+  className,
+}: {
+  html: string;
+  className?: string;
+}) {
   const timers = useRef(new WeakMap<HTMLElement, number>());
 
   function showFeedback(button: HTMLElement, label: string) {
@@ -38,7 +46,10 @@ export function ArticleBody({ html }: { html: string }) {
 
   return (
     <div
-      className="prose dark:prose-invert max-w-[70ch] min-w-0 lg:col-start-1 lg:row-start-1"
+      className={cn(
+        "prose dark:prose-invert max-w-[70ch] min-w-0 lg:col-start-1 lg:row-start-1",
+        className,
+      )}
       onClick={handleClick}
       dangerouslySetInnerHTML={{ __html: html }}
     />

@@ -11,7 +11,14 @@ const RENDER_AFTER_MS = 400;
 type Preview = Pick<RenderedArticle, "html" | "diagramErrors">;
 
 /** Shows `markdown` as readers would get it, rendered by the web server. */
-export function ArticlePreview({ markdown }: { markdown: string }) {
+export function ArticlePreview({
+  markdown,
+  className,
+}: {
+  markdown: string;
+  /** What the public page adds to the article, if anything. */
+  className?: string;
+}) {
   const [preview, setPreview] = useState<Preview | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const blank = markdown.trim() === "";
@@ -82,7 +89,7 @@ export function ArticlePreview({ markdown }: { markdown: string }) {
           The preview appears here while you type.
         </p>
       ) : (
-        <ArticleBody html={preview.html} />
+        <ArticleBody html={preview.html} className={className} />
       )}
     </div>
   );

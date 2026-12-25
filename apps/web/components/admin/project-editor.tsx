@@ -97,6 +97,10 @@ export function ProjectEditor({ project }: { project: Project }) {
             </p>
           </div>
           <TagInput
+            id="project-tag"
+            label="Add tech tag"
+            listLabel="Tech tags"
+            noun="tags"
             tags={fields.techTags}
             readOnly={!writable}
             onChange={(tags) => editor.change("techTags", tags)}

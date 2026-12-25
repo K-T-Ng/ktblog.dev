@@ -26,6 +26,7 @@ function saveState({ lock, autosave, dirty }: FlowState) {
 type FlowState = Pick<
   Editor,
   | "noun"
+  | "name"
   | "list"
   | "unpublishWarning"
   | "status"
@@ -51,18 +52,25 @@ export function ContentEditorFrame({
   howToKeepText: string;
   children: React.ReactNode;
 }) {
-  const { noun, list, status, lock, editing, autosave, publication } = editor;
+  const { noun, name, list, status, lock, editing, autosave, publication } =
+    editor;
   const { unpublishWarning } = editor;
   return (
     <>
       <h1 className="sr-only">{title || "Untitled"}</h1>
       <div className="bg-background sticky top-[93px] z-20 -mx-4 mb-4 flex flex-wrap items-center gap-3 border-b px-4 py-3 sm:top-16">
-        <Link
-          href={list.href}
-          className="text-muted-foreground hover:text-foreground font-mono text-sm"
-        >
-          ← {list.label}
-        </Link>
+        {list ? (
+          <Link
+            href={list.href}
+            className="text-muted-foreground hover:text-foreground font-mono text-sm"
+          >
+            ← {list.label}
+          </Link>
+        ) : (
+          <span className="text-muted-foreground font-mono text-sm">
+            ~/admin/{noun}
+          </span>
+        )}
         <PostStatus status={status} />
         <span
           aria-live="polite"
@@ -82,7 +90,7 @@ export function ContentEditorFrame({
       {/* With the sign-in expired, that is why the item did not open. */}
       {lock.signedOut && lock.state === "failed" ? null : (
         <LockBanner
-          noun={noun}
+          noun={name}
           state={lock.state}
           howToKeepText={howToKeepText}
           onTakeOver={lock.takeOver}
@@ -95,7 +103,7 @@ export function ContentEditorFrame({
       {autosave.failure && editing && !lock.signedOut ? (
         <p role="alert" className="text-destructive mb-4 text-sm">
           {autosave.failure === "conflict"
-            ? `Could not save: the stored ${noun} has changed since this tab loaded it. Copy any text you want to keep, then reload the page.`
+            ? `Could not save: the stored ${name} has changed since this tab loaded it. Copy any text you want to keep, then reload the page.`
             : "Could not save. Your text is still here and will be sent again; press Ctrl/Cmd+S to try now."}
         </p>
       ) : null}
