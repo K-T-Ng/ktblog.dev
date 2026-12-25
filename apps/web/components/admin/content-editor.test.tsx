@@ -36,7 +36,7 @@ const ABOUT: ContentType<About, Fields, null> = {
 function AboutEditor({ about }: { about: About }) {
   const editor = useContentEditor(ABOUT, about);
   return (
-    <ContentEditorFrame editor={editor} title="About">
+    <ContentEditorFrame editor={editor} title="About" howToKeepText="">
       <input aria-label="Introduction" {...editor.fieldProps("introduction")} />
       <button
         onClick={() =>

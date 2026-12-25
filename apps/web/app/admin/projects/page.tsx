@@ -4,6 +4,7 @@ import { Suspense } from "react";
 
 import { AdminListHeader } from "@/components/admin/admin-list-header";
 import { AdminListSkeleton } from "@/components/admin/admin-list-skeleton";
+import { NewDraftButton } from "@/components/admin/new-draft-button";
 import { ProjectTable } from "@/components/admin/project-table";
 import { EmptyState } from "@/components/empty-state";
 import { Pagination } from "@/components/pagination";
@@ -59,7 +60,9 @@ async function AdminProjects({ searchParams }: { searchParams: SearchParams }) {
 
   return (
     <>
-      <AdminListHeader current="projects" />
+      <AdminListHeader current="projects">
+        <NewDraftButton kind="project" />
+      </AdminListHeader>
       <Suspense key={page} fallback={skeleton}>
         <ProjectList page={page} />
       </Suspense>

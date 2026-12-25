@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowDown, ArrowUp } from "lucide-react";
+import Link from "next/link";
 
 import { DateLabel } from "@/components/date-label";
 import { Button } from "@/components/ui/button";
@@ -74,7 +75,12 @@ export function ProjectTable({
                   role="cell"
                   className={`${stackedCell} font-heading font-bold whitespace-normal`}
                 >
-                  {project.name || "Untitled"}
+                  <Link
+                    href={`/admin/projects/${project.id}`}
+                    className="hover:text-primary"
+                  >
+                    {project.name || "Untitled"}
+                  </Link>
                 </TableCell>
                 <TableCell role="cell" className={stackedCell}>
                   <PostStatus status={project.status} />

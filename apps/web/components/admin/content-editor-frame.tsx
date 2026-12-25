@@ -41,10 +41,16 @@ type FlowState = Pick<
 export function ContentEditorFrame({
   editor,
   title,
+  publishable = true,
+  howToKeepText,
   children,
 }: {
   editor: FlowState;
   title: string;
+  /** Whether the top bar offers publishing and the other actions. */
+  publishable?: boolean;
+  /** What a tab that lost the lock can do about unsaved text. */
+  howToKeepText: string;
   children: React.ReactNode;
 }) {
   const { noun, list, status, lock, editing, autosave, publication } = editor;
@@ -65,19 +71,22 @@ export function ContentEditorFrame({
         >
           {saveState(editor)}
         </span>
-        <PostActions
-          status={status}
-          disabled={!editing || lock.signedOut}
-          pending={publication.pending}
-          onPublish={editor.publish}
-          onConfirmed={editor.runConfirmed}
-        />
+        {publishable ? (
+          <PostActions
+            status={status}
+            disabled={!editing || lock.signedOut}
+            pending={publication.pending}
+            onPublish={editor.publish}
+            onConfirmed={editor.runConfirmed}
+          />
+        ) : null}
       </div>
       {/* With the sign-in expired, that is why the item did not open. */}
       {lock.signedOut && lock.state === "failed" ? null : (
         <LockBanner
           noun={noun}
           state={lock.state}
+          howToKeepText={howToKeepText}
           onTakeOver={lock.takeOver}
           onTryAgain={lock.tryAgain}
         />

@@ -57,7 +57,19 @@ describe("ProjectTable", () => {
     expect(
       within(second).getByRole("button", { name: "Move Untitled up" }),
     ).toBeTruthy();
-    expect(screen.queryByRole("link")).toBeNull();
+  });
+
+  it("links every name to its editor", () => {
+    show();
+
+    const links = screen.getAllByRole("link");
+    expect(
+      links.map((link) => [link.textContent, link.getAttribute("href")]),
+    ).toEqual([
+      ["Alpha", "/admin/projects/1"],
+      ["Untitled", "/admin/projects/2"],
+      ["Gamma", "/admin/projects/3"],
+    ]);
   });
 
   it("disables the moves past either end of the list", () => {

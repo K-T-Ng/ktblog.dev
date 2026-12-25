@@ -2,7 +2,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import type { LockState } from "@/lib/admin/use-edit-lock";
 
-const messagesAbout = (noun: string) => ({
+const messagesAbout = (noun: string, howToKeepText: string) => ({
   held_elsewhere: {
     title: "This is being edited in another tab or device.",
     text: "You can read it here. Taking over makes the other tab read-only.",
@@ -10,7 +10,7 @@ const messagesAbout = (noun: string) => ({
   },
   lost: {
     title: "Editing continued somewhere else.",
-    text: "This tab is read-only now. Before you take over, keep any unsaved text: the copy button of the editor takes all the Markdown.",
+    text: `This tab is read-only now. ${howToKeepText}`,
     action: "Take over",
   },
   failed: {
@@ -23,16 +23,18 @@ const messagesAbout = (noun: string) => ({
 export function LockBanner({
   noun,
   state,
+  howToKeepText,
   onTakeOver,
   onTryAgain,
 }: {
   noun: string;
   state: LockState;
+  howToKeepText: string;
   onTakeOver: () => void;
   onTryAgain: () => void;
 }) {
   if (state === "acquiring" || state === "editing") return null;
-  const { title, text, action } = messagesAbout(noun)[state];
+  const { title, text, action } = messagesAbout(noun, howToKeepText)[state];
   return (
     <Alert className="mb-4">
       <AlertTitle>{title}</AlertTitle>

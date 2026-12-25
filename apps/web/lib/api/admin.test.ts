@@ -7,6 +7,7 @@ vi.mock("next/headers", () => ({
 import {
   fetchAdminPost,
   fetchAdminPostPage,
+  fetchAdminProject,
   fetchAdminProjectPage,
 } from "./admin";
 
@@ -75,6 +76,24 @@ describe("admin api", () => {
     expect(request.url).toBe("http://api.test:8080/api/admin/posts/7");
     expect(request.headers.get("cookie")).toBe("SESSION=abc");
     expect(request.cache).toBe("no-store");
+  });
+
+  it("reads one project's working copy, or null when there is none", async () => {
+    const project = { id: 8, name: "", status: "draft" };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json(project))
+      .mockResolvedValueOnce(new Response("{}", { status: 404 }))
+      .mockResolvedValueOnce(new Response("boom", { status: 500 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(fetchAdminProject(8)).resolves.toEqual(project);
+    const request: Request = fetchMock.mock.calls[0][0];
+    expect(request.url).toBe("http://api.test:8080/api/admin/projects/8");
+    expect(request.headers.get("cookie")).toBe("SESSION=abc");
+    expect(request.cache).toBe("no-store");
+    await expect(fetchAdminProject(8)).resolves.toBeNull();
+    await expect(fetchAdminProject(8)).rejects.toThrow("answered 500");
   });
 
   it("returns null for an unknown post and throws on other failures", async () => {

@@ -9,11 +9,11 @@ const { push, mutation } = vi.hoisted(() => ({
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 vi.mock("@/lib/api/mutation", () => ({ apiMutation: mutation }));
 
-import { NewPostButton } from "./new-post-button";
+import { NewDraftButton } from "./new-draft-button";
 
 const created = () => Response.json({ id: 12 }, { status: 201 });
 
-describe("NewPostButton", () => {
+describe("NewDraftButton", () => {
   beforeEach(() => {
     push.mockReset();
     mutation.mockReset();
@@ -21,7 +21,7 @@ describe("NewPostButton", () => {
 
   async function click() {
     const actor = userEvent.setup();
-    render(<NewPostButton />);
+    render(<NewDraftButton kind="post" />);
     await actor.click(screen.getByRole("button", { name: "New post" }));
     return actor;
   }
@@ -36,6 +36,20 @@ describe("NewPostButton", () => {
       method: "POST",
     });
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("creates a project the same way", async () => {
+    mutation.mockResolvedValue(created());
+    render(<NewDraftButton kind="project" />);
+
+    await userEvent.click(screen.getByRole("button", { name: "New project" }));
+
+    await waitFor(() =>
+      expect(push).toHaveBeenCalledWith("/admin/projects/12"),
+    );
+    expect(mutation).toHaveBeenCalledWith("/api/admin/projects", {
+      method: "POST",
+    });
   });
 
   it("cannot be pressed again while the draft is being created", async () => {

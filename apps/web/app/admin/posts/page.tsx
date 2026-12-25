@@ -4,7 +4,7 @@ import { Suspense } from "react";
 
 import { AdminListHeader } from "@/components/admin/admin-list-header";
 import { AdminListSkeleton } from "@/components/admin/admin-list-skeleton";
-import { NewPostButton } from "@/components/admin/new-post-button";
+import { NewDraftButton } from "@/components/admin/new-draft-button";
 import { PostTable } from "@/components/admin/post-table";
 import { EmptyState } from "@/components/empty-state";
 import { Pagination } from "@/components/pagination";
@@ -48,7 +48,7 @@ async function AdminPosts({ searchParams }: { searchParams: SearchParams }) {
   return (
     <>
       <AdminListHeader current="posts">
-        <NewPostButton />
+        <NewDraftButton kind="post" />
       </AdminListHeader>
       <Suspense key={page} fallback={skeleton}>
         <PostList page={page} />

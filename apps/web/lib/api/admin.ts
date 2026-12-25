@@ -55,3 +55,17 @@ export async function fetchAdminProjectPage(page: number) {
   }
   return data;
 }
+
+export async function fetchAdminProject(id: number) {
+  const { data, response } = await createApiClient().GET(
+    "/api/admin/projects/{id}",
+    { params: { path: { id } }, ...(await asSignedInUser()) },
+  );
+  if (response.status === 404) return null;
+  if (!data) {
+    throw new Error(
+      `GET /api/admin/projects/${id} answered ${response.status}`,
+    );
+  }
+  return data;
+}
