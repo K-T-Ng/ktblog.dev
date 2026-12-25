@@ -4,10 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { components } from "@/lib/api/schema";
 import { ProjectEditor } from "./project-editor";
 
-vi.mock("@/app/admin/actions", () => ({ refreshPublicContent: vi.fn() }));
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ replace: vi.fn() }),
+const { refreshPublicContent, replace } = vi.hoisted(() => ({
+  refreshPublicContent: vi.fn(),
+  replace: vi.fn(),
 }));
+vi.mock("@/app/admin/actions", () => ({ refreshPublicContent }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
 
 type Project = components["schemas"]["AdminProjectResponse"];
 
@@ -30,6 +32,10 @@ function fakeApi(stored: Partial<Project> = {}) {
     holder: null as string | null,
     issued: 0,
     saved: [] as unknown[],
+    published: [] as unknown[],
+    // What the next publish is refused with.
+    errors: null as null | { field: string; message: string }[],
+    deleted: false,
     fetch: async (url: string, init: RequestInit = {}) => {
       const method = init.method ?? "GET";
       const token = new Headers(init.headers).get("X-Edit-Lock");
@@ -50,6 +56,35 @@ function fakeApi(stored: Partial<Project> = {}) {
         api.project = { ...api.project, ...body, revision: body.revision + 1 };
         const { revision, status } = api.project;
         return Response.json({ revision, status });
+      }
+      if (url === "/api/admin/content/8/publish") {
+        if (api.errors) {
+          return Response.json(
+            { code: "publish_invalid", errors: api.errors },
+            { status: 422 },
+          );
+        }
+        api.published.push(body);
+        api.project = { ...api.project, status: "published" };
+        return Response.json({ status: "published" });
+      }
+      if (url === "/api/admin/content/8/unpublish") {
+        api.project = { ...api.project, status: "draft" };
+        return Response.json({ status: "draft" });
+      }
+      if (url === "/api/admin/content/8/discard") {
+        const revision = api.project.revision + 1;
+        api.project = {
+          ...api.project,
+          name: "As published",
+          links: ["https://published.example"],
+          status: "published",
+          revision,
+        };
+        return Response.json({ revision, status: "published" });
+      }
+      if (url === "/api/admin/content/8" && method === "DELETE") {
+        api.deleted = true;
       }
       return new Response(null, { status: 204 });
     },
@@ -84,6 +119,8 @@ const tags = () =>
 
 beforeEach(() => {
   vi.useFakeTimers();
+  refreshPublicContent.mockReset();
+  replace.mockReset();
   vi.spyOn(window, "addEventListener");
   document.cookie = "XSRF-TOKEN=csrf";
 });
@@ -273,11 +310,150 @@ describe("ProjectEditor", () => {
     expect(banner.textContent).not.toContain("copy button");
     expect(box("Name").value).toBe("Unsaved");
   });
+});
 
-  it("offers no publishing actions yet", async () => {
+describe("ProjectEditor publishing", () => {
+  const press = async (name: string) => {
+    click(name);
+    await pass();
+  };
+  const choose = async (name: string) => {
+    await press("More actions");
+    fireEvent.click(screen.getByRole("menuitem", { name }));
+    await pass();
+  };
+  const confirm = async (name: string) => {
+    fireEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", { name }),
+    );
+    await pass();
+  };
+
+  it("saves pending changes and then publishes the revision on screen", async () => {
+    const api = fakeApi();
+    await open(api);
+    type("Name", "Notes");
+
+    await press("Publish");
+
+    expect(api.saved).toMatchObject([{ revision: 1, name: "Notes" }]);
+    expect(api.published).toEqual([{ revision: 2 }]);
+    expect(screen.getByText("Published")).toBeTruthy();
+    expect(refreshPublicContent).toHaveBeenCalledExactlyOnceWith("projects");
+  });
+
+  const described = (element: HTMLElement) =>
+    element
+      .getAttribute("aria-describedby")
+      ?.split(" ")
+      .map((id) => document.getElementById(id)?.textContent);
+  const invalid = (name: string) => box(name).getAttribute("aria-invalid");
+  const refusal = (...fields: string[]) =>
+    fields.map((field) => ({ field, message: `Bad ${field}` }));
+
+  it("shows publish errors at their fields and focuses the first", async () => {
+    const api = fakeApi();
+    await open(api);
+    api.errors = refusal("description", "name", "summary");
+
+    await press("Publish");
+
+    for (const name of ["Name", "Summary"]) {
+      expect(invalid(name)).toBe("true");
+      expect(described(box(name))).toEqual([`Bad ${name.toLowerCase()}`]);
+    }
+    expect(described(box("Description"))).toEqual([
+      "Bad description",
+      "Plain text.",
+    ]);
+    expect(document.activeElement).toBe(box("Name"));
+    expect(refreshPublicContent).not.toHaveBeenCalled();
+
+    type("Name", "Notes");
+
+    expect(invalid("Name")).toBeNull();
+    expect(invalid("Summary")).toBe("true");
+  });
+
+  it("marks the refused links, counting only the stored ones", async () => {
+    const api = fakeApi({ links: ["https://a.example", "ftp://b", "c"] });
+    await open(api);
+    click("Remove link 1");
+    click("Add link");
+    // An empty field, which is not stored, ahead of the refused links.
+    type("Link 3", "c");
+    type("Link 2", "ftp://b");
+    type("Link 1", "");
+    await pass(2_000);
+    api.errors = refusal("links[0]", "links[1]");
+
+    await press("Publish");
+
+    expect(invalid("Link 1")).toBeNull();
+    expect(described(box("Link 2"))).toEqual(["Bad links[0]"]);
+    expect(described(box("Link 3"))).toEqual(["Bad links[1]"]);
+    expect(document.activeElement).toBe(box("Link 2"));
+
+    // A new empty field changes nothing that was refused.
+    click("Add link");
+    expect(invalid("Link 2")).toBe("true");
+
+    type("Link 2", "https://b.example");
+
+    expect(invalid("Link 2")).toBeNull();
+    expect(invalid("Link 3")).toBe("true");
+  });
+
+  it("unpublishes after a confirmation that speaks of projects", async () => {
+    await open(fakeApi({ status: "published" }));
+
+    await choose("Unpublish");
+    expect(screen.getByRole("alertdialog").textContent).toContain(
+      "It leaves the public projects page at once. Your text is kept.",
+    );
+    await confirm("Unpublish");
+
+    expect(screen.getByText("Draft")).toBeTruthy();
+    expect(refreshPublicContent).toHaveBeenCalledExactlyOnceWith("projects");
+  });
+
+  it("discards changes and loads the published project", async () => {
+    const api = fakeApi({ status: "published_with_changes" });
+    await open(api);
+    click("Add link");
+
+    await choose("Discard changes");
+    await confirm("Discard changes");
+
+    expect(box("Name").value).toBe("As published");
+    expect(box("Link 1").value).toBe("https://published.example");
+    expect(screen.queryByRole("textbox", { name: "Link 2" })).toBeNull();
+    await pass(2_000);
+    expect(api.saved).toEqual([]);
+  });
+
+  it("deletes a draft and goes back to the projects list", async () => {
+    const api = fakeApi();
+    await open(api);
+
+    await choose("Delete…");
+    await confirm("Delete");
+
+    expect(api.deleted).toBe(true);
+    expect(replace).toHaveBeenCalledExactlyOnceWith("/admin/projects");
+  });
+
+  it("offers Retry when the public pages could not be refreshed", async () => {
     await open(fakeApi());
+    refreshPublicContent.mockRejectedValueOnce(new Error("offline"));
 
-    expect(screen.queryByRole("button", { name: "Publish" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
+    await press("Publish");
+
+    expect(screen.getByRole("alert").textContent).toContain(
+      "Published, but readers may see the old version for up to 5 minutes.",
+    );
+    await press("Retry");
+    expect(refreshPublicContent).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });

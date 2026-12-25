@@ -31,7 +31,6 @@ const CONFIRMATIONS = {
   },
   unpublish: {
     title: "Unpublish this?",
-    text: "Readers get a 404 page at once. The slug and your text are kept.",
     action: "Unpublish",
     variant: "default",
   },
@@ -48,12 +47,14 @@ export function PostActions({
   status,
   disabled,
   pending,
+  unpublishWarning,
   onPublish,
   onConfirmed,
 }: {
   status: AdminPostSummary["status"];
   disabled: boolean;
   pending: PublicationAction | null;
+  unpublishWarning: string;
   onPublish: () => void;
   onConfirmed: (action: Confirmed) => void;
 }) {
@@ -61,7 +62,9 @@ export function PostActions({
   const [open, setOpen] = useState(false);
   const draft = status === "draft";
   const off = disabled || pending !== null;
-  const { title, text, action, variant } = CONFIRMATIONS[asking];
+  const confirmation = CONFIRMATIONS[asking];
+  const { title, action, variant } = confirmation;
+  const text = "text" in confirmation ? confirmation.text : unpublishWarning;
 
   function ask(about: Confirmed) {
     setAsking(about);

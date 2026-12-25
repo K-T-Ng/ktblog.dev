@@ -20,6 +20,10 @@ type Stored = Pick<
 >;
 export type Confirmed = "discard" | "unpublish" | "delete";
 
+/** A field, or one entry of a list field, as a publish error names it. */
+type ErrorField<Name extends PropertyKey> =
+  Name | `${Name & string}[${number}]`;
+
 /** The text on screen, and what a kind keeps track of beside it. */
 type Draft<Fields, Extra> = { fields: Fields; extra: Extra };
 
@@ -34,6 +38,8 @@ export type ContentType<
   /** The admin list the editor belongs to. */
   list: { href: "/admin/posts" | "/admin/projects"; label: string };
   refreshes: Parameters<typeof refreshPublicContent>[0];
+  /** What the confirmation says that unpublishing does to readers. */
+  unpublishWarning: string;
   /** Where the working copy is read; it is saved to `/draft` below it. */
   url: (id: number) => `/api/${string}`;
   /**
@@ -42,12 +48,15 @@ export type ContentType<
    */
   fieldsOf: (source: Fields) => Fields;
   extraOf: (item: Item) => Extra;
-  /** `changed` names the fields that are no longer what a publish refused. */
+  /**
+   * `changed` names the fields and list entries that are no longer what a
+   * publish refused.
+   */
   change: <Name extends keyof Fields>(
     draft: Draft<Fields, Extra>,
     name: Name,
     value: Fields[Name],
-  ) => Draft<Fields, Extra> & { changed: (keyof Fields)[] };
+  ) => Draft<Fields, Extra> & { changed: ErrorField<keyof Fields>[] };
   /** Takes over what the API may have changed without raising the revision. */
   merge: (draft: Draft<Fields, Extra>, stored: Item) => Draft<Fields, Extra>;
   /** What a publish from this editor changes besides the status. */
@@ -107,6 +116,7 @@ export function useContentEditor<
   type TextName = {
     [Key in Name]: Fields[Key] extends string ? Key : never;
   }[Name];
+  type Refusable = ErrorField<Name>;
   type Payload = Fields & { revision: number };
 
   type Copy = ReturnType<typeof copyOf<Item, Fields, Extra>>;
@@ -117,7 +127,7 @@ export function useContentEditor<
   const unconfirmed = useUnconfirmed<Payload>();
   const router = useRouter();
   // The field to focus; a new object for each refused publish.
-  const [refused, setRefused] = useState<{ field: Name } | null>(null);
+  const [refused, setRefused] = useState<{ field: Refusable } | null>(null);
   const url = type.url(item.id);
 
   const update = useCallback((change: (current: Copy) => Copy) => {
@@ -192,7 +202,7 @@ export function useContentEditor<
       })),
   });
 
-  const publication = usePublication<Name>({
+  const publication = usePublication<Refusable>({
     itemId: item.id,
     kind: type.refreshes,
     lock,
@@ -205,7 +215,12 @@ export function useContentEditor<
     revision: () => latest.current.revision,
     onRefused: (errors) => {
       const order = Object.keys(type.fieldsOf(latest.current.fields)) as Name[];
-      const field = order.find((name) => errors[name]);
+      // The entries of a list come from the API in their order.
+      const [field] = order.flatMap((name) =>
+        (Object.keys(errors) as Refusable[]).filter(
+          (key) => key === name || key.startsWith(`${name}[`),
+        ),
+      );
       if (field) setRefused({ field });
     },
   });
@@ -278,11 +293,11 @@ export function useContentEditor<
   function change<Changed extends Name>(name: Changed, value: Fields[Changed]) {
     const { changed, fields, extra } = type.change(latest.current, name, value);
     update((current) => ({ ...current, fields, extra }));
-    publication.clearErrors(changed as Name[]);
+    publication.clearErrors(changed as Refusable[]);
   }
 
   /** The id of the element that shows a field's publish error. */
-  const errorId = (name: Name) => `${type.noun}-${name}-error`;
+  const errorId = (name: Refusable) => `${type.noun}-${name}-error`;
 
   /** What a text input of one field needs. */
   const fieldProps = (name: TextName) => ({
@@ -299,6 +314,7 @@ export function useContentEditor<
   return {
     noun: type.noun,
     list: type.list,
+    unpublishWarning: type.unpublishWarning,
     fields: copy.fields,
     extra: copy.extra,
     status: copy.status,
