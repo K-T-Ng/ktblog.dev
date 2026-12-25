@@ -84,10 +84,16 @@ const tags = () =>
 
 beforeEach(() => {
   vi.useFakeTimers();
+  vi.spyOn(window, "addEventListener");
   document.cookie = "XSRF-TOKEN=csrf";
 });
 afterEach(() => {
   vi.useRealTimers();
+  // A leave warning outlives its editor while text is unsaved; drop it here.
+  for (const [type, listener] of vi.mocked(window.addEventListener).mock
+    .calls) {
+    if (type === "beforeunload") window.removeEventListener(type, listener);
+  }
 });
 
 describe("ProjectEditor", () => {
@@ -139,7 +145,6 @@ describe("ProjectEditor", () => {
   });
 
   it("adds each tag once, removes tags and takes text left in the field", async () => {
-    fakeApi();
     await open(fakeApi({ techTags: ["Kotlin"] }));
 
     addTag("Kotlin");
@@ -150,6 +155,47 @@ describe("ProjectEditor", () => {
 
     click("Remove Kotlin");
     expect(tags()).toEqual(["Caddy"]);
+  });
+
+  it.each([{ ctrlKey: true }, { metaKey: true }])(
+    "saves a tag still being typed on the save shortcut %o",
+    async (modifier) => {
+      const api = fakeApi();
+      await open(api);
+
+      type("Add tech tag", "Caddy");
+      fireEvent.keyDown(box("Add tech tag"), { key: "s", ...modifier });
+      await pass();
+
+      expect(api.saved).toMatchObject([{ techTags: ["Caddy"] }]);
+      expect(box("Add tech tag").value).toBe("");
+    },
+  );
+
+  it("warns before the page closes while a tag is being typed", async () => {
+    await open(fakeApi());
+    const closingWarns = () =>
+      !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+
+    type("Add tech tag", "Caddy");
+    expect(closingWarns()).toBe(true);
+
+    type("Add tech tag", "");
+    expect(closingWarns()).toBe(false);
+  });
+
+  it("keeps the keyboard focus in the form after a removal", async () => {
+    const links = Array.from({ length: 10 }, (_, i) => `https://${i}.example`);
+    await open(fakeApi({ techTags: ["Kotlin", "Caddy"], links }));
+
+    click("Remove Kotlin");
+    expect(document.activeElement).toBe(box("Add tech tag"));
+
+    // The button that gets the focus was disabled until this removal.
+    click("Remove link 10");
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Add link" }),
+    );
   });
 
   it("does not save or preview an empty link field", async () => {
@@ -200,6 +246,9 @@ describe("ProjectEditor", () => {
       expect(box(name).readOnly).toBe(true);
     }
     expect(box("Add tech tag").readOnly).toBe(true);
+    for (const name of ["Add tech tag", "Link 1"]) {
+      expect(box(name).className).toContain("read-only:text-muted-foreground");
+    }
     for (const name of ["Remove Kotlin", "Remove link 1", "Add link"]) {
       expect(
         screen.getByRole<HTMLButtonElement>("button", { name }).disabled,

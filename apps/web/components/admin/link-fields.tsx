@@ -1,7 +1,11 @@
 import { X } from "lucide-react";
+import { useRef } from "react";
+import { flushSync } from "react-dom";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { readOnlyStyle } from "@/lib/admin/use-content-editor";
+import { cn } from "@/lib/utils";
 
 const MAX_LINKS = 10;
 const MAX_LINK_LENGTH = 2_048;
@@ -16,6 +20,14 @@ export function LinkFields({
   readOnly: boolean;
   onChange: (links: string[]) => void;
 }) {
+  const addButton = useRef<HTMLButtonElement>(null);
+
+  function remove(index: number) {
+    // With all links in use, "Add link" takes focus only once one is gone.
+    flushSync(() => onChange(links.toSpliced(index, 1)));
+    addButton.current?.focus();
+  }
+
   return (
     <fieldset className="space-y-2">
       <legend className="mb-1 text-sm font-medium">Links</legend>
@@ -27,7 +39,7 @@ export function LinkFields({
             value={link}
             maxLength={MAX_LINK_LENGTH}
             readOnly={readOnly}
-            className="read-only:bg-muted read-only:text-muted-foreground font-mono"
+            className={cn(readOnlyStyle, "font-mono")}
             onChange={(event) =>
               onChange(links.with(index, event.target.value))
             }
@@ -37,13 +49,14 @@ export function LinkFields({
             size="icon"
             aria-label={`Remove link ${index + 1}`}
             disabled={readOnly}
-            onClick={() => onChange(links.toSpliced(index, 1))}
+            onClick={() => remove(index)}
           >
             <X />
           </Button>
         </div>
       ))}
       <Button
+        ref={addButton}
         variant="outline"
         size="sm"
         disabled={readOnly || links.length >= MAX_LINKS}

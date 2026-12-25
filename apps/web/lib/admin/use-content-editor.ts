@@ -54,7 +54,9 @@ export type ContentType<
   published: (extra: Extra) => Extra;
 };
 
-const readOnlyStyle = "read-only:bg-muted read-only:text-muted-foreground";
+/** How a text field looks while it cannot be changed. */
+export const readOnlyStyle =
+  "read-only:bg-muted read-only:text-muted-foreground";
 
 /** Whether two JSON values hold the same, however deeply. */
 function sameValue(one: unknown, other: unknown): boolean {
