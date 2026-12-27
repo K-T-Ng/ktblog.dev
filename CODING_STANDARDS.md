@@ -40,6 +40,7 @@ Judgement rules only. Anything a tool can enforce (ktlint/detekt, ESLint/Prettie
 - Server Components by default; `'use client'` only where interaction is needed, as low in the tree as possible.
 - Fetch data on the server. The browser calls same-origin `/api/*` only for user actions (likes, comments, admin edits). Outside `/api/*`, the browser calls only the web app: the admin's article preview (`POST /admin/preview`, a route handler) and the cache-expiry server action (ADR 0009).
 - TypeScript strict, no `any`.
+- TypeScript 7 and 6 are installed side by side: `tsc` comes from `@typescript/native` (7), while the `typescript` package aliases `@typescript/typescript6` for tools that import the compiler API. Remove both aliases once `typescript-eslint`, `eslint-config-next` and `openapi-typescript` support TypeScript 7 in stable releases.
 - Server code calls the API through `createApiClient()` (`lib/api/client.ts`); no hand-written `fetch` to `API_INTERNAL_URL` and no `as` casts of response bodies.
 - `lib/` does not import from `components/`; share class names through CSS or a constant.
 - Semantic, accessible HTML; every route sets `metadata` or `generateMetadata`, or carries a comment saying it inherits the root layout's.
