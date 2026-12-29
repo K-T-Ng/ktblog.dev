@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import { ArticleBody } from "@/components/article-body";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { requestTimeout } from "@/lib/api/request-timeout";
 import type { RenderedArticle } from "@/lib/markdown";
 
 const RENDER_AFTER_MS = 400;
@@ -32,10 +33,14 @@ export function ArticlePreview({
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ markdown }),
-          signal: request.signal,
+          signal: AbortSignal.any([request.signal, requestTimeout()]),
         });
         if (response.status === 401) {
           setFailure("Sign in again to update the preview.");
+          return;
+        }
+        if (response.status === 503) {
+          setFailure("The preview is unavailable right now.");
           return;
         }
         if (!response.ok) {

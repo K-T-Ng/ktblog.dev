@@ -13,14 +13,8 @@ import { tags } from "@lezer/highlight";
 import { minimalSetup } from "codemirror";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
-import { Button } from "@/components/ui/button";
 import { WindowFrame } from "@/components/window-frame";
-import {
-  COPY_FAILED_LABEL,
-  copyLabel,
-  type CopyResult,
-  createCopier,
-} from "@/lib/copy-feedback";
+import { CopyButton } from "./copy-button";
 
 // Marks a change that brings in `value`, so that it is not reported back.
 const fromProps = Annotation.define<boolean>();
@@ -74,26 +68,6 @@ const atMost = (length: number) =>
       ? []
       : change,
   );
-
-function CopyButton({ text }: { text: string }) {
-  const [result, setResult] = useState<CopyResult>(null);
-  const [copier] = useState(() => createCopier(setResult));
-
-  useEffect(() => copier.cancel, [copier]);
-
-  return (
-    <span className="ml-auto flex items-center gap-2">
-      {result === "failed" ? (
-        <span role="alert" className="text-destructive">
-          {COPY_FAILED_LABEL}
-        </span>
-      ) : null}
-      <Button variant="ghost" size="xs" onClick={() => copier.copy(text)}>
-        {copyLabel(result)}
-      </Button>
-    </span>
-  );
-}
 
 /** A box to write Markdown in, with a button that copies all of it. */
 export function MarkdownEditor({

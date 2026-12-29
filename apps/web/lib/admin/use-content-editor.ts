@@ -8,6 +8,7 @@ import {
 } from "react";
 
 import type { refreshPublicContent } from "@/app/admin/actions";
+import { requestTimeout } from "@/lib/api/request-timeout";
 import type { components } from "@/lib/api/schema";
 import { useAutosave, useUnconfirmed } from "./use-autosave";
 import { useEditLock } from "./use-edit-lock";
@@ -92,6 +93,31 @@ function sameValue(one: unknown, other: unknown): boolean {
 const isDirty = ({ fields, saved }: { fields: unknown; saved: unknown }) =>
   !sameValue(fields, saved);
 
+/** Text of one field that was on screen, unsaved, when another replaced it. */
+export type ReplacedText = { field: string; text: string };
+
+const asText = (value: unknown): string =>
+  Array.isArray(value)
+    ? value
+        .map((entry) =>
+          typeof entry === "string" ? entry : Object.values(entry).join(": "),
+        )
+        .join("\n")
+    : String(value);
+
+/** The unsaved fields of `before` that `after` no longer holds. */
+function replacedText<Fields extends Record<string, unknown>>(
+  before: { fields: Fields; saved: Fields },
+  after: Fields,
+): ReplacedText[] {
+  return Object.entries(before.fields)
+    .filter(
+      ([name, value]) =>
+        !sameValue(value, before.saved[name]) && !sameValue(value, after[name]),
+    )
+    .map(([field, value]) => ({ field, text: asText(value) }));
+}
+
 function copyOf<
   Item extends Stored & Fields,
   Fields extends Record<string, unknown>,
@@ -131,6 +157,7 @@ export function useContentEditor<
   const latest = useRef(copy);
   const unconfirmed = useUnconfirmed<Payload>();
   const router = useRouter();
+  const [replaced, setReplaced] = useState<ReplacedText[]>([]);
   // The field to focus; a new object for each refused publish.
   const [refused, setRefused] = useState<{ field: Refusable } | null>(null);
   const url = type.url(item.id);
@@ -142,7 +169,10 @@ export function useContentEditor<
 
   const fetchStored = useCallback(
     async (noteAnswer?: (answer: Response) => void): Promise<Item> => {
-      const response = await fetch(url, { cache: "no-store" });
+      const response = await fetch(url, {
+        cache: "no-store",
+        signal: requestTimeout(),
+      });
       noteAnswer?.(response);
       if (!response.ok) {
         throw new Error(`GET ${url} answered ${response.status}`);
@@ -172,7 +202,13 @@ export function useContentEditor<
               saved: type.fieldsOf(sent),
             }
           : before;
-        if (stored.revision !== current.revision) return copyOf(type, stored);
+        if (stored.revision !== current.revision) {
+          const next = copyOf(type, stored);
+          const lost = replacedText(current, next.fields);
+          // Added to what an earlier load replaced and is still to be copied.
+          if (lost.length) setReplaced((earlier) => [...earlier, ...lost]);
+          return next;
+        }
         return {
           ...current,
           ...type.merge(current, stored),
@@ -335,5 +371,7 @@ export function useContentEditor<
     change,
     errorId,
     fieldProps,
+    replaced,
+    dismissReplaced: () => setReplaced([]),
   };
 }

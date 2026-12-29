@@ -5,6 +5,7 @@ import { Activity } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { components } from "@/lib/api/schema";
+import { useFakeRequestTimeouts } from "@/test-utils/fake-request-timeouts";
 import { PostEditor } from "./post-editor";
 
 const { refreshPublicContent, replace } = vi.hoisted(() => ({
@@ -50,11 +51,19 @@ function fakeApi(stored: Partial<Post> = {}) {
     deleted: false,
     // Set to make every save fail.
     savesFail: false,
+    // Requests, as "METHOD url", that are never answered.
+    hung: new Set<string>(),
     fetch: vi.fn(async (url: string, init: RequestInit = {}) => {
       const method = init.method ?? "GET";
       const token = new Headers(init.headers).get("X-Edit-Lock");
       const body = init.body ? JSON.parse(String(init.body)) : undefined;
       api.calls.push(`${method} ${url}`);
+      if (api.hung.has(`${method} ${url}`)) {
+        const signal = init.signal;
+        return new Promise<Response>((_, reject) => {
+          signal?.addEventListener("abort", () => reject(signal.reason));
+        });
+      }
       if (url === "/admin/preview") {
         return Response.json({
           html: `<p>preview of ${body.markdown}</p>`,
@@ -151,6 +160,8 @@ function fakeApi(stored: Partial<Post> = {}) {
   return api;
 }
 
+const DRAFT = "PUT /api/admin/posts/7/draft";
+
 const pass = (ms = 0) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 async function open(api: ReturnType<typeof fakeApi>) {
@@ -192,6 +203,7 @@ beforeEach(() => {
   replace.mockReset();
   document.cookie = "XSRF-TOKEN=csrf";
   vi.spyOn(window, "addEventListener");
+  useFakeRequestTimeouts();
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -1248,5 +1260,145 @@ describe("PostEditor publishing", () => {
     await pass();
 
     expect(document.activeElement).not.toBe(field("Title"));
+  });
+});
+
+describe("PostEditor with a request that hangs", () => {
+  const publishButton = () =>
+    screen.getByRole<HTMLButtonElement>("button", { name: /^Publish/ });
+
+  it("gives up a hung save, so that Publish fails and the editor is usable", async () => {
+    const api = fakeApi();
+    await open(api);
+    api.hung.add(DRAFT);
+    type("Title", "Kept");
+    await pass(2000);
+
+    fireEvent.click(publishButton());
+    await pass(15_000);
+
+    const alerts = screen
+      .getAllByRole("alert")
+      .map((alert) => alert.textContent);
+    expect(alerts).toContain(
+      "Not published, because the changes could not be saved.",
+    );
+    expect(field("Title").readOnly).toBe(false);
+    expect(publishButton().disabled).toBe(false);
+
+    api.hung.clear();
+    await pass(30_000);
+    expect(api.post.title).toBe("Kept");
+  });
+
+  it("gives up a hung publish", async () => {
+    const api = fakeApi();
+    await open(api);
+    api.hung.add("POST /api/admin/content/7/publish");
+
+    fireEvent.click(publishButton());
+    await pass(15_000);
+
+    expect(alertText()).toBe("Could not publish. Try again.");
+    expect(publishButton().disabled).toBe(false);
+  });
+
+  it.each([`POST ${LOCK}`, "GET /api/admin/posts/7"])(
+    "offers another try when %s hangs while opening",
+    async (request) => {
+      const api = fakeApi();
+      api.hung.add(request);
+      await open(api);
+
+      await pass(15_000);
+
+      expect(alertText()).toContain("Could not open this post for editing.");
+    },
+  );
+
+  it("reports a refresh of the public pages that hangs", async () => {
+    refreshPublicContent.mockReturnValue(new Promise(() => {}));
+    const api = fakeApi();
+    await open(api);
+
+    fireEvent.click(publishButton());
+    await pass(15_000);
+
+    expect(screen.getByRole("button", { name: "Retry" })).toBeDefined();
+  });
+});
+
+describe("PostEditor when a newer stored copy replaces unsaved text", () => {
+  const writeText = vi.fn();
+  beforeEach(() => {
+    writeText.mockReset().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+  });
+
+  const app = (api: ReturnType<typeof fakeApi>, mode: "visible" | "hidden") => (
+    <Activity mode={mode}>
+      <PostEditor post={api.post} />
+    </Activity>
+  );
+  const storeElsewhere = (api: ReturnType<typeof fakeApi>) => {
+    api.post = { ...api.post, title: "Theirs", revision: 2 };
+  };
+  const copyReplaced = async (name: string) => {
+    fireEvent.click(screen.getByRole("button", { name: `Copy ${name}` }));
+    await pass();
+    return writeText.mock.lastCall?.[0];
+  };
+  const notice = () => screen.queryByText("Unsaved text was replaced.");
+
+  it("says so on return to the page and lets the text be copied", async () => {
+    const api = fakeApi();
+    const view = render(app(api, "visible"));
+    await pass();
+    api.savesFail = true;
+    type("Title", "Mine");
+    await typeBody("My body");
+    view.rerender(app(api, "hidden"));
+    await pass();
+    storeElsewhere(api);
+
+    view.rerender(app(api, "visible"));
+    await pass();
+
+    expect(field("Title").value).toBe("Theirs");
+    expect(notice()).not.toBeNull();
+    expect(await copyReplaced("title")).toBe("Mine");
+    expect(await copyReplaced("body")).toBe("My body");
+
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(notice()).toBeNull();
+  });
+
+  it("says so when the lock is taken over", async () => {
+    const api = fakeApi();
+    await open(api);
+    type("Title", "Mine");
+    api.holder = "other-tab";
+    await pass(2_000);
+    storeElsewhere(api);
+
+    fireEvent.click(screen.getByRole("button", { name: "Take over" }));
+    await pass();
+
+    expect(field("Title").value).toBe("Theirs");
+    expect(await copyReplaced("title")).toBe("Mine");
+  });
+
+  it("says nothing when no unsaved text is replaced", async () => {
+    const api = fakeApi();
+    await open(api);
+    api.holder = "other-tab";
+    await pass(30_000);
+    storeElsewhere(api);
+
+    fireEvent.click(screen.getByRole("button", { name: "Take over" }));
+    await pass();
+
+    expect(field("Title").value).toBe("Theirs");
+    expect(notice()).toBeNull();
   });
 });

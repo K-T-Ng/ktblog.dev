@@ -1,13 +1,18 @@
 import { notFound, redirect } from "next/navigation";
-import { getCurrentUser } from "./current-user";
+import { lookUpCurrentUser } from "./current-user";
 
 /**
  * Gate of every admin page. A visitor who is signed out goes to sign-in and
  * comes back to `path`; a signed-in reader gets the 404 page. The API enforces
  * the same rule on its own.
+ * Throws when the API cannot say who the visitor is.
  */
 export async function requireAdmin(path: string): Promise<void> {
-  const user = await getCurrentUser();
+  const user = await lookUpCurrentUser();
+  // The route's error page offers another try.
+  if (user === "unavailable") {
+    throw new Error("Could not check who is signed in");
+  }
   if (!user) redirect(`/login?next=${encodeURIComponent(path)}`);
   if (!user.admin) notFound();
 }

@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 
 import { refreshPublicContent } from "@/app/admin/actions";
 import { apiMutation } from "@/lib/api/mutation";
+import { withinTimeout } from "@/lib/api/request-timeout";
 import type { components } from "@/lib/api/schema";
 import { lockHeader, problemCode, type EditLock } from "./use-edit-lock";
 
@@ -90,7 +91,7 @@ export function usePublication<Field extends string>({
   async function refresh(change: Change) {
     setRefreshing(true);
     try {
-      await refreshPublicContent(kind);
+      await withinTimeout(refreshPublicContent(kind));
       setStale(null);
     } catch {
       setStale(change);

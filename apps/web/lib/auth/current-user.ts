@@ -9,14 +9,19 @@ export type CurrentUser = components["schemas"]["CurrentUserResponse"];
 const SESSION_COOKIE = "SESSION";
 const TIMEOUT_MS = 2000;
 
-function reportFailure(error: Error): null {
+function reportFailure(error: Error): "unavailable" {
   console.error("Could not load the current user", error);
   trace.getActiveSpan()?.recordException(error);
-  return null;
+  return "unavailable";
 }
 
-/** The signed-in user of this request, or null. Never throws: reading must not break on auth failures. */
-export async function getCurrentUser(): Promise<CurrentUser | null> {
+/**
+ * Who makes this request: the signed-in user, null when signed out, or
+ * "unavailable" when the API could not say. Never throws for an API failure.
+ */
+export async function lookUpCurrentUser(): Promise<
+  CurrentUser | null | "unavailable"
+> {
   const cookieStore = await cookies();
   if (!cookieStore.has(SESSION_COOKIE)) return null;
 
@@ -42,4 +47,10 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
       error instanceof Error ? error : new Error(String(error)),
     );
   }
+}
+
+/** The signed-in user, or null also when that cannot be told: for what must not break. */
+export async function getCurrentUser(): Promise<CurrentUser | null> {
+  const user = await lookUpCurrentUser();
+  return user === "unavailable" ? null : user;
 }

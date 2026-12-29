@@ -1,3 +1,4 @@
+import { requestTimeout } from "./request-timeout";
 import type { components } from "./schema";
 
 const CSRF_COOKIE = "XSRF-TOKEN";
@@ -14,6 +15,7 @@ function readCsrfCookie(): string | null {
 async function fetchCsrfToken(): Promise<string> {
   const response = await fetch("/api/auth/csrf", {
     credentials: "same-origin",
+    signal: requestTimeout(),
   });
   if (!response.ok) {
     throw new Error(`GET /api/auth/csrf answered ${response.status}`);
@@ -41,6 +43,7 @@ function send(path: string, init: MutationInit, token: string) {
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
     credentials: "same-origin",
     keepalive: init.keepalive,
+    signal: requestTimeout(),
   });
 }
 

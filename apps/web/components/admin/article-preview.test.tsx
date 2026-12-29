@@ -1,6 +1,7 @@
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { useFakeRequestTimeouts } from "@/test-utils/fake-request-timeouts";
 import { ArticlePreview } from "./article-preview";
 
 const rendered = (html: string, diagramErrors: unknown[] = []) =>
@@ -13,6 +14,7 @@ const pass = (ms = 400) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 beforeEach(() => {
   vi.useFakeTimers();
+  useFakeRequestTimeouts();
   requests.length = 0;
   fetchPreview.mockReset();
   fetchPreview.mockImplementation(async (markdown) =>
@@ -58,6 +60,24 @@ describe("ArticlePreview", () => {
     expect(screen.queryByText("old")).toBeNull();
   });
 
+  it("gives up a request that is never answered", async () => {
+    vi.stubGlobal(
+      "fetch",
+      (_: string, { signal }: RequestInit) =>
+        new Promise<Response>((_, reject) => {
+          signal!.addEventListener("abort", () => reject(signal!.reason));
+        }),
+    );
+    render(<ArticlePreview markdown="words" />);
+    await pass();
+
+    await pass(15_000);
+
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Could not update the preview.",
+    );
+  });
+
   it("asks for nothing while there is no text", async () => {
     const view = render(<ArticlePreview markdown="words" />);
     await pass();
@@ -99,6 +119,7 @@ describe("ArticlePreview", () => {
   it.each([
     [401, "Sign in again to update the preview."],
     [500, "Could not update the preview."],
+    [503, "The preview is unavailable right now."],
     [0, "Could not update the preview."],
   ])(
     "keeps the last preview and says so when it cannot update (%s)",
