@@ -1,3 +1,4 @@
+import { render, screen } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ProjectCard } from "./project-card";
@@ -63,5 +64,20 @@ describe("ProjectCard", () => {
 
     expect(html).not.toContain("<a");
     expect(html).not.toContain("Technologies");
+  });
+
+  it("lists a repeated tag or link once", () => {
+    render(
+      <ProjectCard
+        project={{
+          ...project,
+          techTags: ["Kotlin", "Kotlin"],
+          links: ["https://example.com", "https://example.com"],
+        }}
+      />,
+    );
+
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    expect(screen.getAllByRole("link")).toHaveLength(1);
   });
 });

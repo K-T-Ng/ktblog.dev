@@ -14,8 +14,7 @@ beforeEach(() => {
   getCurrentUser.mockResolvedValue({ id: 1, admin: true });
 });
 
-// The first render loads Shiki and Mermaid, which takes seconds on CI.
-describe("POST /admin/preview", { timeout: 20_000 }, () => {
+describe("POST /admin/preview", () => {
   it("renders the article as the public page does", async () => {
     const response = await markdown("## Title\n\n~~gone~~");
 

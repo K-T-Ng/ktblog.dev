@@ -120,9 +120,6 @@ export function ProjectEditor({ project }: { project: Project }) {
             project={{
               ...fields,
               name: fields.name || "Untitled",
-              // The card lists each tag and link by its text.
-              techTags: [...new Set(fields.techTags)],
-              links: [...new Set(fields.links)],
             }}
           />
         </section>

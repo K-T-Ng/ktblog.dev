@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { renderArticle } from "./markdown";
 
-// The first render loads Shiki grammars and themes, which is slow.
-describe("renderArticle", { timeout: 20_000 }, () => {
+describe("renderArticle", () => {
   it("renders headings and paragraphs", async () => {
     const { html } = await renderArticle("# Title\n\nHello *world*");
 
@@ -132,7 +131,7 @@ describe("renderArticle", { timeout: 20_000 }, () => {
   });
 });
 
-describe("renderArticle: GitHub Flavored Markdown", { timeout: 20_000 }, () => {
+describe("renderArticle: GitHub Flavored Markdown", () => {
   it("renders a table inside its own keyboard-scrollable box", async () => {
     const { html } = await renderArticle("| a | b |\n| - | - |\n| 1 | 2 |");
 
@@ -147,6 +146,12 @@ describe("renderArticle: GitHub Flavored Markdown", { timeout: 20_000 }, () => {
     const { html } = await renderArticle("~~gone~~");
 
     expect(html).toContain("<del>gone</del>");
+  });
+
+  it("keeps single tildes as written", async () => {
+    const { html } = await renderArticle("5~10 minutes, 20~30 minutes");
+
+    expect(html).toBe("<p>5~10 minutes, 20~30 minutes</p>");
   });
 
   it("turns bare URLs and email addresses into links", async () => {
@@ -200,7 +205,7 @@ describe("renderArticle: GitHub Flavored Markdown", { timeout: 20_000 }, () => {
   });
 });
 
-describe("renderArticle: diagrams", { timeout: 20_000 }, () => {
+describe("renderArticle: diagrams", () => {
   const fence = (source: string) => "```mermaid\n" + source + "\n```";
 
   it("draws a mermaid block as SVG instead of showing its source", async () => {
@@ -415,5 +420,44 @@ describe("renderArticle: diagrams", { timeout: 20_000 }, () => {
     );
 
     expect((await renderArticle(plain)).html).toBe(alone.html);
+  });
+});
+
+describe("renderArticle: link and image URLs", () => {
+  it.each([
+    ["a link", "[x](javascript:alert(1))"],
+    ["mixed case", "[x](JaVaScRiPt:alert(1))"],
+    ["an encoded colon", "[x](javascript&colon;alert(1))"],
+    ["an autolink", "<javascript:alert(1)>"],
+    ["a reference link", "[x][r]\n\n[r]: vbscript:msgbox"],
+    ["a data URL", "[x](data:text/html,hi)"],
+    ["another scheme", "[x](file:///etc/passwd)"],
+    ["an image", "![x](javascript:alert(1))"],
+    ["a data image", "![x](data:image/png;base64,AAAA)"],
+    [
+      "a diagram image",
+      'flowchart LR\n  A@{ img: "data:image/png;base64,AAAA", w: 60, h: 60 }',
+    ],
+  ])("renders %s without the URL", async (name, source) => {
+    const markdown =
+      name === "a diagram image" ? "```mermaid\n" + source + "\n```" : source;
+
+    const { html } = await renderArticle(markdown);
+
+    expect(html).not.toMatch(/\s(href|src|xlink:href)="(?!#)/);
+  });
+
+  it.each([
+    ["/posts/a", "/posts/a"],
+    ["other-post?x=1:2", "other-post?x=1:2"],
+    ["#part", "#part"],
+    ["http://example.com", "http://example.com"],
+    ["HTTPS://example.com", "HTTPS://example.com"],
+    ["mailto:me@example.com", "mailto:me@example.com"],
+  ])("keeps %s", async (url, kept) => {
+    const { html } = await renderArticle(`[x](${url}) ![y](${url})`);
+
+    expect(html).toContain(`href="${kept}"`);
+    expect(html).toContain(`src="${kept}"`);
   });
 });

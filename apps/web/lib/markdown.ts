@@ -50,6 +50,28 @@ function sectionDepth(node: Element): 2 | 3 | null {
   return null;
 }
 
+const SAFE_PROTOCOLS = new Set(["http:", "https:", "mailto:"]);
+// Only resolves relative URLs, which then count as https.
+const RELATIVE_BASE = "https://relative.invalid/";
+
+// URL reads a scheme as browsers do, whatever its case.
+function isSafeUrl(url: string): boolean {
+  return (
+    URL.canParse(url, RELATIVE_BASE) &&
+    SAFE_PROTOCOLS.has(new URL(url, RELATIVE_BASE).protocol)
+  );
+}
+
+// Runs after drawDiagrams, whose drawings can hold links and images too.
+const dropUnsafeUrls: Plugin<[], Root> = () => (tree) => {
+  visit(tree, "element", ({ properties }) => {
+    for (const name of ["href", "src", "xLinkHref"]) {
+      const url = properties[name];
+      if (typeof url === "string" && !isSafeUrl(url)) delete properties[name];
+    }
+  });
+};
+
 // The hidden heading of the footnotes is not a section of the article.
 function isFootnotes(node: Element): boolean {
   return Boolean(node.properties.dataFootnotes);
@@ -204,11 +226,13 @@ export async function renderArticle(
 ): Promise<RenderedArticle> {
   const file = await unified()
     .use(remarkParse)
-    .use(remarkGfm)
+    // A single tilde is how readers write ranges, as in 5~10.
+    .use(remarkGfm, { singleTilde: false })
     // The class is spelled out so Tailwind, which scans this file, emits it.
     .use(remarkRehype, { footnoteLabelProperties: { className: ["sr-only"] } })
     .use(collectWords)
     .use(drawDiagrams)
+    .use(dropUnsafeUrls)
     .use(rehypeSlug)
     .use(collectHeadings)
     .use(addHeadingAnchors)
