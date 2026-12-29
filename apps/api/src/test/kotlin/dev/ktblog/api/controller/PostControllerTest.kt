@@ -118,6 +118,12 @@ class PostControllerTest(
 
             assertThat(response).hasStatus(404).hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
             assertThat(response).bodyJson().extractingPath("$.status").isEqualTo(404)
+            assertThat(response).bodyJson().extractingPath("$.code").isEqualTo("post_not_found")
+            assertThat(response)
+                .bodyJson()
+                .extractingPath("$")
+                .asMap()
+                .containsOnlyKeys("title", "status", "detail", "code")
         }
     }
 

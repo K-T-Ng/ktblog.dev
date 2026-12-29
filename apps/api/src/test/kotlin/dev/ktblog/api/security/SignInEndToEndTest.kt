@@ -306,5 +306,6 @@ class SignInEndToEndTest(
 
         assertThat(response).hasStatus(404)
         assertThat(response).bodyJson().extractingPath("$.status").isEqualTo(404)
+        assertThat(response).bodyJson().extractingPath("$.code").isEqualTo("provider_not_found")
     }
 }

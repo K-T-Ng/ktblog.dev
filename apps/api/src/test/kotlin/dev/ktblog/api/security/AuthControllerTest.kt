@@ -1,6 +1,8 @@
 package dev.ktblog.api.security
 
 import com.jayway.jsonpath.JsonPath
+import dev.ktblog.api.domain.Provider
+import dev.ktblog.api.domain.SignedInUser
 import io.micrometer.observation.tck.TestObservationRegistry
 import io.micrometer.observation.tck.TestObservationRegistryAssert.assertThat
 import jakarta.servlet.http.Cookie
@@ -15,6 +17,8 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Import
 import org.springframework.context.annotation.Primary
 import org.springframework.http.HttpHeaders
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication
 import org.springframework.session.Session
 import org.springframework.session.SessionRepository
 import org.springframework.test.web.servlet.assertj.MockMvcTester
@@ -60,6 +64,25 @@ class AuthControllerTest(
 
         assertThat(response).hasStatus(401)
         assertThat(response).bodyJson().extractingPath("$.status").isEqualTo(401)
+    }
+
+    @Test
+    fun `GET me for a user that no longer exists is 401 with a code and is observed as failed`() {
+        val principal = SignedInUser(userId = -1, provider = Provider.GITHUB, admin = false)
+
+        val response =
+            mvc
+                .get()
+                .uri("/api/auth/me")
+                .with(authentication(UsernamePasswordAuthenticationToken(principal, null, emptyList())))
+                .exchange()
+
+        assertThat(response).hasStatus(401)
+        assertThat(response).bodyJson().extractingPath("$.code").isEqualTo("user_not_found")
+        assertThat(observations)
+            .hasObservationWithNameEqualTo("auth.user.get")
+            .that()
+            .hasError()
     }
 
     @Test

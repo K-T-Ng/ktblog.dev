@@ -1,5 +1,6 @@
 package dev.ktblog.api.observability
 
+import dev.ktblog.api.domain.ProblemCode
 import dev.ktblog.api.exception.ApiException
 import dev.ktblog.api.service.ObservedWrite
 import dev.ktblog.api.service.ObservedWriteAspect
@@ -149,7 +150,7 @@ class ObservedWriteTest(
         status: HttpStatus,
         outcome: String,
     ) {
-        val failure = object : ApiException(status, "expected") {}
+        val failure = object : ApiException(status, "expected", ProblemCode.ACTION_NOT_ALLOWED) {}
 
         assertThatThrownBy { writes.insertThenThrow(failure) }.isSameAs(failure)
 
@@ -182,8 +183,11 @@ class ObservedWriteTest(
     @Test
     fun `each operation writes one log line with the item id, outcome and trace id`(output: CapturedOutput) {
         writes.save("a")
-        assertThatThrownBy { writes.insertThenThrow(object : ApiException(HttpStatus.CONFLICT, "expected") {}) }
-            .isInstanceOf(ApiException::class.java)
+        assertThatThrownBy {
+            writes.insertThenThrow(
+                object : ApiException(HttpStatus.CONFLICT, "expected", ProblemCode.ACTION_NOT_ALLOWED) {},
+            )
+        }.isInstanceOf(ApiException::class.java)
         assertThatThrownBy { writes.save("b", "b") }.isInstanceOf(DataIntegrityViolationException::class.java)
 
         val lines = output.all.lines().filter { ObservedWriteAspect::class.java.name in it }
