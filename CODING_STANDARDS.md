@@ -25,6 +25,7 @@ Judgement rules only. Anything a tool can enforce (ktlint/detekt, ESLint/Prettie
 - Services throw domain exceptions that extend `ApiException` (in `exception/`, no web-layer types beyond `HttpStatus`).
 - Only the `@RestControllerAdvice` and, for 401/403 raised inside the security filter chain, `ProblemDetailsSecurityHandlers` turn exceptions into RFC 9457 Problem Details, including a catch-all that hides internal messages; controllers and services never build error responses.
 - Problem Details for a domain error carry a `code` property, a stable `snake_case` name (`edit_lock_lost`). For domain errors, clients decide by `code`, never by comparing message texts.
+- Classes stored in the session (such as `SignedInUser`) outlive a deploy: a PR that renames, moves or changes the fields of one also handles the sessions already stored, and says how in the PR body.
 - No N+1 queries (fetch join or entity graph). List endpoints are paginated.
 - Merged Liquibase changesets are immutable; changes go in new changesets.
 - A database `CHECK` list that mirrors a Kotlin enum is updated by a new changeset in the same PR that adds an enum value.

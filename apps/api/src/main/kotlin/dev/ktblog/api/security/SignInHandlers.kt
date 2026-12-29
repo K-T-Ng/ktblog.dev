@@ -46,6 +46,9 @@ class SignInSuccessHandler(
             ) {
                 // signIn has already recorded the failed outcome.
                 log.warn("Sign-in failed: {}", exception.javaClass.simpleName)
+                // The OAuth2 filter already saved the provider's authentication, with profile data.
+                SecurityContextHolder.clearContext()
+                securityContextRepository.saveContext(SecurityContextHolder.createEmptyContext(), request, response)
                 redirectToLogin(request, response, SignInFailure.FAILED)
                 return
             }

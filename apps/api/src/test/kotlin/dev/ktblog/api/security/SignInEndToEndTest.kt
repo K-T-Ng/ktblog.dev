@@ -2,27 +2,55 @@ package dev.ktblog.api.security
 
 import com.jayway.jsonpath.JsonPath
 import com.sun.net.httpserver.HttpServer
+import dev.ktblog.api.controller.signedIn
 import dev.ktblog.api.repository.UserRepository
 import jakarta.servlet.http.Cookie
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterAll
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.security.core.context.SecurityContextImpl
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository
+import org.springframework.session.Session
+import org.springframework.session.SessionRepository
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
 import org.springframework.test.web.servlet.assertj.MockMvcTester
 import org.springframework.web.util.UriComponentsBuilder
+import java.io.ByteArrayOutputStream
+import java.io.ObjectOutputStream
 import java.net.InetSocketAddress
+import java.util.Base64
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@ExtendWith(OutputCaptureExtension::class)
 class SignInEndToEndTest(
     @Autowired private val mvc: MockMvcTester,
     @Autowired private val users: UserRepository,
+    @Autowired private val jdbc: JdbcTemplate,
+    @Autowired sessionRepository: SessionRepository<*>,
 ) {
+    @Suppress("UNCHECKED_CAST")
+    private val sessions = sessionRepository as SessionRepository<Session>
+
+    @AfterEach
+    fun restoreProfileName() {
+        profileName = "The Octocat"
+    }
+
     companion object {
+        /** JSON string content of the `name` the stub provider reports. */
+        @Volatile
+        private var profileName = "The Octocat"
+
         private val provider: HttpServer =
             HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
                 createContext("/token") {
@@ -33,7 +61,7 @@ class SignInEndToEndTest(
                 }
                 createContext("/user") {
                     val body =
-                        """{"id":1001,"login":"octocat","name":"The Octocat","avatar_url":"https://a.example/1001"}"""
+                        """{"id":1001,"login":"octocat","name":"$profileName","avatar_url":"https://a.example/1001"}"""
                     it.responseHeaders.add("Content-Type", "application/json")
                     it.sendResponseHeaders(200, body.length.toLong())
                     it.responseBody.use { out -> out.write(body.toByteArray()) }
@@ -54,8 +82,13 @@ class SignInEndToEndTest(
         fun stopProvider() = provider.stop(0)
     }
 
-    private fun startSignIn(next: String): Pair<Cookie, String> {
-        val response = mvc.get().uri("/api/auth/login/github?next=$next").exchange()
+    private fun startSignIn(
+        next: String,
+        cookie: Cookie? = null,
+    ): Pair<Cookie, String> {
+        val request = mvc.get().uri("/api/auth/login/github?next=$next")
+        cookie?.let { request.cookie(it) }
+        val response = request.exchange()
         assertThat(response).hasStatus(302)
         val location = response.response.getHeader("Location").orEmpty()
         val query = UriComponentsBuilder.fromUriString(location).build().queryParams
@@ -64,6 +97,81 @@ class SignInEndToEndTest(
         assertThat(query["scope"]).containsExactly("read:user")
         return requireNotNull(response.response.getCookie("SESSION")) to
             java.net.URLDecoder.decode(query.getFirst("state").orEmpty(), Charsets.UTF_8)
+    }
+
+    private fun sessionId(cookie: Cookie) = String(Base64.getDecoder().decode(cookie.value))
+
+    /** A signed-in session whose stored principal names a class that no longer exists, as after a rename. */
+    private fun unreadableSession(): Cookie {
+        val session = sessions.createSession()
+        sessions.save(session)
+        val bytes = ByteArrayOutputStream()
+        ObjectOutputStream(bytes).use { it.writeObject(SecurityContextImpl(signedIn(admin = false))) }
+        val renamed =
+            String(bytes.toByteArray(), Charsets.ISO_8859_1)
+                .replace("dev.ktblog.api.domain.SignedInUser", "dev.ktblog.api.domain.RemovedClass")
+                .toByteArray(Charsets.ISO_8859_1)
+        jdbc.update(
+            "INSERT INTO spring_session_attributes (session_primary_id, attribute_name, attribute_bytes) " +
+                "SELECT primary_id, ?, ? FROM spring_session WHERE session_id = ?",
+            HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY,
+            renamed,
+            session.id,
+        )
+        return Cookie("SESSION", Base64.getEncoder().encodeToString(session.id.toByteArray()))
+    }
+
+    private fun get(
+        uri: String,
+        session: Cookie,
+    ) = mvc
+        .get()
+        .uri(uri)
+        .cookie(session)
+        .exchange()
+
+    @Test
+    fun `an unreadable session is treated as signed out, removed and logged`(output: CapturedOutput) {
+        val session = unreadableSession()
+
+        assertThat(get("/api/posts", session)).hasStatusOk()
+
+        assertThat(sessions.findById(sessionId(session))).isNull()
+        assertThat(get("/api/auth/me", session)).hasStatus(401)
+        assertThat(output)
+            .contains("Discarded an unreadable session")
+            .doesNotContain(sessionId(session))
+    }
+
+    @Test
+    fun `me is 401 for an unreadable session`() {
+        assertThat(get("/api/auth/me", unreadableSession())).hasStatus(401)
+    }
+
+    @Test
+    fun `signing in works with the cookie of an unreadable session`() {
+        val (session, state) = startSignIn("/posts", unreadableSession())
+
+        val callback = get("/api/auth/callback/github?code=abc&state=$state", session)
+
+        assertThat(callback.response.getHeader("Location")).isEqualTo("/posts")
+        assertThat(get("/api/auth/me", requireNotNull(callback.response.getCookie("SESSION")))).hasStatusOk()
+    }
+
+    @Test
+    fun `a sign-in that cannot be stored leaves no authentication in the session`() {
+        // PostgreSQL rejects NUL in text, so storing this reader fails.
+        profileName = "nul\\u0000"
+        val (session, state) = startSignIn("/posts")
+
+        val callback = get("/api/auth/callback/github?code=abc&state=$state", session)
+
+        assertThat(callback.response.getHeader("Location")).isEqualTo("/login?error=failed&next=/posts")
+        val after = callback.response.getCookie("SESSION") ?: session
+        val stored = sessions.findById(sessionId(after))
+        assertThat(stored?.attributeNames.orEmpty())
+            .doesNotContain(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY)
+        assertThat(get("/api/auth/me", after)).hasStatus(401)
     }
 
     @Test
