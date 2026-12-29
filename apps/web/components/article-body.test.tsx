@@ -47,6 +47,8 @@ describe("ArticleBody", () => {
     await wait(5000);
 
     expect(screen.getByRole("alert").textContent).toBe("copy failed");
+    // Before the button, which sits at the end of the bar and so stays put.
+    expect(screen.getByRole("alert").nextElementSibling).toBe(copyButton());
     expect(copyButton().textContent).toBe("copy");
 
     writeText.mockResolvedValue();

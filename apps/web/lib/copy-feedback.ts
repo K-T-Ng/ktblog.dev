@@ -2,10 +2,11 @@ const COPIED_MS = 1200;
 
 export type CopyResult = "copied" | "failed" | null;
 
+export const COPY_LABEL = "copy";
 export const COPY_FAILED_LABEL = "copy failed";
 
 export function copyLabel(result: CopyResult): string {
-  return result === "copied" ? "copied ✓" : "copy";
+  return result === "copied" ? "copied ✓" : COPY_LABEL;
 }
 
 /**

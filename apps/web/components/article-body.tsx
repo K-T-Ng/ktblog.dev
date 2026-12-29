@@ -23,7 +23,8 @@ function copierFor(button: HTMLElement) {
     alert.role = "alert";
     alert.className = "text-destructive text-sm";
     alert.textContent = COPY_FAILED_LABEL;
-    button.after(alert);
+    // The button is pushed to the end of the bar; an alert after it would move it.
+    button.before(alert);
   });
 }
 

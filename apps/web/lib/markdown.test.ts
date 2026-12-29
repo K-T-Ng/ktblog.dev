@@ -205,9 +205,9 @@ describe("renderArticle: GitHub Flavored Markdown", () => {
   });
 });
 
-describe("renderArticle: diagrams", () => {
-  const fence = (source: string) => "```mermaid\n" + source + "\n```";
+const fence = (source: string) => "```mermaid\n" + source + "\n```";
 
+describe("renderArticle: diagrams", () => {
   it("draws a mermaid block as SVG instead of showing its source", async () => {
     const { html, diagramErrors } = await renderArticle(
       fence("flowchart LR\n  Editor --> Lock"),
@@ -436,28 +436,27 @@ describe("renderArticle: link and image URLs", () => {
     ["a data image", "![x](data:image/png;base64,AAAA)"],
     [
       "a diagram image",
-      'flowchart LR\n  A@{ img: "data:image/png;base64,AAAA", w: 60, h: 60 }',
+      fence(
+        'flowchart LR\n  A@{ img: "data:image/png;base64,AAAA", w: 60, h: 60 }',
+      ),
     ],
-  ])("renders %s without the URL", async (name, source) => {
-    const markdown =
-      name === "a diagram image" ? "```mermaid\n" + source + "\n```" : source;
-
-    const { html } = await renderArticle(markdown);
+  ])("renders %s without the URL", async (_name, source) => {
+    const { html } = await renderArticle(source);
 
     expect(html).not.toMatch(/\s(href|src|xlink:href)="(?!#)/);
   });
 
   it.each([
-    ["/posts/a", "/posts/a"],
-    ["other-post?x=1:2", "other-post?x=1:2"],
-    ["#part", "#part"],
-    ["http://example.com", "http://example.com"],
-    ["HTTPS://example.com", "HTTPS://example.com"],
-    ["mailto:me@example.com", "mailto:me@example.com"],
-  ])("keeps %s", async (url, kept) => {
+    "/posts/a",
+    "other-post?x=1:2",
+    "#part",
+    "http://example.com",
+    "HTTPS://example.com",
+    "mailto:me@example.com",
+  ])("keeps %s", async (url) => {
     const { html } = await renderArticle(`[x](${url}) ![y](${url})`);
 
-    expect(html).toContain(`href="${kept}"`);
-    expect(html).toContain(`src="${kept}"`);
+    expect(html).toContain(`href="${url}"`);
+    expect(html).toContain(`src="${url}"`);
   });
 });
