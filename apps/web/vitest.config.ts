@@ -6,6 +6,11 @@ const shared = {
   resolve: { alias: { "@": fileURLToPath(new URL(".", import.meta.url)) } },
 };
 
+// The first renderArticle call loads Shiki and Mermaid, which takes seconds.
+const testTimeout = 20_000;
+// Error boundaries are client components, so their tests click in a DOM.
+const domTests = ["components/**/*.test.tsx", "app/**/*error.test.tsx"];
+
 export default defineConfig({
   test: {
     projects: [
@@ -14,7 +19,8 @@ export default defineConfig({
         test: {
           name: "components",
           environment: "jsdom",
-          include: ["components/**/*.test.tsx"],
+          testTimeout,
+          include: domTests,
           setupFiles: ["./vitest.setup.ts"],
         },
       },
@@ -23,8 +29,9 @@ export default defineConfig({
         test: {
           name: "node",
           environment: "node",
+          testTimeout,
           include: ["**/*.test.{ts,tsx}"],
-          exclude: ["node_modules/**", ".next/**", "components/**/*.test.tsx"],
+          exclude: ["node_modules/**", ".next/**", ...domTests],
         },
       },
     ],

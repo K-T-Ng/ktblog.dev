@@ -15,8 +15,12 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { WindowFrame } from "@/components/window-frame";
-
-const FEEDBACK_MS = 1200;
+import {
+  COPY_FAILED_LABEL,
+  copyLabel,
+  type CopyResult,
+  createCopier,
+} from "@/lib/copy-feedback";
 
 // Marks a change that brings in `value`, so that it is not reported back.
 const fromProps = Annotation.define<boolean>();
@@ -72,33 +76,20 @@ const atMost = (length: number) =>
   );
 
 function CopyButton({ text }: { text: string }) {
-  const [result, setResult] = useState<"copied" | "failed" | null>(null);
+  const [result, setResult] = useState<CopyResult>(null);
+  const [copier] = useState(() => createCopier(setResult));
 
-  // A failure stays until the next try, so there is time to read it.
-  useEffect(() => {
-    if (result !== "copied") return;
-    const timer = setTimeout(() => setResult(null), FEEDBACK_MS);
-    return () => clearTimeout(timer);
-  }, [result]);
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(text);
-      setResult("copied");
-    } catch {
-      setResult("failed");
-    }
-  }
+  useEffect(() => copier.cancel, [copier]);
 
   return (
     <span className="ml-auto flex items-center gap-2">
       {result === "failed" ? (
         <span role="alert" className="text-destructive">
-          copy failed
+          {COPY_FAILED_LABEL}
         </span>
       ) : null}
-      <Button variant="ghost" size="xs" onClick={copy}>
-        {result === "copied" ? "copied ✓" : "copy"}
+      <Button variant="ghost" size="xs" onClick={() => copier.copy(text)}>
+        {copyLabel(result)}
       </Button>
     </span>
   );

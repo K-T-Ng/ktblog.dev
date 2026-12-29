@@ -15,8 +15,8 @@ import {
   isDiagramCode,
   type DiagramError,
 } from "./diagrams";
+import { COPY_LABEL } from "./copy-feedback";
 
-const COPY_LABEL = "copy";
 // Same classes as buttonVariants({ variant: "ghost", size: "xs" }) plus ml-auto; lib/ must not import components/.
 const COPY_BUTTON_CLASSES =
   "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50 h-6 gap-1 rounded-[min(var(--radius-md),10px)] px-2 text-xs in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3 ml-auto";
@@ -49,6 +49,28 @@ function sectionDepth(node: Element): 2 | 3 | null {
   if (node.tagName === "h3") return 3;
   return null;
 }
+
+const SAFE_PROTOCOLS = new Set(["http:", "https:", "mailto:"]);
+// Only resolves relative URLs, which then count as https.
+const RELATIVE_BASE = "https://relative.invalid/";
+
+// URL reads a scheme as browsers do, whatever its case.
+function isSafeUrl(url: string): boolean {
+  return (
+    URL.canParse(url, RELATIVE_BASE) &&
+    SAFE_PROTOCOLS.has(new URL(url, RELATIVE_BASE).protocol)
+  );
+}
+
+// Runs after drawDiagrams, whose drawings can hold links and images too.
+const dropUnsafeUrls: Plugin<[], Root> = () => (tree) => {
+  visit(tree, "element", ({ properties }) => {
+    for (const name of ["href", "src", "xLinkHref"]) {
+      const url = properties[name];
+      if (typeof url === "string" && !isSafeUrl(url)) delete properties[name];
+    }
+  });
+};
 
 // The hidden heading of the footnotes is not a section of the article.
 function isFootnotes(node: Element): boolean {
@@ -204,11 +226,13 @@ export async function renderArticle(
 ): Promise<RenderedArticle> {
   const file = await unified()
     .use(remarkParse)
-    .use(remarkGfm)
+    // A single tilde is how readers write ranges, as in 5~10.
+    .use(remarkGfm, { singleTilde: false })
     // The class is spelled out so Tailwind, which scans this file, emits it.
     .use(remarkRehype, { footnoteLabelProperties: { className: ["sr-only"] } })
     .use(collectWords)
     .use(drawDiagrams)
+    .use(dropUnsafeUrls)
     .use(rehypeSlug)
     .use(collectHeadings)
     .use(addHeadingAnchors)
