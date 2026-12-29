@@ -86,17 +86,23 @@ jobs:
           ssh "$DEPLOY_TARGET" "umask 077 && cat > $DEPLOY_DIR/.env" < env.generated
           rm env.generated
       - name: Pull and restart
+        # `up -d` does not recreate a container when only the content of a bind-mounted file changes,
+        # so the services that mount a config file are always recreated.
         run: |
-          # shellcheck disable=SC2029 # DEPLOY_DIR is deliberately expanded on the runner
-          ssh "$DEPLOY_TARGET" "cd $DEPLOY_DIR && docker compose -f compose.prod.yaml pull && docker compose -f compose.prod.yaml up -d --remove-orphans --wait --wait-timeout 300"
+          compose="docker compose -f compose.prod.yaml"
+          wait="--wait --wait-timeout 300"
+          # shellcheck disable=SC2029 # the variables are deliberately expanded on the runner
+          ssh "$DEPLOY_TARGET" "cd $DEPLOY_DIR && $compose pull && $compose up -d --remove-orphans $wait && $compose up -d --force-recreate --no-deps $wait caddy otel-collector"
       - name: Check the site is up
         run: |
           for attempt in 1 2 3 4 5 6 7 8 9 10; do
             response="$(curl --silent --max-time 10 --write-out ' HTTP %{http_code}' https://ktblog.dev/api/health || true)"
-            echo "attempt $attempt: $response"
+            headers="$(curl --silent --max-time 10 --head https://ktblog.dev/ || true)"
+            csp="$(grep -ci '^content-security-policy:' <<< "$headers" || true)"
+            echo "attempt $attempt: $response, Content-Security-Policy headers on /: $csp"
             # 200 alone is not enough: the endpoint also answers 200 with status DEGRADED when the database is down.
-            if [[ "$response" == *'"status":"UP"'*' HTTP 200' ]]; then exit 0; fi
+            if [[ "$response" == *'"status":"UP"'*' HTTP 200' && "$csp" != 0 ]]; then exit 0; fi
             sleep 6
           done
-          echo "::error::https://ktblog.dev/api/health did not report status UP with HTTP 200"
+          echo "::error::https://ktblog.dev/api/health did not report status UP with HTTP 200, or https://ktblog.dev/ answered without a Content-Security-Policy header"
           exit 1
