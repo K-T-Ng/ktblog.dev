@@ -136,7 +136,14 @@ class SignInEndToEndTest(
 
         assertThat(get("/api/posts", session)).hasStatusOk()
 
-        assertThat(sessions.findById(sessionId(session))).isNull()
+        // Read the table: the repository reports an unreadable session as absent even when it is still stored.
+        val rows =
+            jdbc.queryForObject(
+                "SELECT count(*) FROM spring_session WHERE session_id = ?",
+                Int::class.java,
+                sessionId(session),
+            )
+        assertThat(rows).isZero()
         assertThat(get("/api/auth/me", session)).hasStatus(401)
         assertThat(output)
             .contains("Discarded an unreadable session")
@@ -167,11 +174,11 @@ class SignInEndToEndTest(
         val callback = get("/api/auth/callback/github?code=abc&state=$state", session)
 
         assertThat(callback.response.getHeader("Location")).isEqualTo("/login?error=failed&next=/posts")
-        val after = callback.response.getCookie("SESSION") ?: session
-        val stored = sessions.findById(sessionId(after))
+        val cookieAfterCallback = callback.response.getCookie("SESSION") ?: session
+        val stored = sessions.findById(sessionId(cookieAfterCallback))
         assertThat(stored?.attributeNames.orEmpty())
             .doesNotContain(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY)
-        assertThat(get("/api/auth/me", after)).hasStatus(401)
+        assertThat(get("/api/auth/me", cookieAfterCallback)).hasStatus(401)
     }
 
     @Test

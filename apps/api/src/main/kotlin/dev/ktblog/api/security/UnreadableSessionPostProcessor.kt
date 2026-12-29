@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component
  * deleted and reported as absent, so its reader is signed out instead of failing on every request.
  */
 @Component
-class DiscardUnreadableSessions : BeanPostProcessor {
+class UnreadableSessionPostProcessor : BeanPostProcessor {
     // Spring Boot only configures JDBC sessions while there is no other SessionRepository bean, so wrap its own.
     override fun postProcessAfterInitialization(
         bean: Any,
@@ -24,7 +24,7 @@ class DiscardUnreadableSessions : BeanPostProcessor {
 private class ReadableSessionRepository<S : Session>(
     private val delegate: SessionRepository<S>,
 ) : SessionRepository<S> by delegate {
-    private val log = LoggerFactory.getLogger(DiscardUnreadableSessions::class.java)
+    private val log = LoggerFactory.getLogger(UnreadableSessionPostProcessor::class.java)
 
     override fun findById(id: String): S? {
         val session = delegate.findById(id) ?: return null
