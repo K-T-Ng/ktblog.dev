@@ -15,10 +15,11 @@ class AuthService(
 ) {
     /** Name and avatar are read fresh from `users`; the session only carries id, provider and admin. */
     @Transactional(readOnly = true)
-    fun currentUser(signedIn: SignedInUser): CurrentUserResponse {
-        val user = userRepository.findById(signedIn.userId).orElseThrow { UserNotFoundException() }
-        return CurrentUserResponse(signedIn.userId, user.displayName, user.avatarUrl, signedIn.provider, signedIn.admin)
-    }
+    fun currentUser(signedIn: SignedInUser): CurrentUserResponse =
+        observationRegistry.observeOperation("auth.user.get") {
+            val user = userRepository.findById(signedIn.userId).orElseThrow { UserNotFoundException() }
+            CurrentUserResponse(signedIn.userId, user.displayName, user.avatarUrl, signedIn.provider, signedIn.admin)
+        }
 
     /** Records the logout; the controller ends the session. Logging out without a session is not an error. */
     fun logout(hadSession: Boolean) {

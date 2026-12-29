@@ -26,6 +26,12 @@ paths:
       responses:
         "204":
           description: No Content
+        default:
+          description: Problem Details
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
   /api/admin/projects/{id}/draft:
     put:
       tags:
@@ -57,6 +63,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SavedDraftResponse"
+        default:
+          description: Problem Details
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
   /api/admin/posts/{id}/draft:
     put:
       tags:
@@ -88,6 +100,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SavedDraftResponse"
+        default:
+          description: Problem Details
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
   /api/admin/content/{id}/lock:
     put:
       tags:
@@ -113,6 +131,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/EditLockResponse"
+        default:
+          description: Problem Details
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
     post:
       tags:
       - edit-lock-controller
@@ -137,6 +161,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/EditLockResponse"
+        default:
+          description: Problem Details
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
     delete:
       tags:
       - edit-lock-controller
@@ -157,6 +187,12 @@ paths:
       responses:
         "204":
           description: No Content
+        default:
+          description: Problem Details
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
   /api/admin/about/draft:
     put:
       tags:
@@ -182,6 +218,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SavedDraftResponse"
+        default:
+          description: Problem Details
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
   /api/auth/logout:
     post:
       tags:
@@ -190,6 +232,12 @@ paths:
       responses:
         "204":
           description: No Content
+        default:
+          description: Problem Details
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
   /api/admin/projects:
     get:
       tags:
@@ -221,6 +269,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AdminProjectPage"
+        default:
+          description: Problem Details
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
     post:
       tags:
       - admin-project-controller
@@ -232,6 +286,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CreatedProjectResponse"
+        default:
+          description: Problem Details
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
   /api/admin/posts:
     get:
       tags:
@@ -263,6 +323,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AdminPostPage"
+        default:
+          description: Problem Details
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
     post:
       tags:
       - admin-post-controller
@@ -274,6 +340,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CreatedPostResponse"
+        default:
+          description: Problem Details
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
   /api/admin/content/{id}/unpublish:
     post:
       tags:
@@ -299,6 +371,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ContentStateResponse"
+        default:
+          description: Problem Details
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
   /api/admin/content/{id}/publish:
     post:
       tags:
@@ -330,6 +408,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ContentStateResponse"
+        default:
+          description: Problem Details
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
   /api/admin/content/{id}/discard:
     post:
       tags:
@@ -355,6 +439,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SavedDraftResponse"
+        default:
+          description: Problem Details
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
   /api/projects:
     get:
       tags:
@@ -386,6 +476,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ProjectPage"
+        default:
+          description: Problem Details
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
   /api/posts:
     get:
       tags:
@@ -417,6 +513,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PostPage"
+        default:
+          description: Problem Details
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
   /api/posts/{slug}:
     get:
       tags:
@@ -435,6 +537,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PostResponse"
+        default:
+          description: Problem Details
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
   /api/health:
     get:
       tags:
@@ -447,6 +555,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthResponse"
+        default:
+          description: Problem Details
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
   /api/auth/me:
     get:
       tags:
@@ -459,6 +573,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CurrentUserResponse"
+        default:
+          description: Problem Details
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
   /api/auth/csrf:
     get:
       tags:
@@ -471,6 +591,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CsrfTokenResponse"
+        default:
+          description: Problem Details
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
   /api/admin/projects/{id}:
     get:
       tags:
@@ -490,6 +616,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AdminProjectResponse"
+        default:
+          description: Problem Details
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
   /api/admin/posts/{id}:
     get:
       tags:
@@ -509,6 +641,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AdminPostResponse"
+        default:
+          description: Problem Details
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
   /api/admin/about:
     get:
       tags:
@@ -521,6 +659,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AdminAboutResponse"
+        default:
+          description: Problem Details
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
   /api/about:
     get:
       tags:
@@ -533,6 +677,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AboutResponse"
+        default:
+          description: Problem Details
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
   /api/admin/content/{id}:
     delete:
       tags:
@@ -554,6 +704,12 @@ paths:
       responses:
         "204":
           description: No Content
+        default:
+          description: Problem Details
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
 components:
   schemas:
     UpdateProjectPositionRequest:
@@ -1163,3 +1319,52 @@ components:
       required:
       - introduction
       - stack
+    FieldError:
+      type: object
+      properties:
+        field:
+          type: string
+        message:
+          type: string
+      required:
+      - field
+      - message
+    ProblemResponse:
+      type: object
+      properties:
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+        detail:
+          type: string
+        instance:
+          type:
+          - string
+          - "null"
+        code:
+          type:
+          - string
+          - "null"
+          enum:
+          - action_not_allowed
+          - edit_lock_held
+          - edit_lock_lost
+          - item_not_found
+          - post_not_found
+          - provider_not_found
+          - publish_invalid
+          - revision_conflict
+          - slug_taken
+          - user_not_found
+        errors:
+          type:
+          - array
+          - "null"
+          items:
+            $ref: "#/components/schemas/FieldError"
+      required:
+      - detail
+      - status
+      - title
