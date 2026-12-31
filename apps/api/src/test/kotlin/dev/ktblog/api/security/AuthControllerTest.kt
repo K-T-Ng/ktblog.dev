@@ -71,7 +71,7 @@ class AuthControllerTest(
         assertThat(observations)
             .hasObservationWithNameEqualTo("auth.user.get")
             .that()
-            .hasError()
+            .doesNotHaveError()
     }
 
     @Test

@@ -76,42 +76,42 @@ class PostDraftService(
         if (slug != fixedSlug) throw ActionNotAllowedException("The slug cannot change after the first publish")
     }
 
+    @ObservedRead("posts.admin.list")
     @Transactional(readOnly = true)
     fun list(
         page: Int,
         size: Int,
-    ): AdminPostPage =
-        observationRegistry.observeOperation("posts.admin.list") {
-            val result = postDraftRepository.findStates(PageRequest.of(page, size))
-            AdminPostPage(
-                items = result.content.map { it.toSummaryResponse() },
-                page = result.number,
-                size = result.size,
-                totalItems = result.totalElements,
-                totalPages = result.totalPages,
-            )
-        }
+    ): AdminPostPage {
+        val result = postDraftRepository.findStates(PageRequest.of(page, size))
+        return AdminPostPage(
+            items = result.content.map { it.toSummaryResponse() },
+            page = result.number,
+            size = result.size,
+            totalItems = result.totalElements,
+            totalPages = result.totalPages,
+        )
+    }
 
     // One snapshot, so that the revision belongs to the text even while another tab saves.
+    @ObservedRead("posts.admin.get")
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    fun get(itemId: Long): AdminPostResponse =
-        observationRegistry.observeOperation("posts.admin.get") {
-            val state = postDraftRepository.findState(itemId) ?: throw ContentItemNotFoundException(itemId)
-            val draft = postDraftRepository.getReferenceById(itemId)
-            AdminPostResponse(
-                id = itemId,
-                title = draft.title,
-                slug = draft.slug,
-                summary = draft.summary,
-                body = draft.body,
-                revision = state.revision,
-                status = state.status,
-                slugFixed = state.publishedAt != null,
-                publishedAt = state.publishedAt,
-                updatedAt = state.updatedAt,
-                changedAt = state.changedAt,
-            )
-        }
+    fun get(itemId: Long): AdminPostResponse {
+        val state = postDraftRepository.findState(itemId) ?: throw ContentItemNotFoundException(itemId)
+        val draft = postDraftRepository.getReferenceById(itemId)
+        return AdminPostResponse(
+            id = itemId,
+            title = draft.title,
+            slug = draft.slug,
+            summary = draft.summary,
+            body = draft.body,
+            revision = state.revision,
+            status = state.status,
+            slugFixed = state.publishedAt != null,
+            publishedAt = state.publishedAt,
+            updatedAt = state.updatedAt,
+            changedAt = state.changedAt,
+        )
+    }
 
     private fun PostState.toSummaryResponse() =
         AdminPostSummaryResponse(itemId, title, status, publishedAt, updatedAt, changedAt)

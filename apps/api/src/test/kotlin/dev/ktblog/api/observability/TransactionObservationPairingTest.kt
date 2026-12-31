@@ -1,6 +1,7 @@
 package dev.ktblog.api.observability
 
 import dev.ktblog.api.KtblogApiApplication
+import dev.ktblog.api.service.ObservedRead
 import dev.ktblog.api.service.ObservedWrite
 import dev.ktblog.api.service.SignInService
 import org.assertj.core.api.Assertions.assertThat
@@ -10,10 +11,10 @@ import org.springframework.transaction.annotation.Transactional
 import java.io.File
 import java.lang.reflect.Method
 
-/** A write without its observation goes unnoticed, and an observation without its transaction reports too early. */
-class ObservedWritePairingTest {
+/** An unobserved transaction goes unnoticed, and an observation on the wrong kind of transaction misleads. */
+class TransactionObservationPairingTest {
     @Test
-    fun `every write transaction in a service is observed, and every observed write is a transaction`() {
+    fun `every transaction in a service is observed, and every observed method has its kind of transaction`() {
         // SignInService observes inside its transaction.
         // CODING_STANDARDS.md (Observability) names it the one exception.
         val unpaired = productionClasses().filter { it != SignInService::class.java }.flatMap { unpairedMethods(it) }
@@ -24,7 +25,14 @@ class ObservedWritePairingTest {
     @Test
     fun `the rule names each method that has only half of the pair`() {
         assertThat(unpairedMethods(Halves::class.java, isService = true))
-            .containsExactlyInAnyOrder("Halves.unobserved", "Halves.withoutTransaction", "Halves.readOnly")
+            .containsExactlyInAnyOrder(
+                "Halves.unobserved",
+                "Halves.withoutTransaction",
+                "Halves.readOnly",
+                "Halves.unobservedRead",
+                "Halves.readWithoutTransaction",
+                "Halves.writingRead",
+            )
         assertThat(unpairedMethods(ClassLevel::class.java, isService = true)).containsExactly("ClassLevel.write")
     }
 
@@ -33,11 +41,22 @@ class ObservedWritePairingTest {
         @Transactional
         fun paired() = Unit
 
+        @ObservedRead("a.paired.read")
         @Transactional(readOnly = true)
-        fun read() = Unit
+        fun pairedRead() = Unit
 
         @Transactional
         fun unobserved() = Unit
+
+        @Transactional(readOnly = true)
+        fun unobservedRead() = Unit
+
+        @ObservedRead("a.alone.read")
+        fun readWithoutTransaction() = Unit
+
+        @ObservedRead("a.write")
+        @Transactional
+        fun writingRead() = Unit
 
         @ObservedWrite("a.alone")
         fun withoutTransaction() = Unit
@@ -72,7 +91,7 @@ class ObservedWritePairingTest {
             .also { classes -> assertThat(classes).contains(SignInService::class.java) }
     }
 
-    /** Only services must observe their writes; an observed write needs its transaction wherever it is. */
+    /** Only services must observe their transactions; an observed method needs its transaction wherever it is. */
     private fun unpairedMethods(
         type: Class<*>,
         isService: Boolean = type.packageName.startsWith(SignInService::class.java.packageName),
@@ -80,17 +99,18 @@ class ObservedWritePairingTest {
         type.declaredMethods
             .filterNot { it.isSynthetic }
             .filter { method ->
-                val observed = method.isAnnotationPresent(ObservedWrite::class.java)
-                observed != isWriteTransaction(type, method) && (observed || isService)
+                val transaction = transactionOf(type, method)
+                val observedWrite = method.isAnnotationPresent(ObservedWrite::class.java)
+                val observedRead = method.isAnnotationPresent(ObservedRead::class.java)
+                val wrongWrite = observedWrite != (transaction?.readOnly == false)
+                val wrongRead = observedRead != (transaction?.readOnly == true)
+                (wrongWrite && (observedWrite || isService)) || (wrongRead && (observedRead || isService))
             }.map { "${type.simpleName}.${it.name}" }
 
-    private fun isWriteTransaction(
+    private fun transactionOf(
         type: Class<*>,
         method: Method,
-    ): Boolean {
-        val transaction =
-            AnnotatedElementUtils.findMergedAnnotation(method, Transactional::class.java)
-                ?: AnnotatedElementUtils.findMergedAnnotation(type, Transactional::class.java)
-        return transaction != null && !transaction.readOnly
-    }
+    ): Transactional? =
+        AnnotatedElementUtils.findMergedAnnotation(method, Transactional::class.java)
+            ?: AnnotatedElementUtils.findMergedAnnotation(type, Transactional::class.java)
 }

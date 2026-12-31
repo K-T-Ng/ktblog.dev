@@ -47,20 +47,20 @@ class AboutDraftService(
     }
 
     // One snapshot, so that the revision belongs to the fields even while another tab saves.
+    @ObservedRead("about.admin.get")
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    fun get(): AdminAboutResponse =
-        observationRegistry.observeOperation("about.admin.get") {
-            val draft = aboutDraftRepository.findAll().single()
-            val item = contentItemRepository.getReferenceById(draft.itemId)
-            AdminAboutResponse(
-                id = draft.itemId,
-                introduction = draft.body,
-                stack = draft.stack.toDtos(),
-                revision = item.revision,
-                status = status(draft),
-                changedAt = checkNotNull(item.updatedAt),
-            )
-        }
+    fun get(): AdminAboutResponse {
+        val draft = aboutDraftRepository.findAll().single()
+        val item = contentItemRepository.getReferenceById(draft.itemId)
+        return AdminAboutResponse(
+            id = draft.itemId,
+            introduction = draft.body,
+            stack = draft.stack.toDtos(),
+            revision = item.revision,
+            status = status(draft),
+            changedAt = checkNotNull(item.updatedAt),
+        )
+    }
 
     private fun status(draft: AboutDraft): ContentStatus {
         val page = aboutPageRepository.getReferenceById(draft.itemId)
