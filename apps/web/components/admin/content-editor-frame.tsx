@@ -5,6 +5,7 @@ import { LockBanner } from "./lock-banner";
 import { PostActions } from "./post-actions";
 import { PostStatus } from "./post-status";
 import { PublicationNotices } from "./publication-notices";
+import { ReplacedTextNotice } from "./replaced-text-notice";
 import { SignInBanner } from "./sign-in-banner";
 
 type Editor = ReturnType<typeof useContentEditor>;
@@ -37,6 +38,8 @@ type FlowState = Pick<
   | "publication"
   | "publish"
   | "runConfirmed"
+  | "replaced"
+  | "dismissReplaced"
 >;
 
 /** The top bar and banners around the fields of a content editor. */
@@ -107,6 +110,10 @@ export function ContentEditorFrame({
             : "Could not save. Your text is still here and will be sent again; press Ctrl/Cmd+S to try now."}
         </p>
       ) : null}
+      <ReplacedTextNotice
+        replaced={editor.replaced}
+        onDismiss={editor.dismissReplaced}
+      />
       <PublicationNotices publication={publication} />
       {children}
     </>

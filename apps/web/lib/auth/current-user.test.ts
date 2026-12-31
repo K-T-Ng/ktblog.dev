@@ -10,7 +10,7 @@ vi.mock("next/headers", () => ({
   }),
 }));
 
-import { getCurrentUser } from "./current-user";
+import { getCurrentUser, lookUpCurrentUser } from "./current-user";
 
 const USER = {
   id: 42,
@@ -105,5 +105,44 @@ describe("getCurrentUser", () => {
 
     gate.resolve();
     await expect(user).resolves.toEqual(USER);
+  });
+});
+
+describe("lookUpCurrentUser", () => {
+  beforeEach(() => {
+    vi.stubEnv("API_INTERNAL_URL", "http://api.test:8080");
+    vi.stubEnv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://otel.test:4318");
+    cookieStore.value = "SESSION=abc";
+    io.mockReset().mockResolvedValue(undefined);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  it("is null when the API says the visitor is signed out", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response(null, { status: 401 })),
+    );
+
+    await expect(lookUpCurrentUser()).resolves.toBeNull();
+  });
+
+  it.each([
+    ["fails", async () => new Response(null, { status: 503 })],
+    [
+      "times out",
+      async () => {
+        throw new DOMException("Timed out", "TimeoutError");
+      },
+    ],
+  ])("is unavailable when the API %s", async (_, answer) => {
+    vi.stubGlobal("fetch", vi.fn(answer));
+
+    await expect(lookUpCurrentUser()).resolves.toBe("unavailable");
   });
 });

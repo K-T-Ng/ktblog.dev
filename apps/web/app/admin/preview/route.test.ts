@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { getCurrentUser } = vi.hoisted(() => ({ getCurrentUser: vi.fn() }));
-vi.mock("@/lib/auth/current-user", () => ({ getCurrentUser }));
+const { lookUpCurrentUser } = vi.hoisted(() => ({
+  lookUpCurrentUser: vi.fn(),
+}));
+vi.mock("@/lib/auth/current-user", () => ({ lookUpCurrentUser }));
 
 import { POST } from "./route";
 
@@ -10,8 +12,8 @@ const preview = (body: string) =>
 const markdown = (text: unknown) => preview(JSON.stringify({ markdown: text }));
 
 beforeEach(() => {
-  getCurrentUser.mockReset();
-  getCurrentUser.mockResolvedValue({ id: 1, admin: true });
+  lookUpCurrentUser.mockReset();
+  lookUpCurrentUser.mockResolvedValue({ id: 1, admin: true });
 });
 
 describe("POST /admin/preview", () => {
@@ -38,8 +40,9 @@ describe("POST /admin/preview", () => {
   it.each([
     ["a signed-out visitor", null, 401],
     ["a signed-in reader", { id: 2, admin: false }, 403],
+    ["anyone while the sign-in cannot be checked", "unavailable", 503],
   ])("refuses %s", async (_, user, status) => {
-    getCurrentUser.mockResolvedValue(user);
+    lookUpCurrentUser.mockResolvedValue(user);
 
     const response = await markdown("# secret");
 
