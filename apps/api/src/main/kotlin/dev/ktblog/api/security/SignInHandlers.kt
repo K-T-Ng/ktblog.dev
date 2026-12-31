@@ -22,6 +22,7 @@ import org.springframework.security.web.authentication.AuthenticationFailureHand
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler
 import org.springframework.security.web.context.SecurityContextRepository
 import org.springframework.web.util.UriComponentsBuilder
+import java.time.Duration
 
 /** Turns the provider's login into a [SignedInUser] session and sends the reader back to the return path. */
 class SignInSuccessHandler(
@@ -46,10 +47,13 @@ class SignInSuccessHandler(
             ) {
                 // signIn has already recorded the failed outcome.
                 log.warn("Sign-in failed: {}", exception.javaClass.simpleName)
-                // The OAuth2 filter already saved the provider's authentication, with profile data.
+                // The OAuth2 filter already saved the provider's authentication, with profile data. Replace it before
+                // the redirect, which saves the session.
                 SecurityContextHolder.clearContext()
                 securityContextRepository.saveContext(SecurityContextHolder.createEmptyContext(), request, response)
                 redirectToLogin(request, response, SignInFailure.FAILED)
+                // The session may still have a signed-in timeout from an earlier sign-in.
+                request.getSession(false)?.invalidate()
                 return
             }
 
@@ -62,6 +66,7 @@ class SignInSuccessHandler(
         context.authentication = UsernamePasswordAuthenticationToken.authenticated(signedIn, null, authorities)
         SecurityContextHolder.setContext(context)
         securityContextRepository.saveContext(context, request, response)
+        request.session.maxInactiveInterval = Duration.ofDays(SIGNED_IN_IDLE_DAYS).toSeconds().toInt()
 
         REDIRECTS.sendRedirect(request, response, takeReturnPath(request))
     }
@@ -86,6 +91,8 @@ class SignInFailureHandler(
         redirectToLogin(request, response, failure)
     }
 }
+
+private const val SIGNED_IN_IDLE_DAYS = 30L
 
 private val REDIRECTS: RedirectStrategy = DefaultRedirectStrategy()
 

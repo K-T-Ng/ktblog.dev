@@ -1,8 +1,10 @@
 package dev.ktblog.api.observability
 
 import dev.ktblog.api.controller.InMemoryTelemetry
+import dev.ktblog.api.controller.exportLogsTo
 import io.micrometer.core.instrument.MeterRegistry
 import io.micrometer.tracing.Tracer
+import io.opentelemetry.api.OpenTelemetry
 import io.opentelemetry.sdk.trace.data.SpanData
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
@@ -56,7 +58,11 @@ class TelemetryTest(
     }
 
     @Test
-    fun `the user id of a log line is exported`() {
+    fun `the user id of a log line is exported`(
+        @Autowired openTelemetry: OpenTelemetry,
+    ) {
+        exportLogsTo(openTelemetry)
+
         LoggerFactory
             .getLogger(TelemetryTest::class.java)
             .atInfo()

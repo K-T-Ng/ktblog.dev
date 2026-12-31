@@ -12,11 +12,14 @@ import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.system.CapturedOutput
 import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.http.HttpMethod
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.security.core.context.SecurityContextImpl
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository
@@ -29,6 +32,9 @@ import org.springframework.web.util.UriComponentsBuilder
 import java.io.ByteArrayOutputStream
 import java.io.ObjectOutputStream
 import java.net.InetSocketAddress
+import java.net.URI
+import java.net.URLDecoder
+import java.time.Duration
 import java.util.Base64
 
 @SpringBootTest
@@ -98,10 +104,12 @@ class SignInEndToEndTest(
         assertThat(query["code_challenge_method"]).containsExactly("S256")
         assertThat(query["scope"]).containsExactly("read:user")
         return requireNotNull(response.response.getCookie("SESSION")) to
-            java.net.URLDecoder.decode(query.getFirst("state").orEmpty(), Charsets.UTF_8)
+            URLDecoder.decode(query.getFirst("state").orEmpty(), Charsets.UTF_8)
     }
 
     private fun sessionId(cookie: Cookie) = String(Base64.getDecoder().decode(cookie.value))
+
+    private fun idleTimeout(cookie: Cookie) = sessions.findById(sessionId(cookie))?.maxInactiveInterval
 
     /** A signed-in session whose stored principal names a class that no longer exists, as after a rename. */
     private fun unreadableSession(): Cookie {
@@ -184,6 +192,32 @@ class SignInEndToEndTest(
     }
 
     @Test
+    fun `a signed-in reader whose new sign-in cannot be stored keeps no session`() {
+        val (session, state) = startSignIn("/")
+        val first = get("/api/auth/callback/github?code=abc&state=$state", session)
+        val signedIn = requireNotNull(first.response.getCookie("SESSION"))
+        // PostgreSQL rejects NUL in text, so storing this reader fails.
+        profileName = "nul\\u0000"
+        val again = get("/api/auth/login/github?next=/posts", signedIn)
+        val location = again.response.getHeader("Location").orEmpty()
+        val newState =
+            UriComponentsBuilder
+                .fromUriString(location)
+                .build()
+                .queryParams
+                .getFirst("state")
+                .orEmpty()
+
+        val callback =
+            get("/api/auth/callback/github?code=abc&state=${URLDecoder.decode(newState, Charsets.UTF_8)}", signedIn)
+
+        assertThat(callback.response.getHeader("Location")).isEqualTo("/login?error=failed&next=/posts")
+        val cookieAfterCallback = callback.response.getCookie("SESSION") ?: signedIn
+        assertThat(sessions.findById(sessionId(cookieAfterCallback))).isNull()
+        assertThat(sessions.findById(sessionId(signedIn))).isNull()
+    }
+
+    @Test
     fun `callback writes the user, starts a rotated session and redirects to the return path`() {
         val (session, state) = startSignIn("/posts?page=2")
         val originalId = session.value
@@ -249,6 +283,35 @@ class SignInEndToEndTest(
                 .cookie(signedIn)
                 .exchange(),
         ).hasStatus(401)
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+        "GET, /api/auth/login/github",
+        "HEAD, /api/auth/login/github",
+        "OPTIONS, /api/auth/login/github",
+        "GET, /api/auth/log%69n/github",
+    )
+    fun `a session created without signing in expires after 10 minutes idle`(
+        method: HttpMethod,
+        path: String,
+    ) {
+        val response = mvc.method(method).uri(URI.create(path)).exchange()
+
+        val session = requireNotNull(response.response.getCookie("SESSION"))
+        assertThat(idleTimeout(session)).isEqualTo(Duration.ofMinutes(10))
+    }
+
+    @Test
+    fun `a signed-in session expires after 30 days idle, also after opening the login endpoint again`() {
+        val (session, state) = startSignIn("/")
+        val callback = get("/api/auth/callback/github?code=abc&state=$state", session)
+        val signedIn = requireNotNull(callback.response.getCookie("SESSION"))
+        assertThat(idleTimeout(signedIn)).isEqualTo(Duration.ofDays(30))
+
+        assertThat(get("/api/auth/login/github", signedIn)).hasStatus(302)
+
+        assertThat(idleTimeout(signedIn)).isEqualTo(Duration.ofDays(30))
     }
 
     @Test

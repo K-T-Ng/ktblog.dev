@@ -1,6 +1,8 @@
 package dev.ktblog.api.controller
 
+import io.opentelemetry.api.OpenTelemetry
 import io.opentelemetry.api.common.AttributeKey
+import io.opentelemetry.instrumentation.logback.appender.v1_0.OpenTelemetryAppender
 import io.opentelemetry.sdk.logs.LogRecordProcessor
 import io.opentelemetry.sdk.logs.export.SimpleLogRecordProcessor
 import io.opentelemetry.sdk.testing.exporter.InMemoryLogRecordExporter
@@ -29,5 +31,11 @@ class InMemoryTelemetry {
         val logs: InMemoryLogRecordExporter = InMemoryLogRecordExporter.create()
     }
 }
+
+/**
+ * The Logback appender is global and exports to the context created last. A test that reads [InMemoryTelemetry.logs]
+ * calls this first, because a cached context may no longer be that one.
+ */
+fun exportLogsTo(openTelemetry: OpenTelemetry) = OpenTelemetryAppender.install(openTelemetry)
 
 fun SpanData.attribute(key: String): String? = attributes.get(AttributeKey.stringKey(key))

@@ -14,7 +14,7 @@ Spring is the OAuth2 client (Authorization Code + PKCE) for GitHub and Google an
 
 - Sessions are stored in PostgreSQL through Spring Session JDBC; Liquibase owns the tables (`0006-create-spring-session.sql`).
 - A stored session that can no longer be deserialized (for example after a session class was renamed) is deleted, and the request is handled as signed out.
-- A session expires after 30 days idle. The `SESSION` cookie lives 400 days, the longest a browser keeps one, so the server-side timeout is what ends a session.
+- A signed-in session expires after 30 days idle, one that is not signed in after 10 minutes idle. Anyone can create the latter (opening the login endpoint does), so it is short-lived; a sign-in that takes longer than that at the provider fails. The `SESSION` cookie lives 400 days, the longest a browser keeps one, so the server-side timeout is what ends a session.
 - The signed-in principal (`SignedInUser`) holds only the internal user id, the provider and the admin flag, no personal data. Name and avatar are read from `users` on each request. Besides it, the session only holds sign-in flow state, such as the return path.
 
 ### CSRF token endpoint
