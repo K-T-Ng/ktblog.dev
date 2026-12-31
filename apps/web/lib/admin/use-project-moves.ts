@@ -1,10 +1,10 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
-import { refreshPublicContent } from "@/app/admin/actions";
 import { apiMutation } from "@/lib/api/mutation";
 import type { AdminProjectSummary } from "@/lib/api/admin";
 import type { components } from "@/lib/api/schema";
+import { refreshPublicContent } from "./refresh-public-content";
 
 type Direction =
   components["schemas"]["UpdateProjectPositionRequest"]["direction"];

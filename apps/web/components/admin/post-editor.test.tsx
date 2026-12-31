@@ -8,12 +8,15 @@ import type { components } from "@/lib/api/schema";
 import { useFakeRequestTimeouts } from "@/test-utils/fake-request-timeouts";
 import { PostEditor } from "./post-editor";
 
-const { refreshPublicContent, replace } = vi.hoisted(() => ({
+const { refreshPublicContent, replace, refresh } = vi.hoisted(() => ({
   refreshPublicContent: vi.fn(),
   replace: vi.fn(),
+  refresh: vi.fn(),
 }));
-vi.mock("@/app/admin/actions", () => ({ refreshPublicContent }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
+vi.mock("@/lib/admin/refresh-public-content", () => ({
+  refreshPublicContent,
+}));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace, refresh }) }));
 
 type Post = components["schemas"]["AdminPostResponse"];
 
@@ -196,11 +199,13 @@ async function pressSave() {
 }
 
 const LOCK = "/api/admin/content/7/lock";
+const REFRESH = "POST /admin/refresh";
 
 beforeEach(() => {
   vi.useFakeTimers();
   refreshPublicContent.mockReset();
   replace.mockReset();
+  refresh.mockReset();
   document.cookie = "XSRF-TOKEN=csrf";
   vi.spyOn(window, "addEventListener");
   useFakeRequestTimeouts();
@@ -1029,6 +1034,36 @@ describe("PostEditor publishing", () => {
     expect(alertText()).toBe("");
   });
 
+  // The browser's Back button would otherwise show the admin list as it was.
+  it("drops the browser's route cache once the public pages are refreshed", async () => {
+    let answer = () => {};
+    refreshPublicContent.mockReturnValue(
+      new Promise<void>((resolve) => (answer = resolve)),
+    );
+    await open(fakeApi());
+
+    await press("Publish");
+    // Sooner, the list could be read again before the public pages expired.
+    expect(refresh).not.toHaveBeenCalled();
+    answer();
+    await pass();
+
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  // Reading the page again while the server cannot serve it would replace the
+  // editor, and the notice with it.
+  it("leaves the page alone until a Retry of a failed refresh succeeds", async () => {
+    refreshPublicContent.mockRejectedValueOnce(new Error("offline"));
+    await open(fakeApi());
+
+    await press("Publish");
+    expect(refresh).not.toHaveBeenCalled();
+    await press("Retry");
+
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
   it.each([
     ["draft", { "Discard changes": true, Unpublish: true, "Delete…": false }],
     [
@@ -1057,6 +1092,7 @@ describe("PostEditor publishing", () => {
 
     expect(screen.getByText("Draft")).toBeTruthy();
     expect(refreshPublicContent).toHaveBeenCalledExactlyOnceWith("posts");
+    expect(refresh).toHaveBeenCalledOnce();
   });
 
   it("says that readers may still see an unpublished post", async () => {
@@ -1319,15 +1355,23 @@ describe("PostEditor with a request that hangs", () => {
     },
   );
 
-  it("reports a refresh of the public pages that hangs", async () => {
-    refreshPublicContent.mockReturnValue(new Promise(() => {}));
+  it("gives up a hung refresh, so that Retry sends a new request at once", async () => {
+    const actual = await vi.importActual<
+      typeof import("@/lib/admin/refresh-public-content")
+    >("@/lib/admin/refresh-public-content");
+    refreshPublicContent.mockImplementation(actual.refreshPublicContent);
     const api = fakeApi();
+    api.hung.add(REFRESH);
     await open(api);
 
     fireEvent.click(publishButton());
     await pass(15_000);
 
-    expect(screen.getByRole("button", { name: "Retry" })).toBeDefined();
+    expect(alertText()).toContain("readers may see the old version");
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await pass();
+    // The second request leaves while nothing has answered the first.
+    expect(calls(api, REFRESH)).toBe(2);
   });
 });
 

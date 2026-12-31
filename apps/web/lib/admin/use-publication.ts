@@ -1,10 +1,13 @@
+import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
-import { refreshPublicContent } from "@/app/admin/actions";
 import { apiMutation } from "@/lib/api/mutation";
 import { problemCode, type Problem, type ProblemCode } from "@/lib/api/problem";
-import { withinTimeout } from "@/lib/api/request-timeout";
 import type { components } from "@/lib/api/schema";
+import {
+  refreshPublicContent,
+  type PublicContentKind,
+} from "./refresh-public-content";
 import { lockHeader, type EditLock } from "./use-edit-lock";
 
 export type ContentState = components["schemas"]["ContentStateResponse"];
@@ -66,7 +69,7 @@ export function usePublication<Field extends string>({
   onRefused,
 }: {
   itemId: number;
-  kind: Parameters<typeof refreshPublicContent>[0];
+  kind: PublicContentKind;
   lock: EditLock;
   /**
    * Stops autosave and tries to store what is on screen. Resolves to whether
@@ -86,12 +89,16 @@ export function usePublication<Field extends string>({
   const [stale, setStale] = useState<Change | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const busy = useRef(false);
+  const router = useRouter();
 
   async function refresh(change: Change) {
     setRefreshing(true);
     try {
-      await withinTimeout(refreshPublicContent(kind));
+      await refreshPublicContent(kind);
       setStale(null);
+      // Or the browser's Back button shows the admin list as it was. Not after
+      // a failure: a page the server cannot serve would replace the notice.
+      router.refresh();
     } catch {
       setStale(change);
     } finally {
