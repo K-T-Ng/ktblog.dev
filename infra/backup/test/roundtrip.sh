@@ -81,10 +81,11 @@ wait_for_log otel-collector "backup.object: Str($key)"
 
 echo "== restore into a new database"
 dc run --rm -T -e BACKUP_FILE="$key" -e CREATE_DATABASE=yes -e POSTGRES_DATABASE=ktblog_restored backup
-for table in posts projects users; do
-  expected=$(sql ktblog -c "SELECT * FROM $table ORDER BY id")
+# The changesets above fill the content tables. ORDER BY 1 is each table's primary key.
+for table in posts projects users content_items post_drafts project_drafts about_draft about_page; do
+  expected=$(sql ktblog -c "SELECT * FROM $table ORDER BY 1")
   [ -n "$expected" ] || fail "no sample rows in $table"
-  [ "$(sql ktblog_restored -c "SELECT * FROM $table ORDER BY id")" = "$expected" ] || fail "$table differs after restore"
+  [ "$(sql ktblog_restored -c "SELECT * FROM $table ORDER BY 1")" = "$expected" ] || fail "$table differs after restore"
 done
 for table in spring_session spring_session_attributes; do
   [ "$(sql ktblog_restored -c "SELECT count(*) FROM $table")" = 0 ] || fail "$table is not empty after restore"

@@ -1,14 +1,9 @@
 package dev.ktblog.api.observability
 
+import dev.ktblog.api.controller.InMemoryTelemetry
 import io.micrometer.core.instrument.MeterRegistry
 import io.micrometer.tracing.Tracer
-import io.opentelemetry.sdk.logs.LogRecordProcessor
-import io.opentelemetry.sdk.logs.export.SimpleLogRecordProcessor
-import io.opentelemetry.sdk.testing.exporter.InMemoryLogRecordExporter
-import io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter
-import io.opentelemetry.sdk.trace.SpanProcessor
 import io.opentelemetry.sdk.trace.data.SpanData
-import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -16,47 +11,28 @@ import org.junit.jupiter.api.extension.ExtendWith
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
-import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.boot.test.system.CapturedOutput
 import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
-import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Import
 import org.springframework.test.web.servlet.assertj.MockMvcTester
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import(TelemetryTest.InMemoryTracing::class)
+@Import(InMemoryTelemetry::class)
 @ExtendWith(OutputCaptureExtension::class)
 class TelemetryTest(
     @Autowired private val mvc: MockMvcTester,
-    @Autowired private val spanExporter: InMemorySpanExporter,
     @Autowired private val tracer: Tracer,
 ) {
-    @TestConfiguration(proxyBeanMethods = false)
-    class InMemoryTracing {
-        @Bean
-        fun inMemorySpanExporter(): InMemorySpanExporter = InMemorySpanExporter.create()
-
-        @Bean
-        fun inMemorySpanProcessor(exporter: InMemorySpanExporter): SpanProcessor = SimpleSpanProcessor.create(exporter)
-
-        @Bean
-        fun inMemoryLogExporter(): InMemoryLogRecordExporter = InMemoryLogRecordExporter.create()
-
-        @Bean
-        fun inMemoryLogProcessor(exporter: InMemoryLogRecordExporter): LogRecordProcessor =
-            SimpleLogRecordProcessor.create(exporter)
-    }
-
     @BeforeEach
-    fun resetSpans() = spanExporter.reset()
+    fun resetSpans() = InMemoryTelemetry.spans.reset()
 
     @Test
     fun `a SQL query span is a descendant of the HTTP server span`() {
         assertThat(mvc.get().uri("/api/health")).hasStatusOk()
 
-        val spans = spanExporter.finishedSpanItems
+        val spans = InMemoryTelemetry.spans.finishedSpanItems
         val serverSpan = spans.single { it.name == "http get /api/health" }
         val querySpan = spans.first { it.isSqlQuery() }
         assertThat(ancestorIds(querySpan, spans)).contains(serverSpan.spanId)
@@ -80,16 +56,14 @@ class TelemetryTest(
     }
 
     @Test
-    fun `the user id of a log line is exported`(
-        @Autowired logExporter: InMemoryLogRecordExporter,
-    ) {
+    fun `the user id of a log line is exported`() {
         LoggerFactory
             .getLogger(TelemetryTest::class.java)
             .atInfo()
             .addKeyValue("user.id", 7L)
             .log("who")
 
-        val record = logExporter.finishedLogRecordItems.last { it.bodyValue?.asString() == "who" }
+        val record = InMemoryTelemetry.logs.finishedLogRecordItems.last { it.bodyValue?.asString() == "who" }
         assertThat(record.attributes.asMap().map { (key, value) -> key.key to value.toString() })
             .contains("user.id" to "7")
     }

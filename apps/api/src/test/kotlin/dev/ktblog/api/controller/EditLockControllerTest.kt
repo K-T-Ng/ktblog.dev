@@ -1,36 +1,17 @@
 package dev.ktblog.api.controller
 
-import com.jayway.jsonpath.JsonPath
-import dev.ktblog.api.domain.Provider
-import dev.ktblog.api.domain.SignedInUser
-import io.opentelemetry.api.common.AttributeKey
-import io.opentelemetry.sdk.logs.LogRecordProcessor
-import io.opentelemetry.sdk.logs.export.SimpleLogRecordProcessor
-import io.opentelemetry.sdk.testing.exporter.InMemoryLogRecordExporter
-import io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter
-import io.opentelemetry.sdk.trace.SpanProcessor
-import io.opentelemetry.sdk.trace.data.SpanData
-import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor
-import jakarta.servlet.http.Cookie
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
-import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.boot.test.system.CapturedOutput
 import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
-import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Import
-import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpMethod
-import org.springframework.http.MediaType
 import org.springframework.jdbc.core.simple.JdbcClient
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
-import org.springframework.security.core.authority.SimpleGrantedAuthority
-import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication
 import org.springframework.test.web.servlet.assertj.MockMvcTester
 import org.springframework.test.web.servlet.assertj.MvcTestResult
 import java.time.Duration
@@ -40,30 +21,12 @@ import java.util.UUID
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import(EditLockControllerTest.Exporters::class)
+@Import(InMemoryTelemetry::class)
 @ExtendWith(OutputCaptureExtension::class)
 class EditLockControllerTest(
     @Autowired private val mvc: MockMvcTester,
     @Autowired private val jdbc: JdbcClient,
-    @Autowired private val spanExporter: InMemorySpanExporter,
-    @Autowired private val logExporter: InMemoryLogRecordExporter,
 ) {
-    @TestConfiguration(proxyBeanMethods = false)
-    class Exporters {
-        @Bean
-        fun inMemorySpanExporter(): InMemorySpanExporter = InMemorySpanExporter.create()
-
-        @Bean
-        fun inMemorySpanProcessor(exporter: InMemorySpanExporter): SpanProcessor = SimpleSpanProcessor.create(exporter)
-
-        @Bean
-        fun inMemoryLogExporter(): InMemoryLogRecordExporter = InMemoryLogRecordExporter.create()
-
-        @Bean
-        fun inMemoryLogProcessor(exporter: InMemoryLogRecordExporter): LogRecordProcessor =
-            SimpleLogRecordProcessor.create(exporter)
-    }
-
     private var itemId = 0L
 
     @BeforeEach
@@ -94,8 +57,7 @@ class EditLockControllerTest(
 
         val response = acquire()
 
-        assertThat(response).hasStatus(409).hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
-        assertThat(response).bodyJson().extractingPath("$.code").isEqualTo("edit_lock_held")
+        assertProblem(response, 409, "edit_lock_held")
     }
 
     @Test
@@ -107,7 +69,7 @@ class EditLockControllerTest(
 
         assertThat(response).hasStatusOk()
         assertThat(token(response)).isNotEqualTo(first)
-        assertLost(renew(first))
+        assertProblem(renew(first), 409, "edit_lock_lost")
     }
 
     @Test
@@ -117,7 +79,7 @@ class EditLockControllerTest(
         val second = token(acquire(takeOver = true))
 
         assertThat(second).isNotEqualTo(first)
-        assertLost(renew(first))
+        assertProblem(renew(first), 409, "edit_lock_lost")
         assertThat(renew(second)).hasStatusOk()
     }
 
@@ -147,7 +109,7 @@ class EditLockControllerTest(
 
     @Test
     fun `renewing a lock nobody holds is 409 edit_lock_lost`() {
-        assertLost(renew(UUID.randomUUID().toString()))
+        assertProblem(renew(UUID.randomUUID().toString()), 409, "edit_lock_lost")
     }
 
     @Test
@@ -156,7 +118,7 @@ class EditLockControllerTest(
 
         assertThat(release(token)).hasStatus(204)
 
-        assertLost(renew(token))
+        assertProblem(renew(token), 409, "edit_lock_lost")
         assertThat(acquire()).hasStatusOk()
     }
 
@@ -190,7 +152,7 @@ class EditLockControllerTest(
 
     @Test
     fun `each lock operation is observed with its item, user and takeover`() {
-        spanExporter.reset()
+        InMemoryTelemetry.spans.reset()
 
         val token = token(acquire(takeOver = true))
         renew(token)
@@ -208,29 +170,23 @@ class EditLockControllerTest(
 
     @Test
     fun `the token appears in no span and no log, also when the request fails`(output: CapturedOutput) {
-        spanExporter.reset()
-        logExporter.reset()
+        InMemoryTelemetry.spans.reset()
+        InMemoryTelemetry.logs.reset()
 
         val first = token(acquire())
         renew(first)
         val second = token(acquire(takeOver = true))
-        assertLost(renew(first))
+        assertProblem(renew(first), 409, "edit_lock_lost")
         release(second)
 
         val telemetry =
-            spanExporter.finishedSpanItems.toString() + logExporter.finishedLogRecordItems + output.all
-        assertThat(spanExporter.finishedSpanItems.map { it.name }).contains("content.lock.renew", "query")
+            InMemoryTelemetry.spans.finishedSpanItems.toString() + InMemoryTelemetry.logs.finishedLogRecordItems +
+                output.all
+        assertThat(InMemoryTelemetry.spans.finishedSpanItems.map { it.name }).contains("content.lock.renew", "query")
         assertThat(telemetry).contains("content.lock.acquire").doesNotContain(first, second)
     }
 
-    private fun span(name: String) = spanExporter.finishedSpanItems.single { it.name == name }
-
-    private fun SpanData.attribute(key: String) = attributes.get(AttributeKey.stringKey(key))
-
-    private fun assertLost(response: MvcTestResult) {
-        assertThat(response).hasStatus(409).hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
-        assertThat(response).bodyJson().extractingPath("$.code").isEqualTo("edit_lock_lost")
-    }
+    private fun span(name: String) = InMemoryTelemetry.spans.finishedSpanItems.single { it.name == name }
 
     private fun expireLock(secondsAgo: Int = 1) {
         jdbc
@@ -263,41 +219,14 @@ class EditLockControllerTest(
         id: Long = itemId,
     ) = send(HttpMethod.POST, id, body = """{"takeOver": $takeOver}""")
 
-    /** The real browser flow: token from `GET /api/auth/csrf`, sent back as cookie and `X-XSRF-TOKEN` header. */
     private fun send(
         method: HttpMethod,
         id: Long = itemId,
         lockToken: String? = null,
         body: String? = null,
-    ): MvcTestResult {
-        val csrf =
-            mvc
-                .get()
-                .uri("/api/auth/csrf")
-                .exchange()
-                .response
-        val cookie = csrf.getHeaders(HttpHeaders.SET_COOKIE).single { it.startsWith("XSRF-TOKEN=") }
-        val request =
-            mvc
-                .method(method)
-                .uri("/api/admin/content/{id}/lock", id)
-                .with(authentication(ADMIN))
-                .cookie(Cookie("XSRF-TOKEN", cookie.substringAfter("=").substringBefore(";")))
-                .header("X-XSRF-TOKEN", JsonPath.read<String>(csrf.contentAsString, "$.token"))
-        lockToken?.let { request.header("X-Edit-Lock", it) }
-        body?.let { request.contentType(MediaType.APPLICATION_JSON).content(it) }
-        return request.exchange()
-    }
-
-    private fun MvcTestResult.read(path: String): String = JsonPath.read(response.contentAsString, path)
+    ) = mvc.send(method, "/api/admin/content/$id/lock", body, lockToken)
 
     private companion object {
         val LEASE: Duration = Duration.ofMinutes(2)
-        val ADMIN =
-            UsernamePasswordAuthenticationToken(
-                SignedInUser(userId = 99, provider = Provider.GITHUB, admin = true),
-                null,
-                listOf(SimpleGrantedAuthority("ROLE_ADMIN")),
-            )
     }
 }

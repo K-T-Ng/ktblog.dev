@@ -1,5 +1,6 @@
 package dev.ktblog.api.service
 
+import dev.ktblog.api.controller.awaitBlocked
 import dev.ktblog.api.exception.EditLockHeldException
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
@@ -88,21 +89,13 @@ class EditLockServiceTest(
                                 executor,
                             )
                         }
-                    awaitBlocked(acquirers)
+                    awaitBlocked(acquirers, ::blockedSessions)
                     beforeRelease()
                     started
                 }
             return running.map { it.get(TIMEOUT_SECONDS, TimeUnit.SECONDS) }
         } finally {
             executor.shutdownNow()
-        }
-    }
-
-    private fun awaitBlocked(sessions: Int) {
-        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(TIMEOUT_SECONDS)
-        while (blockedSessions() < sessions) {
-            check(System.nanoTime() < deadline) { "The acquires never waited for the row lock" }
-            Thread.sleep(10)
         }
     }
 

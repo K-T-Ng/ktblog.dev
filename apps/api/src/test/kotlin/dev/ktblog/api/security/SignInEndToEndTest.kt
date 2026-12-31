@@ -1,7 +1,9 @@
 package dev.ktblog.api.security
 
-import com.jayway.jsonpath.JsonPath
 import com.sun.net.httpserver.HttpServer
+import dev.ktblog.api.controller.csrfCookie
+import dev.ktblog.api.controller.csrfToken
+import dev.ktblog.api.controller.fetchCsrf
 import dev.ktblog.api.controller.signedIn
 import dev.ktblog.api.repository.UserRepository
 import jakarta.servlet.http.Cookie
@@ -230,21 +232,13 @@ class SignInEndToEndTest(
                 .exchange(),
         ).hasStatusOk()
 
-        val csrf =
-            mvc
-                .get()
-                .uri("/api/auth/csrf")
-                .cookie(signedIn)
-                .exchange()
-                .response
-        val token = JsonPath.read<String>(csrf.contentAsString, "$.token")
-        val csrfCookie = requireNotNull(csrf.getCookie("XSRF-TOKEN"))
+        val csrf = mvc.fetchCsrf(signedIn)
         val logout =
             mvc
                 .post()
                 .uri("/api/auth/logout")
-                .cookie(signedIn, csrfCookie)
-                .header("X-XSRF-TOKEN", token)
+                .cookie(signedIn, csrf.csrfCookie())
+                .header("X-XSRF-TOKEN", csrf.csrfToken())
                 .exchange()
 
         assertThat(logout).hasStatus(204)
