@@ -1388,6 +1388,30 @@ describe("PostEditor when a newer stored copy replaces unsaved text", () => {
     expect(await copyReplaced("title")).toBe("Mine");
   });
 
+  it("says so when a publish elsewhere replaces an unsaved slug", async () => {
+    const api = fakeApi();
+    const view = render(app(api, "visible"));
+    await pass();
+    api.savesFail = true;
+    type("Slug", "mine");
+    view.rerender(app(api, "hidden"));
+    await pass();
+    // A publish fixes the slug without raising the revision.
+    api.post = {
+      ...api.post,
+      slug: "theirs",
+      status: "published",
+      slugFixed: true,
+    };
+
+    view.rerender(app(api, "visible"));
+    await pass();
+
+    expect(field("Slug").value).toBe("theirs");
+    expect(notice()).not.toBeNull();
+    expect(await copyReplaced("slug")).toBe("mine");
+  });
+
   it("says nothing when no unsaved text is replaced", async () => {
     const api = fakeApi();
     await open(api);

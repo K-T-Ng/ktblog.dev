@@ -188,7 +188,7 @@ export function useContentEditor<
       if (isStale()) return;
       const sent = unconfirmed.get();
       unconfirmed.set(null);
-      // At the same revision, unsaved text of this tab still applies to it.
+      // At the same revision, unsaved text of this tab mostly still applies.
       update((before) => {
         // A save whose answer was lost is this tab's own change, not another's.
         const wasStored =
@@ -202,18 +202,19 @@ export function useContentEditor<
               saved: type.fieldsOf(sent),
             }
           : before;
-        if (stored.revision !== current.revision) {
-          const next = copyOf(type, stored);
-          const lost = replacedText(current, next.fields);
-          // Added to what an earlier load replaced and is still to be copied.
-          if (lost.length) setReplaced((earlier) => [...earlier, ...lost]);
-          return next;
-        }
-        return {
-          ...current,
-          ...type.merge(current, stored),
-          status: stored.status,
-        };
+        const next =
+          stored.revision !== current.revision
+            ? copyOf(type, stored)
+            : {
+                ...current,
+                ...type.merge(current, stored),
+                status: stored.status,
+              };
+        // Even a merge at the same revision can replace a field.
+        const lost = replacedText(current, next.fields);
+        // Added to what an earlier load replaced and is still to be copied.
+        if (lost.length) setReplaced((earlier) => [...earlier, ...lost]);
+        return next;
       });
     },
     [fetchStored, update, unconfirmed, type],
