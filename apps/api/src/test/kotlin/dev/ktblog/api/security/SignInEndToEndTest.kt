@@ -2,12 +2,12 @@ package dev.ktblog.api.security
 
 import com.sun.net.httpserver.HttpServer
 import dev.ktblog.api.repository.UserRepository
+import dev.ktblog.api.testsupport.asSessionStore
 import dev.ktblog.api.testsupport.csrfCookie
 import dev.ktblog.api.testsupport.csrfToken
 import dev.ktblog.api.testsupport.fetchCsrf
 import dev.ktblog.api.testsupport.sessionCookie
 import dev.ktblog.api.testsupport.signedIn
-import dev.ktblog.api.testsupport.typed
 import jakarta.servlet.http.Cookie
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterAll
@@ -47,7 +47,7 @@ class SignInEndToEndTest(
     @Autowired private val jdbc: JdbcTemplate,
     @Autowired sessionRepository: SessionRepository<*>,
 ) {
-    private val sessions = sessionRepository.typed()
+    private val sessions = sessionRepository.asSessionStore()
 
     @AfterEach
     fun restoreProfileName() {

@@ -2,11 +2,11 @@ package dev.ktblog.api.security
 
 import dev.ktblog.api.domain.Provider
 import dev.ktblog.api.domain.SignedInUser
+import dev.ktblog.api.testsupport.asSessionStore
 import dev.ktblog.api.testsupport.csrfCookie
 import dev.ktblog.api.testsupport.csrfToken
 import dev.ktblog.api.testsupport.fetchCsrf
 import dev.ktblog.api.testsupport.sessionCookie
-import dev.ktblog.api.testsupport.typed
 import io.micrometer.observation.tck.TestObservationRegistry
 import io.micrometer.observation.tck.TestObservationRegistryAssert.assertThat
 import org.assertj.core.api.Assertions.assertThat
@@ -33,7 +33,7 @@ class AuthControllerTest(
     @Autowired private val observations: TestObservationRegistry,
     @Autowired sessionRepository: SessionRepository<*>,
 ) {
-    private val sessions = sessionRepository.typed()
+    private val sessions = sessionRepository.asSessionStore()
 
     @TestConfiguration(proxyBeanMethods = false)
     class TestObservations {

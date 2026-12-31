@@ -224,10 +224,7 @@ class EditLockControllerTest(
             .single()
             .toInstant()
 
-    private fun acquire(
-        takeOver: Boolean = false,
-        id: Long = itemId,
-    ) = send(HttpMethod.POST, id, body = """{"takeOver": $takeOver}""")
+    private fun acquire(id: Long = itemId) = send(HttpMethod.POST, id, body = """{"takeOver": false}""")
 
     private fun send(
         method: HttpMethod,
