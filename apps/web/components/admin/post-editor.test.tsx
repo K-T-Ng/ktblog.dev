@@ -483,6 +483,9 @@ describe("PostEditor", () => {
 
     expect(field("Slug").value).toBe("locks");
     expect(api.saved).toMatchObject([{ title: "Leases", slug: "locks" }]);
+    // The slug that followed the unsaved title is reported as replaced.
+    expect(alertText()).toContain("Unsaved text was replaced.");
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
     expect(alertText()).toBe("");
   });
 
