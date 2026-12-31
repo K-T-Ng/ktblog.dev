@@ -39,7 +39,7 @@ Judgement rules only. Anything a tool can enforce (ktlint/detekt, ESLint/Prettie
 ## Frontend
 
 - Server Components by default; `'use client'` only where interaction is needed, as low in the tree as possible.
-- Fetch data on the server. The browser calls same-origin `/api/*` only for user actions (likes, comments, admin edits). Outside `/api/*`, the browser calls only the web app: the admin's article preview (`POST /admin/preview`, a route handler) and the cache-expiry server action (ADR 0009).
+- Fetch data on the server. The browser calls same-origin `/api/*` only for user actions (likes, comments, admin edits). Outside `/api/*`, the browser calls only the web app: the admin's article preview (`POST /admin/preview`, a route handler) and the cache-expiry route handler (ADR 0009).
 - TypeScript strict, no `any`.
 - TypeScript 7 and 6 are installed side by side: `tsc` comes from `@typescript/native` (7), while the `typescript` package aliases `@typescript/typescript6` for tools that import the compiler API. Remove both aliases once `typescript-eslint`, `eslint-config-next` and `openapi-typescript` support TypeScript 7 in stable releases.
 - Server code calls the API through `createApiClient()` (`lib/api/client.ts`); no hand-written `fetch` to `API_INTERNAL_URL` and no `as` casts of response bodies.
@@ -52,7 +52,7 @@ Judgement rules only. Anything a tool can enforce (ktlint/detekt, ESLint/Prettie
 
 ## Security
 
-- Every state-changing request carries a CSRF token. The session cookie is `httpOnly; Secure; SameSite=Lax`.
+- Every state-changing request carries a CSRF token; the one exception is the cache-expiry route handler, protected as ADR 0009 describes. The session cookie is `httpOnly; Secure; SameSite=Lax`.
 - No secrets in the repo.
 
 ## Observability
