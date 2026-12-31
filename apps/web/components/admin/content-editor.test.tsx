@@ -8,7 +8,9 @@ import {
 import type { components } from "@/lib/api/schema";
 import { ContentEditorFrame } from "./content-editor-frame";
 
-vi.mock("@/app/admin/actions", () => ({ refreshPublicContent: vi.fn() }));
+vi.mock("@/lib/admin/refresh-public-content", () => ({
+  refreshPublicContent: vi.fn(),
+}));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: vi.fn() }),
 }));

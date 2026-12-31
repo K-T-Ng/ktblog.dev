@@ -1,10 +1,12 @@
 import { useRef, useState } from "react";
 
-import { refreshPublicContent } from "@/app/admin/actions";
 import { apiMutation } from "@/lib/api/mutation";
 import { problemCode, type Problem, type ProblemCode } from "@/lib/api/problem";
-import { withinTimeout } from "@/lib/api/request-timeout";
 import type { components } from "@/lib/api/schema";
+import {
+  refreshPublicContent,
+  type PublicContentKind,
+} from "./refresh-public-content";
 import { lockHeader, type EditLock } from "./use-edit-lock";
 
 export type ContentState = components["schemas"]["ContentStateResponse"];
@@ -66,7 +68,7 @@ export function usePublication<Field extends string>({
   onRefused,
 }: {
   itemId: number;
-  kind: Parameters<typeof refreshPublicContent>[0];
+  kind: PublicContentKind;
   lock: EditLock;
   /**
    * Stops autosave and tries to store what is on screen. Resolves to whether
@@ -90,7 +92,7 @@ export function usePublication<Field extends string>({
   async function refresh(change: Change) {
     setRefreshing(true);
     try {
-      await withinTimeout(refreshPublicContent(kind));
+      await refreshPublicContent(kind);
       setStale(null);
     } catch {
       setStale(change);

@@ -7,9 +7,9 @@ import {
   useState,
 } from "react";
 
-import type { refreshPublicContent } from "@/app/admin/actions";
 import { requestTimeout } from "@/lib/api/request-timeout";
 import type { components } from "@/lib/api/schema";
+import type { PublicContentKind } from "./refresh-public-content";
 import { useAutosave, useUnconfirmed } from "./use-autosave";
 import { useEditLock } from "./use-edit-lock";
 import { usePublication } from "./use-publication";
@@ -40,7 +40,7 @@ export type ContentType<
   name?: string;
   /** The admin list the editor belongs to; About, a single page, has none. */
   list?: { href: "/admin/posts" | "/admin/projects"; label: string };
-  refreshes: Parameters<typeof refreshPublicContent>[0];
+  refreshes: PublicContentKind;
   /**
    * What the confirmation says that unpublishing does to readers. Left out for
    * an item that is always public: it cannot be unpublished or deleted.

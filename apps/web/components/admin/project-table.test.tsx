@@ -1,6 +1,8 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { useFakeRequestTimeouts } from "@/test-utils/fake-request-timeouts";
 
 const { refresh, mutation, refreshPublicContent } = vi.hoisted(() => ({
   refresh: vi.fn(),
@@ -9,7 +11,7 @@ const { refresh, mutation, refreshPublicContent } = vi.hoisted(() => ({
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 vi.mock("@/lib/api/mutation", () => ({ apiMutation: mutation }));
-vi.mock("@/app/admin/actions", () => ({ refreshPublicContent }));
+vi.mock("@/lib/admin/refresh-public-content", () => ({ refreshPublicContent }));
 
 import { ProjectTable } from "./project-table";
 
@@ -34,6 +36,12 @@ describe("ProjectTable", () => {
     refresh.mockReset();
     mutation.mockReset().mockImplementation(async () => moved());
     refreshPublicContent.mockReset().mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   const show = (position: { first?: boolean; last?: boolean } = {}) =>
@@ -169,5 +177,30 @@ describe("ProjectTable", () => {
 
     expect(refreshPublicContent).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("ends a move whose refresh hangs after the timeout, with the notice", async () => {
+    vi.useFakeTimers();
+    useFakeRequestTimeouts();
+    const actual = await vi.importActual<
+      typeof import("@/lib/admin/refresh-public-content")
+    >("@/lib/admin/refresh-public-content");
+    refreshPublicContent.mockImplementation(actual.refreshPublicContent);
+    vi.stubGlobal("fetch", (_: string, { signal }: RequestInit) => {
+      return new Promise((_, reject) => {
+        signal?.addEventListener("abort", () => reject(signal.reason));
+      });
+    });
+    show();
+
+    await act(async () => fireEvent.click(button("Move Gamma up")));
+    expect(isDisabled("Move Alpha down")).toBe(true);
+    await act(() => vi.advanceTimersByTimeAsync(15_000));
+
+    expect(screen.getByRole("alert").textContent).toContain(
+      "Moved, but readers may see the old version for up to 5 minutes.",
+    );
+    expect(isDisabled("Move Alpha down")).toBe(false);
+    expect(refresh).toHaveBeenCalledOnce();
   });
 });

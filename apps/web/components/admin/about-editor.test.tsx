@@ -7,7 +7,7 @@ import { AboutEditor } from "./about-editor";
 const { refreshPublicContent } = vi.hoisted(() => ({
   refreshPublicContent: vi.fn(),
 }));
-vi.mock("@/app/admin/actions", () => ({ refreshPublicContent }));
+vi.mock("@/lib/admin/refresh-public-content", () => ({ refreshPublicContent }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
 
 type About = components["schemas"]["AdminAboutResponse"];
