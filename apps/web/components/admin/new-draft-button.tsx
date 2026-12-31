@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 
 import { Button } from "@/components/ui/button";
 import { apiMutation } from "@/lib/api/mutation";
+import { isProblem } from "@/lib/api/problem";
 import type { components } from "@/lib/api/schema";
 
 type Created =
@@ -17,25 +18,30 @@ export function NewDraftButton({ kind }: { kind: "post" | "project" }) {
   // A transition stays pending until the new page is shown, and does not stay
   // stuck when the reader comes back to this preserved page.
   const [creating, startCreating] = useTransition();
-  const [failed, setFailed] = useState(false);
+  // "unknown": no usable answer, so the draft may exist.
+  const [failure, setFailure] = useState<"refused" | "unknown" | null>(null);
 
   function createDraft() {
-    setFailed(false);
+    setFailure(null);
     startCreating(async () => {
       try {
         const response = await apiMutation(`/api/admin/${kind}s`, {
           method: "POST",
         });
-        if (!response.ok) {
-          throw new Error(
-            `POST /api/admin/${kind}s answered ${response.status}`,
-          );
+        if (isProblem(response)) {
+          setFailure("refused");
+          return;
         }
-        const draft: Created = await response.json();
-        router.push(`/admin/${kind}s/${draft.id}`);
+        if (response.ok) {
+          const draft: Created = await response.json();
+          router.push(`/admin/${kind}s/${draft.id}`);
+          return;
+        }
       } catch {
-        setFailed(true);
+        // A timeout, a network error or an unreadable body.
       }
+      setFailure("unknown");
+      router.refresh();
     });
   }
 
@@ -44,9 +50,11 @@ export function NewDraftButton({ kind }: { kind: "post" | "project" }) {
       <Button disabled={creating} onClick={createDraft}>
         {creating ? "Creating…" : `New ${kind}`}
       </Button>
-      {failed ? (
+      {failure ? (
         <p role="alert" className="text-destructive text-sm">
-          Could not create the {kind}. Please try again.
+          {failure === "refused"
+            ? `Could not create the ${kind}. Please try again.`
+            : `The ${kind} may have been created. Check the list before you try again.`}
         </p>
       ) : null}
     </div>
