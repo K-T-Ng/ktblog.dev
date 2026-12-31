@@ -19,11 +19,13 @@ Read [`CODING_STANDARDS.md`](CODING_STANDARDS.md) before writing code and [`docs
 
 ## Commands
 
+`apps/api` needs JDK 25 and `apps/web` needs Node 26.
+
 - `apps/api` (run from `apps/api`; needs `TEST_DATABASE_*`, see Testing):
   - `./mvnw ktlint:format` — auto-fix formatting
   - `./mvnw verify` — ktlint, compile, tests, regenerate `api/openapi.yaml`, detekt (the full gate; commit the regenerated contract)
   - Running the app needs `DATABASE_URL`, `DATABASE_USERNAME` and `DATABASE_PASSWORD`; startup fails without them. It also needs `OTEL_EXPORTER_OTLP_ENDPOINT`, e.g. `http://localhost:4318`.
-  - `verify` starts the app on port 18080 with JMX on 9001; to run two builds on one machine, give one `-Dopenapi.server.port=<port> -Dopenapi.jmx.port=<port>`
+  - `verify` starts the app on port 18080 with JMX on 9001; to run two builds on one machine, see [Testing](#testing)
   - `./mvnw test` — unit and database tests only
 - `apps/web` (run from `apps/web`; install with `pnpm install`):
   - `pnpm lint` (ESLint + knip: unused exports, files, dependencies) / `pnpm typecheck` / `pnpm test` / `pnpm build` — the full gate
@@ -73,7 +75,8 @@ See the Testing section of [`CODING_STANDARDS.md`](CODING_STANDARDS.md#testing) 
 
 - Tests that need a database read `TEST_DATABASE_URL` (JDBC URL), `TEST_DATABASE_USERNAME` and `TEST_DATABASE_PASSWORD`.
 - Never use Testcontainers; agents have no Docker. CI provides a `services: postgres` container with the same variables.
-- Full-stack end-to-end tests run in CI only.
+- Two `./mvnw verify` runs at the same time need separate databases (a different `TEST_DATABASE_URL` each) and separate ports (give one `-Dopenapi.server.port=<port> -Dopenapi.jmx.port=<port>`).
+- There are no full-stack end-to-end tests yet; the owner tries changes by hand before merging.
 - Telemetry in tests uses an in-memory exporter or `TestObservationRegistry`, with assertions.
 
 ## Git workflow
@@ -86,7 +89,7 @@ See the Testing section of [`CODING_STANDARDS.md`](CODING_STANDARDS.md#testing) 
 
 ## Small PRs
 
-- Aim for at most about 400 changed lines, excluding generated files (`api/openapi.yaml`) and lockfiles.
+- Aim for at most about 400 changed lines, excluding tests, generated files (`api/openapi.yaml`, `apps/web/lib/api/schema.d.ts`) and lockfiles.
 - One concern per PR. No drive-by refactors, renames or formatting; list them as follow-ups in the PR body.
 - New dependencies need a one-line justification in the PR body.
 - If an issue cannot be done in a small PR, propose a split instead of starting.

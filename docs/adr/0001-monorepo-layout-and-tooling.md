@@ -13,5 +13,5 @@ Use one monorepo: `apps/web`, `apps/api`, `api/openapi.yaml`, `infra/`, `docs/ad
 ## Consequences
 
 - Cross-cutting changes land in one PR and one review.
-- Contributors need a JDK and Node (with pnpm via corepack); Maven is pinned by the wrapper.
+- Contributors need a JDK, Node and pnpm (installed through corepack, which Node no longer ships); Maven is pinned by the wrapper.
 - CI must scope jobs per app to stay fast.
