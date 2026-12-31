@@ -23,7 +23,7 @@ class AuthService(
 
     /** Records the logout; the controller ends the session. Logging out without a session is not an error. */
     fun logout(hadSession: Boolean) {
-        observationRegistry.observeTaggedOperation("auth.logout") { observation ->
+        observationRegistry.observeOperation("auth.logout") { observation ->
             observation.lowCardinalityKeyValue("outcome", if (hadSession) "success" else "no_session")
         }
     }

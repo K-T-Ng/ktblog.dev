@@ -7,7 +7,7 @@ import io.micrometer.observation.ObservationRegistry
  * Observes an operation that has no transaction annotation to carry its observation, and lets it tag the observation
  * (low-cardinality values only) while running.
  */
-fun <T> ObservationRegistry.observeTaggedOperation(
+fun <T> ObservationRegistry.observeOperation(
     name: String,
     operation: (Observation) -> T,
 ): T {
