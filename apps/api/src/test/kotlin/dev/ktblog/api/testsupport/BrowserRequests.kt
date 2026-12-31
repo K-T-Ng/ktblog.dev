@@ -1,4 +1,4 @@
-package dev.ktblog.api.controller
+package dev.ktblog.api.testsupport
 
 import com.jayway.jsonpath.JsonPath
 import dev.ktblog.api.domain.Provider
@@ -56,3 +56,9 @@ fun MockMvcTester.send(
     body?.let { request.contentType(MediaType.APPLICATION_JSON).content(it) }
     return request.exchange()
 }
+
+/** Takes the edit lock of content item [id] as the admin and returns its token. */
+fun MockMvcTester.takeLock(
+    id: Number,
+    takeOver: Boolean = false,
+): String = send(HttpMethod.POST, "/api/admin/content/$id/lock", """{"takeOver": $takeOver}""").read("$.token")

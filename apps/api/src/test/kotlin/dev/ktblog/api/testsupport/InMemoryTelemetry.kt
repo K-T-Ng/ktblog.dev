@@ -1,4 +1,4 @@
-package dev.ktblog.api.controller
+package dev.ktblog.api.testsupport
 
 import io.opentelemetry.api.OpenTelemetry
 import io.opentelemetry.api.common.AttributeKey

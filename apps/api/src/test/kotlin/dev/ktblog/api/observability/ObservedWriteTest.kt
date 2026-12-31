@@ -1,13 +1,13 @@
 package dev.ktblog.api.observability
 
-import dev.ktblog.api.controller.InMemoryTelemetry
-import dev.ktblog.api.controller.attribute
-import dev.ktblog.api.controller.exportLogsTo
 import dev.ktblog.api.domain.ProblemCode
 import dev.ktblog.api.exception.ApiException
 import dev.ktblog.api.service.ObservedWrite
 import dev.ktblog.api.service.ObservedWriteAspect
 import dev.ktblog.api.service.describeWrite
+import dev.ktblog.api.testsupport.InMemoryTelemetry
+import dev.ktblog.api.testsupport.attribute
+import dev.ktblog.api.testsupport.exportLogsTo
 import io.micrometer.core.instrument.MeterRegistry
 import io.micrometer.observation.ObservationRegistry
 import io.opentelemetry.api.OpenTelemetry

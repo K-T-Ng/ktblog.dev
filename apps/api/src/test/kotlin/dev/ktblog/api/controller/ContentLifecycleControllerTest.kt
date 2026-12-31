@@ -1,5 +1,14 @@
 package dev.ktblog.api.controller
 
+import dev.ktblog.api.testsupport.InMemoryTelemetry
+import dev.ktblog.api.testsupport.assertProblem
+import dev.ktblog.api.testsupport.attribute
+import dev.ktblog.api.testsupport.awaitBlocked
+import dev.ktblog.api.testsupport.countOnNewConnection
+import dev.ktblog.api.testsupport.read
+import dev.ktblog.api.testsupport.send
+import dev.ktblog.api.testsupport.signedIn
+import dev.ktblog.api.testsupport.takeLock
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -8,6 +17,7 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.context.annotation.Import
 import org.springframework.http.HttpMethod
+import org.springframework.http.HttpStatus
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.test.web.servlet.assertj.MockMvcTester
 import org.springframework.test.web.servlet.assertj.MvcTestResult
@@ -78,7 +88,7 @@ class ContentLifecycleControllerTest(
 
         val response = post.publish()
 
-        assertProblem(response, 422, "publish_invalid")
+        assertProblem(response, HttpStatus.UNPROCESSABLE_CONTENT, "publish_invalid")
         assertThat(response)
             .bodyJson()
             .extractingPath("$.errors[*].field")
@@ -94,7 +104,7 @@ class ContentLifecycleControllerTest(
         listOf("Hello", "-hello", "hello-", "a--b", "a b", "héllo").forEach { slug ->
             post.save(slug = slug)
             val response = post.publish()
-            assertProblem(response, 422, "publish_invalid")
+            assertProblem(response, HttpStatus.UNPROCESSABLE_CONTENT, "publish_invalid")
             assertThat(response).bodyJson().extractingPath("$.errors[0].field").isEqualTo("slug")
         }
         post.save(slug = "a-1-b2")
@@ -105,8 +115,8 @@ class ContentLifecycleControllerTest(
     fun `publishing another revision or without the lock is 409`() {
         val post = newPost()
 
-        assertProblem(post.publish(revision = 0), 409, "revision_conflict")
-        assertProblem(post.publish(token = UUID.randomUUID().toString()), 409, "edit_lock_lost")
+        assertProblem(post.publish(revision = 0), HttpStatus.CONFLICT, "revision_conflict")
+        assertProblem(post.publish(token = UUID.randomUUID().toString()), HttpStatus.CONFLICT, "edit_lock_lost")
         assertThat(public("hello")).hasStatus(404)
     }
 
@@ -117,7 +127,7 @@ class ContentLifecycleControllerTest(
 
         assertThat(first.publish()).hasStatusOk()
 
-        assertProblem(second.publish(), 409, "slug_taken")
+        assertProblem(second.publish(), HttpStatus.CONFLICT, "slug_taken")
         assertThat(second.read()).bodyJson().isLenientlyEqualTo("""{"status": "draft", "slugFixed": false}""")
     }
 
@@ -138,7 +148,7 @@ class ContentLifecycleControllerTest(
         executor.shutdown()
 
         assertThat(statuses.map { it.response.status }).containsExactlyInAnyOrder(200, 409)
-        assertProblem(statuses.single { it.response.status == 409 }, 409, "slug_taken")
+        assertProblem(statuses.single { it.response.status == 409 }, HttpStatus.CONFLICT, "slug_taken")
     }
 
     @Test
@@ -146,7 +156,7 @@ class ContentLifecycleControllerTest(
         val post = newPost()
         post.publish()
 
-        assertProblem(post.save(slug = "other"), 409, "action_not_allowed")
+        assertProblem(post.save(slug = "other"), HttpStatus.CONFLICT, "action_not_allowed")
 
         assertThat(post.read()).bodyJson().isLenientlyEqualTo("""{"slug": "hello", "revision": 1}""")
     }
@@ -167,7 +177,7 @@ class ContentLifecycleControllerTest(
             """{"body": "# Changed", "status": "draft", "slugFixed": true}""",
         )
         // The hidden post keeps its slug.
-        assertProblem(newPost().publish(), 409, "slug_taken")
+        assertProblem(newPost().publish(), HttpStatus.CONFLICT, "slug_taken")
         assertThat(post.publish().read<String>("$.publishedAt")).isEqualTo(first.read<String>("$.publishedAt"))
         assertThat(public("hello")).bodyJson().extractingPath("$.body").isEqualTo("# Changed")
     }
@@ -195,25 +205,25 @@ class ContentLifecycleControllerTest(
 
         assertThat(post.delete()).hasStatus(204)
 
-        assertProblem(post.read(), 404, "item_not_found")
-        assertProblem(post.delete(), 404, "item_not_found")
+        assertProblem(post.read(), HttpStatus.NOT_FOUND, "item_not_found")
+        assertProblem(post.delete(), HttpStatus.NOT_FOUND, "item_not_found")
         assertThat(newPost().publish()).hasStatusOk()
     }
 
     @Test
     fun `actions that the status does not allow are 409 action_not_allowed`() {
         val post = newPost()
-        assertProblem(post.act("unpublish"), 409, "action_not_allowed")
-        assertProblem(post.act("discard"), 409, "action_not_allowed")
+        assertProblem(post.act("unpublish"), HttpStatus.CONFLICT, "action_not_allowed")
+        assertProblem(post.act("discard"), HttpStatus.CONFLICT, "action_not_allowed")
 
         post.publish()
-        assertProblem(post.delete(), 409, "action_not_allowed")
+        assertProblem(post.delete(), HttpStatus.CONFLICT, "action_not_allowed")
         post.save(text = "# Changed")
-        assertProblem(post.delete(), 409, "action_not_allowed")
+        assertProblem(post.delete(), HttpStatus.CONFLICT, "action_not_allowed")
 
         post.act("unpublish")
-        assertProblem(post.act("unpublish"), 409, "action_not_allowed")
-        assertProblem(post.act("discard"), 409, "action_not_allowed")
+        assertProblem(post.act("unpublish"), HttpStatus.CONFLICT, "action_not_allowed")
+        assertProblem(post.act("discard"), HttpStatus.CONFLICT, "action_not_allowed")
         assertThat(post.read()).bodyJson().extractingPath("$.body").isEqualTo("# Changed")
     }
 
@@ -223,9 +233,9 @@ class ContentLifecycleControllerTest(
         post.publish()
         val other = UUID.randomUUID().toString()
 
-        assertProblem(post.act("unpublish", other), 409, "edit_lock_lost")
-        assertProblem(post.act("discard", other), 409, "edit_lock_lost")
-        assertProblem(post.delete(other), 409, "edit_lock_lost")
+        assertProblem(post.act("unpublish", other), HttpStatus.CONFLICT, "edit_lock_lost")
+        assertProblem(post.act("discard", other), HttpStatus.CONFLICT, "edit_lock_lost")
+        assertProblem(post.delete(other), HttpStatus.CONFLICT, "edit_lock_lost")
         assertThat(public("hello")).hasStatusOk()
     }
 
@@ -278,8 +288,7 @@ class ContentLifecycleControllerTest(
     /** A post with a complete working copy, whose edit lock the test holds. */
     private fun newPost(slug: String = "hello"): Post {
         val id = mvc.send(HttpMethod.POST, "/api/admin/posts").read<Int>("$.id")
-        val lock = mvc.send(HttpMethod.POST, "/api/admin/content/$id/lock", """{"takeOver": false}""")
-        return Post(id, lock.read("$.token"), slug).also { assertThat(it.save()).hasStatusOk() }
+        return Post(id, mvc.takeLock(id), slug).also { assertThat(it.save()).hasStatusOk() }
     }
 
     private inner class Post(

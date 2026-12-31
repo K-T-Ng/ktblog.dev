@@ -1,8 +1,8 @@
 package dev.ktblog.api.security
 
-import dev.ktblog.api.controller.csrfCookie
-import dev.ktblog.api.controller.csrfToken
-import dev.ktblog.api.controller.fetchCsrf
+import dev.ktblog.api.testsupport.csrfCookie
+import dev.ktblog.api.testsupport.csrfToken
+import dev.ktblog.api.testsupport.fetchCsrf
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired

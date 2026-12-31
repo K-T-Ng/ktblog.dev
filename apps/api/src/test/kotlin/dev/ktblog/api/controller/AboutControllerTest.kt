@@ -1,5 +1,12 @@
 package dev.ktblog.api.controller
 
+import dev.ktblog.api.testsupport.InMemoryTelemetry
+import dev.ktblog.api.testsupport.assertProblem
+import dev.ktblog.api.testsupport.attribute
+import dev.ktblog.api.testsupport.read
+import dev.ktblog.api.testsupport.send
+import dev.ktblog.api.testsupport.signedIn
+import dev.ktblog.api.testsupport.takeLock
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -9,6 +16,7 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.context.annotation.Import
 import org.springframework.http.HttpMethod
+import org.springframework.http.HttpStatus
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.test.web.servlet.assertj.MockMvcTester
 import org.springframework.test.web.servlet.assertj.MvcTestResult
@@ -95,8 +103,12 @@ class AboutControllerTest(
         about.save(CHANGED)
 
         assertThat(about.save(CHANGED, revision = 0)).bodyJson().isLenientlyEqualTo("""{"revision": 1}""")
-        assertProblem(about.save(draft(), revision = 0), 409, "revision_conflict")
-        assertProblem(about.save(draft(), token = "00000000-0000-0000-0000-000000000000"), 409, "edit_lock_lost")
+        assertProblem(about.save(draft(), revision = 0), HttpStatus.CONFLICT, "revision_conflict")
+        assertProblem(
+            about.save(draft(), token = "00000000-0000-0000-0000-000000000000"),
+            HttpStatus.CONFLICT,
+            "edit_lock_lost",
+        )
     }
 
     @Test
@@ -112,9 +124,9 @@ class AboutControllerTest(
     fun `the About page cannot be unpublished or deleted`() {
         val about = lockAbout()
 
-        assertProblem(about.act("unpublish"), 409, "action_not_allowed")
+        assertProblem(about.act("unpublish"), HttpStatus.CONFLICT, "action_not_allowed")
         val deleted = mvc.send(HttpMethod.DELETE, "/api/admin/content/${about.id}", lockToken = about.token)
-        assertProblem(deleted, 409, "action_not_allowed")
+        assertProblem(deleted, HttpStatus.CONFLICT, "action_not_allowed")
         // About cannot be unpublished, so the message must not advise it.
         assertThat(deleted).bodyJson().extractingPath("$.detail").isEqualTo("A public item cannot be deleted")
         assertThat(publicAbout()).hasStatusOk()
@@ -132,7 +144,7 @@ class AboutControllerTest(
 
         val response = about.act("publish", """{"revision": 1}""")
 
-        assertProblem(response, 422, "publish_invalid")
+        assertProblem(response, HttpStatus.UNPROCESSABLE_CONTENT, "publish_invalid")
         assertThat(response)
             .bodyJson()
             .extractingPath("$.errors[*].field")
@@ -201,8 +213,7 @@ class AboutControllerTest(
     /** The About page, whose edit lock the test holds. */
     private fun lockAbout(): About {
         val id = adminAbout().read<Int>("$.id")
-        val lock = mvc.send(HttpMethod.POST, "/api/admin/content/$id/lock", """{"takeOver": false}""")
-        return About(id, lock.read("$.token"))
+        return About(id, mvc.takeLock(id))
     }
 
     private fun draft(
