@@ -4,7 +4,7 @@ import {
   PUBLIC_CONTENT_KINDS,
   type PublicContentKind,
 } from "@/lib/admin/refresh-public-content";
-import { lookUpCurrentUser } from "@/lib/auth/current-user";
+import { refuseNonAdmin } from "@/lib/auth/refuse-non-admin";
 
 const isKind = (kind: unknown): kind is PublicContentKind =>
   (PUBLIC_CONTENT_KINDS as readonly unknown[]).includes(kind);
@@ -29,12 +29,9 @@ async function kindOf(request: Request): Promise<PublicContentKind | null> {
 
 /** Makes the next reader wait for fresh data of one kind of content (ADR 0009). */
 export async function POST(request: Request): Promise<Response> {
-  const user = await lookUpCurrentUser();
-  if (user === "unavailable") return new Response(null, { status: 503 });
-  if (!user) return new Response(null, { status: 401 });
-  if (!user.admin || !isSameOrigin(request)) {
-    return new Response(null, { status: 403 });
-  }
+  const refusal = await refuseNonAdmin();
+  if (refusal) return refusal;
+  if (!isSameOrigin(request)) return new Response(null, { status: 403 });
   const kind = await kindOf(request);
   if (!kind) return new Response(null, { status: 400 });
 
