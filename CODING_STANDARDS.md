@@ -52,7 +52,7 @@ Judgement rules only. Anything a tool can enforce (ktlint/detekt, ESLint/Prettie
 
 ## Security
 
-- Every state-changing request carries a CSRF token. The session cookie is `httpOnly; Secure; SameSite=Lax`.
+- Every state-changing request carries a CSRF token; the one exception is the cache-expiry route handler, protected as ADR 0009 describes. The session cookie is `httpOnly; Secure; SameSite=Lax`.
 - No secrets in the repo.
 
 ## Observability

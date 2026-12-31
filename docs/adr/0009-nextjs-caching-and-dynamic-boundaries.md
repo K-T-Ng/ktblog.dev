@@ -25,6 +25,7 @@ Links are links, not Base UI buttons. For plain navigation, `buttonVariants()` s
 
 - A publish, unpublish or project move takes effect for the next request. When the expiry call fails or never happens, it can take about five minutes.
 - A page already open in a reader's browser does not change until they navigate or reload.
+- The expiry does not clear the browser cache of the admin's own tab, as `updateTag` did: a route handler leaves prefetched pages and those kept for back/forward navigation. After a publish or unpublish, going to a public page from that tab can show the old copy until it goes stale or the page is reloaded. This is accepted: the server's copy is already expired, and a reload shows it.
 - Writes go from the browser to the API and the expiry is a second step. Publishing through a server action (the CSRF token would have to be relayed, and there would be two ways to write) and a call from Spring to Next.js after the commit (an internal endpoint, a shared secret and its own retry) were rejected.
 - Diagram labels use Mermaid's own font, because it measures text with those font metrics; another font could overflow the boxes. Drawing in the reader's browser was rejected: it ships Mermaid to readers and shows errors only to them.
 - `pnpm build` does not need a running API, so it does not exercise request-time rendering; a clock read in the wrong place can pass it.
