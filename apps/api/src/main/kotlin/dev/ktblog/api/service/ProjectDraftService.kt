@@ -85,39 +85,39 @@ class ProjectDraftService(
         neighbour?.let(ordered[index]::swapPositionWith)
     }
 
+    @ObservedRead("projects.admin.list")
     @Transactional(readOnly = true)
     fun list(
         page: Int,
         size: Int,
-    ): AdminProjectPage =
-        observationRegistry.observeOperation("projects.admin.list") {
-            val result = projectDraftRepository.findStates(PageRequest.of(page, size))
-            AdminProjectPage(
-                items =
-                    result.content.map { AdminProjectSummaryResponse(it.itemId, it.name, it.status, it.changedAt) },
-                page = result.number,
-                size = result.size,
-                totalItems = result.totalElements,
-                totalPages = result.totalPages,
-            )
-        }
+    ): AdminProjectPage {
+        val result = projectDraftRepository.findStates(PageRequest.of(page, size))
+        return AdminProjectPage(
+            items =
+                result.content.map { AdminProjectSummaryResponse(it.itemId, it.name, it.status, it.changedAt) },
+            page = result.number,
+            size = result.size,
+            totalItems = result.totalElements,
+            totalPages = result.totalPages,
+        )
+    }
 
     // One snapshot, so that the revision belongs to the fields even while another tab saves.
+    @ObservedRead("projects.admin.get")
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    fun get(itemId: Long): AdminProjectResponse =
-        observationRegistry.observeOperation("projects.admin.get") {
-            val state = projectDraftRepository.findState(itemId) ?: throw ContentItemNotFoundException(itemId)
-            val draft = projectDraftRepository.getReferenceById(itemId)
-            AdminProjectResponse(
-                id = itemId,
-                name = draft.name,
-                summary = draft.summary,
-                description = draft.description,
-                techTags = draft.techTags,
-                links = draft.links,
-                revision = state.revision,
-                status = state.status,
-                changedAt = state.changedAt,
-            )
-        }
+    fun get(itemId: Long): AdminProjectResponse {
+        val state = projectDraftRepository.findState(itemId) ?: throw ContentItemNotFoundException(itemId)
+        val draft = projectDraftRepository.getReferenceById(itemId)
+        return AdminProjectResponse(
+            id = itemId,
+            name = draft.name,
+            summary = draft.summary,
+            description = draft.description,
+            techTags = draft.techTags,
+            links = draft.links,
+            revision = state.revision,
+            status = state.status,
+            changedAt = state.changedAt,
+        )
+    }
 }

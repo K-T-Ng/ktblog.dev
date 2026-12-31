@@ -15,7 +15,7 @@ import kotlin.test.assertEquals
 class ProjectServiceTest {
     private val projectRepository = mock(ProjectRepository::class.java)
     private val observationRegistry = TestObservationRegistry.create()
-    private val projectService = ProjectService(projectRepository, observationRegistry)
+    private val projectService = observingReads(ProjectService(projectRepository), observationRegistry)
 
     // Mockito matchers return null, which Kotlin rejects for non-null parameters.
     private fun anyPageable(): Pageable {

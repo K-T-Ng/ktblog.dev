@@ -58,9 +58,8 @@ Judgement rules only. Anything a tool can enforce (ktlint/detekt, ESLint/Prettie
 ## Observability
 
 - Meaningful business operations (e.g. publish article, post comment) get an Observation/span and metrics with consistent names.
-- A write transaction is a `service/` method with both `@ObservedWrite("<name>")` and `@Transactional`, so the observation starts before `BEGIN`, ends after `COMMIT` or `ROLLBACK` and reports the real outcome. Do not also observe it inside the transaction with `observeOperation`, and call it from another bean, because a call within the same class bypasses both annotations. `SignInService` is the one exception.
-- Wrap each read, and each other operation without a write transaction, in a service method with `observationRegistry.observeOperation("<name>") { ... }` (`service/Observations.kt`); do not call `Observation.createNotStarted` directly or write a per-service helper.
-- Use `observeTaggedOperation` instead of `observeOperation` when the operation sets low-cardinality key values on its observation (`service/Observations.kt`).
+- A transaction is observed from outside, by an annotation on its `service/` method next to `@Transactional`: `@ObservedRead("<name>")` for a read-only one, `@ObservedWrite("<name>")` for a write. The observation then starts before `BEGIN` (so an unreachable database is recorded) and ends after `COMMIT` or `ROLLBACK`. Only an unexpected failure marks it as an error; an expected 4xx does not. Do not also observe the operation inside the transaction, and call the method from another bean, because a call within the same class bypasses both annotations. `SignInService` is the one exception.
+- Wrap an operation without a transaction in a service method with `observationRegistry.observeTaggedOperation("<name>") { ... }` (`service/Observations.kt`); do not call `Observation.createNotStarted` directly or write a per-service helper.
 - Instrumentation is asserted in tests (`TestObservationRegistry` or an in-memory exporter).
 - Propagate W3C trace context end to end; do not add custom propagation formats.
 - Observation names are lowercase, dot-separated and low-cardinality (`post.publish`, `comment.create`); put variable data in key values, not in the name. Metric and span names derive from the observation name.

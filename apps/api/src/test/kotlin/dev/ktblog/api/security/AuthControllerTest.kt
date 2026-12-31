@@ -56,7 +56,7 @@ class AuthControllerTest(
     }
 
     @Test
-    fun `GET me for a user that no longer exists is 401 with a code and is observed as failed`() {
+    fun `GET me for a user that no longer exists is 401 with a code and is not observed as an error`() {
         val principal = SignedInUser(userId = -1, provider = Provider.GITHUB, admin = false)
 
         val response =
@@ -71,7 +71,7 @@ class AuthControllerTest(
         assertThat(observations)
             .hasObservationWithNameEqualTo("auth.user.get")
             .that()
-            .hasError()
+            .doesNotHaveError()
     }
 
     @Test

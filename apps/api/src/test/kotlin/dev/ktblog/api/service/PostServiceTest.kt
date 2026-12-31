@@ -18,7 +18,7 @@ import kotlin.test.assertEquals
 class PostServiceTest {
     private val postRepository = mock(PostRepository::class.java)
     private val observationRegistry = TestObservationRegistry.create()
-    private val postService = PostService(postRepository, observationRegistry)
+    private val postService = observingReads(PostService(postRepository), observationRegistry)
 
     private val post =
         Post(
@@ -60,13 +60,13 @@ class PostServiceTest {
     }
 
     @Test
-    fun `getPublishedBySlug throws and records the error when the post is missing`() {
+    fun `getPublishedBySlug throws without marking an error when the post is missing`() {
         assertThrows<PostNotFoundException> { postService.getPublishedBySlug("missing") }
 
         assertThat(observationRegistry)
             .hasSingleObservationThat()
             .hasNameEqualTo("posts.get")
-            .assertThatError()
-            .isInstanceOf(PostNotFoundException::class.java)
+            .hasBeenStopped()
+            .doesNotHaveError()
     }
 }
