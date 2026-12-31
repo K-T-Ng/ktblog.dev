@@ -1,5 +1,6 @@
 package dev.ktblog.api.controller
 
+import io.opentelemetry.api.OpenTelemetry
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -169,7 +170,11 @@ class EditLockControllerTest(
     }
 
     @Test
-    fun `the token appears in no span and no log, also when the request fails`(output: CapturedOutput) {
+    fun `the token appears in no span and no log, also when the request fails`(
+        output: CapturedOutput,
+        @Autowired openTelemetry: OpenTelemetry,
+    ) {
+        captureLogs(openTelemetry)
         InMemoryTelemetry.spans.reset()
         InMemoryTelemetry.logs.reset()
 
