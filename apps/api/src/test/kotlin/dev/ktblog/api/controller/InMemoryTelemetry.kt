@@ -36,6 +36,6 @@ class InMemoryTelemetry {
  * The Logback appender is global and exports to the context created last. A test that reads [InMemoryTelemetry.logs]
  * calls this first, because a cached context may no longer be that one.
  */
-fun captureLogs(openTelemetry: OpenTelemetry) = OpenTelemetryAppender.install(openTelemetry)
+fun exportLogsTo(openTelemetry: OpenTelemetry) = OpenTelemetryAppender.install(openTelemetry)
 
 fun SpanData.attribute(key: String): String? = attributes.get(AttributeKey.stringKey(key))

@@ -174,7 +174,7 @@ class EditLockControllerTest(
         output: CapturedOutput,
         @Autowired openTelemetry: OpenTelemetry,
     ) {
-        captureLogs(openTelemetry)
+        exportLogsTo(openTelemetry)
         InMemoryTelemetry.spans.reset()
         InMemoryTelemetry.logs.reset()
 

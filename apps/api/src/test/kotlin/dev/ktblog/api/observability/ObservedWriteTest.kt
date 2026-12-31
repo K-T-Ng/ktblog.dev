@@ -2,6 +2,7 @@ package dev.ktblog.api.observability
 
 import dev.ktblog.api.controller.InMemoryTelemetry
 import dev.ktblog.api.controller.attribute
+import dev.ktblog.api.controller.exportLogsTo
 import dev.ktblog.api.domain.ProblemCode
 import dev.ktblog.api.exception.ApiException
 import dev.ktblog.api.service.ObservedWrite
@@ -9,6 +10,7 @@ import dev.ktblog.api.service.ObservedWriteAspect
 import dev.ktblog.api.service.describeWrite
 import io.micrometer.core.instrument.MeterRegistry
 import io.micrometer.observation.ObservationRegistry
+import io.opentelemetry.api.OpenTelemetry
 import io.opentelemetry.api.trace.StatusCode
 import io.opentelemetry.sdk.trace.data.SpanData
 import org.assertj.core.api.Assertions.assertThat
@@ -186,7 +188,11 @@ class ObservedWriteTest(
     }
 
     @Test
-    fun `the exported log record carries the item id, outcome and trace id`() {
+    fun `the exported log record carries the item id, outcome and trace id`(
+        @Autowired openTelemetry: OpenTelemetry,
+    ) {
+        exportLogsTo(openTelemetry)
+
         writes.save("a")
 
         val record =
