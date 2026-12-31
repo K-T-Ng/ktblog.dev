@@ -1,8 +1,5 @@
 package dev.ktblog.api.controller
 
-import com.jayway.jsonpath.JsonPath
-import io.opentelemetry.api.common.AttributeKey
-import io.opentelemetry.sdk.trace.data.SpanData
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -11,7 +8,6 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.context.annotation.Import
 import org.springframework.http.HttpMethod
-import org.springframework.http.MediaType
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.test.web.servlet.assertj.MockMvcTester
 import org.springframework.test.web.servlet.assertj.MvcTestResult
@@ -19,13 +15,12 @@ import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
 import java.util.UUID
 import java.util.concurrent.Callable
-import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import(InMemorySpans::class)
+@Import(InMemoryTelemetry::class)
 class AdminProjectControllerTest(
     @Autowired private val mvc: MockMvcTester,
     @Autowired private val jdbc: JdbcClient,
@@ -145,7 +140,7 @@ class AdminProjectControllerTest(
             TransactionTemplate(transactionManager).execute {
                 jdbc.sql("LOCK TABLE content_items IN SHARE MODE").update()
                 val pending = List(2) { executor.submit(Callable { mvc.send(HttpMethod.POST, "/api/admin/projects") }) }
-                awaitBlocked(2)
+                awaitBlocked(2) { jdbc.countOnNewConnection(WAITING_SESSIONS) }
                 pending
             }
         checkNotNull(submitted).forEach { assertThat(it.get(10, TimeUnit.SECONDS)).hasStatus(201) }
@@ -216,7 +211,7 @@ class AdminProjectControllerTest(
             TransactionTemplate(transactionManager).execute {
                 jdbc.sql("LOCK TABLE content_items IN SHARE MODE").update()
                 val pending = listOf(second, third).map { executor.submit(Callable { move(it, "up") }) }
-                awaitBlocked(2)
+                awaitBlocked(2) { jdbc.countOnNewConnection(WAITING_SESSIONS) }
                 pending
             }
         checkNotNull(submitted).forEach { assertThat(it.get(10, TimeUnit.SECONDS)).hasStatus(204) }
@@ -350,24 +345,24 @@ class AdminProjectControllerTest(
     @Test
     fun `listing and reading projects are observed`() {
         val project = newProject()
-        InMemorySpans.exporter.reset()
+        InMemoryTelemetry.spans.reset()
 
         mvc.send(HttpMethod.GET, "/api/admin/projects")
         project.read()
 
-        assertThat(InMemorySpans.exporter.finishedSpanItems.map { it.name })
+        assertThat(InMemoryTelemetry.spans.finishedSpanItems.map { it.name })
             .containsOnlyOnce("projects.admin.list", "projects.admin.get")
     }
 
     @Test
     fun `creating and saving are observed without any content`() {
-        InMemorySpans.exporter.reset()
+        InMemoryTelemetry.spans.reset()
 
         val project = newProject()
         project.save(Draft(name = "secret-name", description = "secret-description"))
         project.save(Draft(name = "secret-other"), revision = 0)
 
-        val spans = InMemorySpans.exporter.finishedSpanItems.toList()
+        val spans = InMemoryTelemetry.spans.finishedSpanItems.toList()
         val created = spans.single { it.name == "content.create" }
         val saves = spans.filter { it.name == "content.save" }
         assertThat(saves.map { it.attribute("outcome") }).containsExactly("committed", "conflict")
@@ -381,17 +376,15 @@ class AdminProjectControllerTest(
         assertThat(spans.toString()).doesNotContain("secret-", project.token)
     }
 
-    private fun SpanData.attribute(key: String) = attributes.get(AttributeKey.stringKey(key))
-
     @Test
     fun `moving is observed with its outcome`() {
         val project = newProjectId()
-        InMemorySpans.exporter.reset()
+        InMemoryTelemetry.spans.reset()
 
         move(project, "up")
         move(Int.MAX_VALUE, "up")
 
-        val spans = InMemorySpans.exporter.finishedSpanItems.filter { it.name == "project.move" }
+        val spans = InMemoryTelemetry.spans.finishedSpanItems.filter { it.name == "project.move" }
         assertThat(spans.map { it.attribute("outcome") }).containsExactly("committed", "rejected")
         assertThat(spans.first().attribute("content.kind")).isEqualTo("project")
         assertThat(spans.first().attribute("content.item_id")).isEqualTo(project.toString())
@@ -484,25 +477,8 @@ class AdminProjectControllerTest(
         fun read() = mvc.send(HttpMethod.GET, "/api/admin/projects/$id")
     }
 
-    private fun awaitBlocked(count: Int) {
-        val blocked =
+    private companion object {
+        const val WAITING_SESSIONS =
             "SELECT COUNT(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'"
-        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
-        // A new connection each time, outside the transaction that holds the lock.
-        while (CompletableFuture.supplyAsync { jdbc.sql(blocked).query(Int::class.java).single() }.join() < count) {
-            check(System.nanoTime() < deadline) { "The requests never got to wait" }
-            Thread.sleep(10)
-        }
     }
-
-    private fun assertProblem(
-        response: MvcTestResult,
-        status: Int,
-        code: String,
-    ) {
-        assertThat(response).hasStatus(status).hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
-        assertThat(response).bodyJson().extractingPath("$.code").isEqualTo(code)
-    }
-
-    private fun <T> MvcTestResult.read(path: String): T = JsonPath.read(response.contentAsString, path)
 }

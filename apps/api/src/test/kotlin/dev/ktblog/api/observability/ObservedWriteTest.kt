@@ -1,5 +1,7 @@
 package dev.ktblog.api.observability
 
+import dev.ktblog.api.controller.InMemoryTelemetry
+import dev.ktblog.api.controller.attribute
 import dev.ktblog.api.domain.ProblemCode
 import dev.ktblog.api.exception.ApiException
 import dev.ktblog.api.service.ObservedWrite
@@ -7,15 +9,8 @@ import dev.ktblog.api.service.ObservedWriteAspect
 import dev.ktblog.api.service.describeWrite
 import io.micrometer.core.instrument.MeterRegistry
 import io.micrometer.observation.ObservationRegistry
-import io.opentelemetry.api.common.AttributeKey
 import io.opentelemetry.api.trace.StatusCode
-import io.opentelemetry.sdk.logs.LogRecordProcessor
-import io.opentelemetry.sdk.logs.export.SimpleLogRecordProcessor
-import io.opentelemetry.sdk.testing.exporter.InMemoryLogRecordExporter
-import io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter
-import io.opentelemetry.sdk.trace.SpanProcessor
 import io.opentelemetry.sdk.trace.data.SpanData
-import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.AfterEach
@@ -39,31 +34,16 @@ import org.springframework.transaction.support.TransactionTemplate
 import java.io.IOException
 
 @SpringBootTest
-@Import(ObservedWriteTest.Fixtures::class)
+@Import(InMemoryTelemetry::class, ObservedWriteTest.Fixtures::class)
 @ExtendWith(OutputCaptureExtension::class)
 class ObservedWriteTest(
     @Autowired private val writes: ProbeWrites,
     @Autowired private val jdbc: JdbcTemplate,
-    @Autowired private val spanExporter: InMemorySpanExporter,
     @Autowired private val meterRegistry: MeterRegistry,
     @Autowired private val transactions: TransactionTemplate,
-    @Autowired private val logExporter: InMemoryLogRecordExporter,
 ) {
     @TestConfiguration(proxyBeanMethods = false)
     class Fixtures {
-        @Bean
-        fun inMemorySpanExporter(): InMemorySpanExporter = InMemorySpanExporter.create()
-
-        @Bean
-        fun inMemorySpanProcessor(exporter: InMemorySpanExporter): SpanProcessor = SimpleSpanProcessor.create(exporter)
-
-        @Bean
-        fun inMemoryLogExporter(): InMemoryLogRecordExporter = InMemoryLogRecordExporter.create()
-
-        @Bean
-        fun inMemoryLogProcessor(exporter: InMemoryLogRecordExporter): LogRecordProcessor =
-            SimpleLogRecordProcessor.create(exporter)
-
         @Bean
         fun probeWrites(
             jdbc: JdbcTemplate,
@@ -104,7 +84,7 @@ class ObservedWriteTest(
             "create table observed_write_probe " +
                 "(value text not null, unique (value) deferrable initially deferred)",
         )
-        spanExporter.reset()
+        InMemoryTelemetry.spans.reset()
     }
 
     @AfterEach
@@ -114,7 +94,7 @@ class ObservedWriteTest(
     fun `a committed write is reported as committed, with the SQL spans below its span`() {
         writes.save("a")
 
-        val spans = spanExporter.finishedSpanItems
+        val spans = InMemoryTelemetry.spans.finishedSpanItems
         val write = spans.single { it.name == "content.save" }
         assertThat(write.attribute("outcome")).isEqualTo("committed")
         assertThat(write.attribute("content.kind")).isEqualTo("post")
@@ -140,7 +120,7 @@ class ObservedWriteTest(
         assertThat(write.attribute("outcome")).isEqualTo("rolled_back")
         assertThat(write.status.statusCode).isEqualTo(StatusCode.ERROR)
         assertThat(rows()).isZero()
-        assertThat(spanExporter.finishedSpanItems.toString()).doesNotContain(SECRET)
+        assertThat(InMemoryTelemetry.spans.finishedSpanItems.toString()).doesNotContain(SECRET)
         assertThat(output.all).doesNotContain(SECRET)
     }
 
@@ -177,7 +157,7 @@ class ObservedWriteTest(
             .hasMessageContaining("content.save")
 
         assertThat(rows()).isZero()
-        assertThat(spanExporter.finishedSpanItems.map { it.name }).doesNotContain("content.save")
+        assertThat(InMemoryTelemetry.spans.finishedSpanItems.map { it.name }).doesNotContain("content.save")
     }
 
     @Test
@@ -193,7 +173,10 @@ class ObservedWriteTest(
         val lines = output.all.lines().filter { ObservedWriteAspect::class.java.name in it }
         assertThat(lines).hasSize(3)
         val (committed, conflict, rolledBack) = lines
-        val traceIds = spanExporter.finishedSpanItems.filter { it.name.startsWith("content.") }.map { it.traceId }
+        val traceIds =
+            InMemoryTelemetry.spans.finishedSpanItems
+                .filter { it.name.startsWith("content.") }
+                .map { it.traceId }
         assertThat(committed)
             .contains("\"level\":\"INFO\"", "\"outcome\":\"committed\"", "41", "\"traceId\":\"${traceIds[0]}\"")
         assertThat(conflict)
@@ -206,7 +189,10 @@ class ObservedWriteTest(
     fun `the exported log record carries the item id, outcome and trace id`() {
         writes.save("a")
 
-        val record = logExporter.finishedLogRecordItems.last { it.bodyValue?.asString() == "content.save committed" }
+        val record =
+            InMemoryTelemetry.logs.finishedLogRecordItems.last {
+                it.bodyValue?.asString() == "content.save committed"
+            }
         assertThat(record.attributes.asMap().map { (key, value) -> key.key to value.toString() })
             .contains("content.item_id" to "41", "outcome" to "committed")
         assertThat(record.spanContext.traceId).isEqualTo(writeSpan("content.save").traceId)
@@ -234,11 +220,9 @@ class ObservedWriteTest(
         assertThat(tags).isNotEmpty.doesNotContain("content.item_id", "content.revision", "user.id")
     }
 
-    private fun writeSpan(name: String) = spanExporter.finishedSpanItems.single { it.name == name }
+    private fun writeSpan(name: String) = InMemoryTelemetry.spans.finishedSpanItems.single { it.name == name }
 
     private fun rows() = jdbc.queryForObject("select count(*) from observed_write_probe", Int::class.java)
-
-    private fun SpanData.attribute(key: String) = attributes.get(AttributeKey.stringKey(key))
 
     private fun ancestorIds(
         span: SpanData,

@@ -1,8 +1,5 @@
 package dev.ktblog.api.controller
 
-import com.jayway.jsonpath.JsonPath
-import io.opentelemetry.api.common.AttributeKey
-import io.opentelemetry.sdk.trace.data.SpanData
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -11,7 +8,6 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.context.annotation.Import
 import org.springframework.http.HttpMethod
-import org.springframework.http.MediaType
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.test.web.servlet.assertj.MockMvcTester
 import org.springframework.test.web.servlet.assertj.MvcTestResult
@@ -19,13 +15,12 @@ import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
 import java.util.UUID
 import java.util.concurrent.Callable
-import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import(InMemorySpans::class)
+@Import(InMemoryTelemetry::class)
 class ContentLifecycleControllerTest(
     @Autowired private val mvc: MockMvcTester,
     @Autowired private val jdbc: JdbcClient,
@@ -136,7 +131,7 @@ class ContentLifecycleControllerTest(
             TransactionTemplate(transactionManager).execute {
                 jdbc.sql("LOCK TABLE posts IN SHARE MODE").update()
                 val pending = posts.map { executor.submit(Callable { it.publish() }) }
-                awaitBlockedInserts(posts.size)
+                awaitBlocked(posts.size) { jdbc.countOnNewConnection(BLOCKED_INSERTS) }
                 pending
             }
         val statuses = checkNotNull(submitted).map { it.get(10, TimeUnit.SECONDS) }
@@ -255,7 +250,7 @@ class ContentLifecycleControllerTest(
     @Test
     fun `every action is observed with its outcome`() {
         val post = newPost()
-        InMemorySpans.exporter.reset()
+        InMemoryTelemetry.spans.reset()
 
         post.publish()
         post.act("discard")
@@ -263,7 +258,7 @@ class ContentLifecycleControllerTest(
         post.act("unpublish")
         post.delete()
 
-        val spans = InMemorySpans.exporter.finishedSpanItems.filter { it.name.startsWith("content.") }
+        val spans = InMemoryTelemetry.spans.finishedSpanItems.filter { it.name.startsWith("content.") }
         assertThat(spans.map { it.name to it.attribute("outcome") }).containsExactly(
             "content.publish" to "committed",
             "content.discard" to "committed",
@@ -277,18 +272,6 @@ class ContentLifecycleControllerTest(
             assertThat(it.attribute("content.kind")).isEqualTo("post")
             assertThat(it.attribute("content.item_id")).isEqualTo(post.id.toString())
             assertThat(it.attribute("user.id")).isEqualTo("99")
-        }
-    }
-
-    private fun SpanData.attribute(key: String) = attributes.get(AttributeKey.stringKey(key))
-
-    private fun awaitBlockedInserts(count: Int) {
-        val blocked = "SELECT COUNT(*) FROM pg_locks WHERE relation = 'posts'::regclass AND NOT granted"
-        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
-        // A new connection each time, outside the transaction that holds the lock.
-        while (CompletableFuture.supplyAsync { jdbc.sql(blocked).query(Int::class.java).single() }.join() < count) {
-            check(System.nanoTime() < deadline) { "The publishes never reached their inserts" }
-            Thread.sleep(10)
         }
     }
 
@@ -344,14 +327,8 @@ class ContentLifecycleControllerTest(
 
     private fun public(slug: String) = mvc.send(HttpMethod.GET, "/api/posts/$slug", user = null)
 
-    private fun <T> MvcTestResult.read(path: String): T = JsonPath.read(response.contentAsString, path)
-
-    private fun assertProblem(
-        response: MvcTestResult,
-        status: Int,
-        code: String,
-    ) {
-        assertThat(response).hasStatus(status).hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
-        assertThat(response).bodyJson().extractingPath("$.code").isEqualTo(code)
+    private companion object {
+        const val BLOCKED_INSERTS =
+            "SELECT COUNT(*) FROM pg_locks WHERE relation = 'posts'::regclass AND NOT granted"
     }
 }

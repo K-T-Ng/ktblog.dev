@@ -1,8 +1,5 @@
 package dev.ktblog.api.controller
 
-import com.jayway.jsonpath.JsonPath
-import io.opentelemetry.api.common.AttributeKey
-import io.opentelemetry.sdk.trace.data.SpanData
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -12,14 +9,13 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.context.annotation.Import
 import org.springframework.http.HttpMethod
-import org.springframework.http.MediaType
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.test.web.servlet.assertj.MockMvcTester
 import org.springframework.test.web.servlet.assertj.MvcTestResult
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import(InMemorySpans::class)
+@Import(InMemoryTelemetry::class)
 class AboutControllerTest(
     @Autowired private val mvc: MockMvcTester,
     @Autowired private val jdbc: JdbcClient,
@@ -170,13 +166,13 @@ class AboutControllerTest(
 
     @Test
     fun `reads and writes are observed without any content`() {
-        InMemorySpans.exporter.reset()
+        InMemoryTelemetry.spans.reset()
 
         publicAbout()
         val about = lockAbout()
         about.save(draft(introduction = "secret-introduction"))
 
-        val spans = InMemorySpans.exporter.finishedSpanItems.toList()
+        val spans = InMemoryTelemetry.spans.finishedSpanItems.toList()
         assertThat(spans.map { it.name }).containsOnlyOnce("about.get", "about.admin.get", "content.save")
         val save = spans.single { it.name == "content.save" }
         assertThat(save.attribute("outcome")).isEqualTo("committed")
@@ -204,9 +200,9 @@ class AboutControllerTest(
 
     /** The About page, whose edit lock the test holds. */
     private fun lockAbout(): About {
-        val id = JsonPath.read<Int>(adminAbout().response.contentAsString, "$.id")
+        val id = adminAbout().read<Int>("$.id")
         val lock = mvc.send(HttpMethod.POST, "/api/admin/content/$id/lock", """{"takeOver": false}""")
-        return About(id, JsonPath.read(lock.response.contentAsString, "$.token"))
+        return About(id, lock.read("$.token"))
     }
 
     private fun draft(
@@ -224,17 +220,6 @@ class AboutControllerTest(
         return List(count) { """{"name": "$name", "items": [$names]}""" }.joinToString(prefix = "[", postfix = "]")
     }
 
-    private fun SpanData.attribute(key: String) = attributes.get(AttributeKey.stringKey(key))
-
-    private fun assertProblem(
-        response: MvcTestResult,
-        status: Int,
-        code: String,
-    ) {
-        assertThat(response).hasStatus(status).hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
-        assertThat(response).bodyJson().extractingPath("$.code").isEqualTo(code)
-    }
-
     private inner class About(
         val id: Int,
         val token: String,
@@ -249,7 +234,7 @@ class AboutControllerTest(
             val body = """{"revision": $revision, $fields}"""
             val result = mvc.send(HttpMethod.PUT, "/api/admin/about/draft", body, token)
             if (result.response.status == 200) {
-                this.revision = JsonPath.read<Int>(result.response.contentAsString, "$.revision")
+                this.revision = result.read("$.revision")
             }
             return result
         }

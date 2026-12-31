@@ -1,8 +1,5 @@
 package dev.ktblog.api.controller
 
-import com.jayway.jsonpath.JsonPath
-import io.opentelemetry.api.common.AttributeKey
-import io.opentelemetry.sdk.trace.data.SpanData
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -20,7 +17,7 @@ import java.util.UUID
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import(InMemorySpans::class)
+@Import(InMemoryTelemetry::class)
 class AdminPostControllerTest(
     @Autowired private val mvc: MockMvcTester,
     @Autowired private val jdbc: JdbcClient,
@@ -81,7 +78,7 @@ class AdminPostControllerTest(
         val old = lock(id)
         lock(id, takeOver = true)
 
-        assertConflict(save(id, old, Draft(revision = 0, title = "Late")), "edit_lock_lost")
+        assertProblem(save(id, old, Draft(revision = 0, title = "Late")), 409, "edit_lock_lost")
 
         assertThat(read(id)).bodyJson().isLenientlyEqualTo("""{"title": "", "revision": 0}""")
     }
@@ -94,8 +91,9 @@ class AdminPostControllerTest(
 
         assertThat(save(id, token, Draft(revision = 0))).hasStatusOk()
 
-        assertConflict(
+        assertProblem(
             send(HttpMethod.POST, "/api/admin/content/$id/lock", """{"takeOver": false}"""),
+            409,
             "edit_lock_held",
         )
     }
@@ -106,8 +104,8 @@ class AdminPostControllerTest(
         val token = lock(id)
         save(id, token, Draft(revision = 0, title = "First"))
 
-        assertConflict(save(id, token, Draft(revision = 0, title = "Other")), "revision_conflict")
-        assertConflict(save(id, token, Draft(revision = 2, title = "First")), "revision_conflict")
+        assertProblem(save(id, token, Draft(revision = 0, title = "Other")), 409, "revision_conflict")
+        assertProblem(save(id, token, Draft(revision = 2, title = "First")), 409, "revision_conflict")
 
         assertThat(read(id)).bodyJson().isLenientlyEqualTo("""{"title": "First", "revision": 1}""")
     }
@@ -131,7 +129,7 @@ class AdminPostControllerTest(
         save(id, token, Draft(revision = 0, title = "Same"))
         save(id, token, Draft(revision = 1, title = "Same"))
 
-        assertConflict(save(id, token, Draft(revision = 0, title = "Same")), "revision_conflict")
+        assertProblem(save(id, token, Draft(revision = 0, title = "Same")), 409, "revision_conflict")
     }
 
     @Test
@@ -215,12 +213,12 @@ class AdminPostControllerTest(
     @Test
     fun `listing and reading posts are observed`() {
         val id = createPost()
-        InMemorySpans.exporter.reset()
+        InMemoryTelemetry.spans.reset()
 
         send(HttpMethod.GET, "/api/admin/posts")
         read(id)
 
-        assertThat(InMemorySpans.exporter.finishedSpanItems.map { it.name })
+        assertThat(InMemoryTelemetry.spans.finishedSpanItems.map { it.name })
             .containsOnlyOnce("posts.admin.list", "posts.admin.get")
     }
 
@@ -301,33 +299,31 @@ class AdminPostControllerTest(
 
     @Test
     fun `creating and saving are observed without any content`() {
-        InMemorySpans.exporter.reset()
+        InMemoryTelemetry.spans.reset()
 
         val id = createPost()
         val token = lock(id)
         save(id, token, Draft(revision = 0, title = "secret-title", text = "secret-body"))
         save(id, token, Draft(revision = 0, title = "secret-other"))
 
-        val created = InMemorySpans.exporter.finishedSpanItems.single { it.name == "content.create" }
+        val created = InMemoryTelemetry.spans.finishedSpanItems.single { it.name == "content.create" }
         assertThat(created.attribute("outcome")).isEqualTo("committed")
         assertThat(created.attribute("content.kind")).isEqualTo("post")
         assertThat(created.attribute("content.item_id")).isEqualTo(id.toString())
         assertThat(created.attribute("user.id")).isEqualTo("99")
-        val saves = InMemorySpans.exporter.finishedSpanItems.filter { it.name == "content.save" }
+        val saves = InMemoryTelemetry.spans.finishedSpanItems.filter { it.name == "content.save" }
         assertThat(saves.map { it.attribute("outcome") }).containsExactly("committed", "conflict")
         assertThat(saves.first().attribute("content.kind")).isEqualTo("post")
         assertThat(saves.first().attribute("content.item_id")).isEqualTo(id.toString())
         assertThat(saves.first().attribute("content.revision")).isEqualTo("1")
-        assertThat(InMemorySpans.exporter.finishedSpanItems.toString()).doesNotContain("secret-", token)
+        assertThat(InMemoryTelemetry.spans.finishedSpanItems.toString()).doesNotContain("secret-", token)
     }
 
     private fun queriesToList(): Int {
-        InMemorySpans.exporter.reset()
+        InMemoryTelemetry.spans.reset()
         assertThat(send(HttpMethod.GET, "/api/admin/posts?size=50")).hasStatusOk()
-        return InMemorySpans.exporter.finishedSpanItems.count { it.name == "query" }
+        return InMemoryTelemetry.spans.finishedSpanItems.count { it.name == "query" }
     }
-
-    private fun SpanData.attribute(key: String) = attributes.get(AttributeKey.stringKey(key))
 
     private fun createPost(): Int = send(HttpMethod.POST, "/api/admin/posts").id()
 
@@ -338,7 +334,7 @@ class AdminPostControllerTest(
         takeOver: Boolean = false,
     ): String {
         val response = send(HttpMethod.POST, "/api/admin/content/$id/lock", """{"takeOver": $takeOver}""")
-        return JsonPath.read(response.response.contentAsString, "$.token")
+        return response.read("$.token")
     }
 
     private fun save(
@@ -373,15 +369,7 @@ class AdminPostControllerTest(
             .update()
     }
 
-    private fun assertConflict(
-        response: MvcTestResult,
-        code: String,
-    ) {
-        assertThat(response).hasStatus(409).hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
-        assertThat(response).bodyJson().extractingPath("$.code").isEqualTo(code)
-    }
-
-    private fun MvcTestResult.id(): Int = JsonPath.read(response.contentAsString, "$.id")
+    private fun MvcTestResult.id(): Int = read("$.id")
 
     private fun send(
         method: HttpMethod,

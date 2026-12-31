@@ -26,7 +26,9 @@
         <ktlint-maven-plugin.version>3.7.1</ktlint-maven-plugin.version>
         <detekt-maven-plugin.version>1.23.8</detekt-maven-plugin.version>
         <openapi.output.dir>${project.basedir}/../../api</openapi.output.dir>
+        <!-- Override both with -D to run two builds on one machine. -->
         <openapi.server.port>18080</openapi.server.port>
+        <openapi.jmx.port>9001</openapi.jmx.port>
     </properties>
 
     <dependencies>
@@ -162,6 +164,9 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+                <configuration>
+                    <jmxPort>${openapi.jmx.port}</jmxPort>
+                </configuration>
                 <executions>
                     <execution>
                         <id>start-for-openapi</id>

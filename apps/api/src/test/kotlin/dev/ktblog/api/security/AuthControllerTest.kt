@@ -1,6 +1,8 @@
 package dev.ktblog.api.security
 
-import com.jayway.jsonpath.JsonPath
+import dev.ktblog.api.controller.csrfCookie
+import dev.ktblog.api.controller.csrfToken
+import dev.ktblog.api.controller.fetchCsrf
 import dev.ktblog.api.domain.Provider
 import dev.ktblog.api.domain.SignedInUser
 import io.micrometer.observation.tck.TestObservationRegistry
@@ -40,19 +42,6 @@ class AuthControllerTest(
         @Bean
         @Primary
         fun testObservationRegistry(): TestObservationRegistry = TestObservationRegistry.create()
-    }
-
-    /** The real browser flow: token from `GET /api/auth/csrf`, sent back as cookie and `X-XSRF-TOKEN` header. */
-    private fun csrfCookieAndToken(): Pair<Cookie, String> {
-        val response =
-            mvc
-                .get()
-                .uri("/api/auth/csrf")
-                .exchange()
-                .response
-        val cookieHeader = response.getHeaders(HttpHeaders.SET_COOKIE).single { it.startsWith("XSRF-TOKEN=") }
-        val cookie = Cookie("XSRF-TOKEN", cookieHeader.substringAfter("=").substringBefore(";"))
-        return cookie to JsonPath.read<String>(response.contentAsString, "$.token")
     }
 
     @BeforeEach
@@ -102,14 +91,14 @@ class AuthControllerTest(
 
     @Test
     fun `POST logout without a session is 204 and records outcome no_session`() {
-        val (csrfCookie, token) = csrfCookieAndToken()
+        val csrf = mvc.fetchCsrf()
 
         val response =
             mvc
                 .post()
                 .uri("/api/auth/logout")
-                .cookie(csrfCookie)
-                .header("X-XSRF-TOKEN", token)
+                .cookie(csrf.csrfCookie())
+                .header("X-XSRF-TOKEN", csrf.csrfToken())
                 .exchange()
 
         assertThat(response).hasStatus(204)
@@ -123,14 +112,14 @@ class AuthControllerTest(
     fun `POST logout with a session ends it, expires the SESSION cookie and records success`() {
         val stored = sessions.createSession().also { sessions.save(it) }
         val cookie = Cookie("SESSION", Base64.getEncoder().encodeToString(stored.id.toByteArray()))
-        val (csrfCookie, token) = csrfCookieAndToken()
+        val csrf = mvc.fetchCsrf()
 
         val response =
             mvc
                 .post()
                 .uri("/api/auth/logout")
-                .cookie(cookie, csrfCookie)
-                .header("X-XSRF-TOKEN", token)
+                .cookie(cookie, csrf.csrfCookie())
+                .header("X-XSRF-TOKEN", csrf.csrfToken())
                 .exchange()
 
         assertThat(response).hasStatus(204)

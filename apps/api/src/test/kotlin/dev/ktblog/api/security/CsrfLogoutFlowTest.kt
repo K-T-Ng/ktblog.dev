@@ -1,14 +1,13 @@
 package dev.ktblog.api.security
 
-import com.jayway.jsonpath.JsonPath
-import jakarta.servlet.http.Cookie
+import dev.ktblog.api.controller.csrfCookie
+import dev.ktblog.api.controller.csrfToken
+import dev.ktblog.api.controller.fetchCsrf
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
-import org.springframework.http.HttpHeaders
-import org.springframework.mock.web.MockHttpServletResponse
 import org.springframework.test.web.servlet.assertj.MockMvcTester
 
 /**
@@ -20,40 +19,23 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester
 class CsrfLogoutFlowTest(
     @Autowired private val mvc: MockMvcTester,
 ) {
-    private fun csrfCookie(response: MockHttpServletResponse): Cookie {
-        val header = response.getHeaders(HttpHeaders.SET_COOKIE).single { it.startsWith("XSRF-TOKEN=") }
-        return Cookie("XSRF-TOKEN", header.substringAfter("=").substringBefore(";"))
-    }
-
-    private fun tokenOf(response: MockHttpServletResponse): String = JsonPath.read(response.contentAsString, "$.token")
-
     @Test
     fun `GET csrf returns the raw token that equals the XSRF-TOKEN cookie`() {
-        val response =
-            mvc
-                .get()
-                .uri("/api/auth/csrf")
-                .exchange()
-                .response
+        val response = mvc.fetchCsrf()
 
-        assertThat(tokenOf(response)).isEqualTo(csrfCookie(response).value)
+        assertThat(response.csrfToken()).isEqualTo(response.csrfCookie().value)
     }
 
     @Test
     fun `POST logout accepts the token returned by GET csrf`() {
-        val csrf =
-            mvc
-                .get()
-                .uri("/api/auth/csrf")
-                .exchange()
-                .response
+        val csrf = mvc.fetchCsrf()
 
         val response =
             mvc
                 .post()
                 .uri("/api/auth/logout")
-                .cookie(csrfCookie(csrf))
-                .header("X-XSRF-TOKEN", tokenOf(csrf))
+                .cookie(csrf.csrfCookie())
+                .header("X-XSRF-TOKEN", csrf.csrfToken())
                 .exchange()
 
         assertThat(response).hasStatus(204)
@@ -61,40 +43,22 @@ class CsrfLogoutFlowTest(
 
     @Test
     fun `GET csrf with an existing XSRF-TOKEN cookie returns that cookie value`() {
-        val existing =
-            csrfCookie(
-                mvc
-                    .get()
-                    .uri("/api/auth/csrf")
-                    .exchange()
-                    .response,
-            )
+        val existing = mvc.fetchCsrf().csrfCookie()
 
-        val response =
-            mvc
-                .get()
-                .uri("/api/auth/csrf")
-                .cookie(existing)
-                .exchange()
-                .response
+        val response = mvc.fetchCsrf(existing)
 
-        assertThat(tokenOf(response)).isEqualTo(existing.value)
+        assertThat(response.csrfToken()).isEqualTo(existing.value)
     }
 
     @Test
     fun `POST logout without the CSRF header is 403 Problem Details`() {
-        val csrf =
-            mvc
-                .get()
-                .uri("/api/auth/csrf")
-                .exchange()
-                .response
+        val csrf = mvc.fetchCsrf()
 
         val response =
             mvc
                 .post()
                 .uri("/api/auth/logout")
-                .cookie(csrfCookie(csrf))
+                .cookie(csrf.csrfCookie())
                 .exchange()
 
         assertThat(response).hasStatus(403)
@@ -103,18 +67,13 @@ class CsrfLogoutFlowTest(
 
     @Test
     fun `POST logout with a wrong CSRF header is 403 Problem Details`() {
-        val csrf =
-            mvc
-                .get()
-                .uri("/api/auth/csrf")
-                .exchange()
-                .response
+        val csrf = mvc.fetchCsrf()
 
         val response =
             mvc
                 .post()
                 .uri("/api/auth/logout")
-                .cookie(csrfCookie(csrf))
+                .cookie(csrf.csrfCookie())
                 .header("X-XSRF-TOKEN", "wrong")
                 .exchange()
 

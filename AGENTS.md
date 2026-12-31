@@ -23,6 +23,7 @@ Read [`CODING_STANDARDS.md`](CODING_STANDARDS.md) before writing code and [`docs
   - `./mvnw ktlint:format` — auto-fix formatting
   - `./mvnw verify` — ktlint, compile, tests, regenerate `api/openapi.yaml`, detekt (the full gate; commit the regenerated contract)
   - Running the app needs `DATABASE_URL`, `DATABASE_USERNAME` and `DATABASE_PASSWORD`; startup fails without them. It also needs `OTEL_EXPORTER_OTLP_ENDPOINT`, e.g. `http://localhost:4318`.
+  - `verify` starts the app on port 18080 with JMX on 9001; to run two builds on one machine, give one `-Dopenapi.server.port=<port> -Dopenapi.jmx.port=<port>`
   - `./mvnw test` — unit and database tests only
 - `apps/web` (run from `apps/web`; install with `pnpm install`):
   - `pnpm lint` (ESLint + knip: unused exports, files, dependencies) / `pnpm typecheck` / `pnpm test` / `pnpm build` — the full gate
