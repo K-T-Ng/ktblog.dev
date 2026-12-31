@@ -1,6 +1,5 @@
 package dev.ktblog.api.service
 
-import dev.ktblog.api.exception.ApiException
 import io.micrometer.observation.Observation
 import io.micrometer.observation.ObservationRegistry
 import org.aspectj.lang.ProceedingJoinPoint
@@ -12,7 +11,6 @@ import org.springframework.core.Ordered
 import org.springframework.core.annotation.Order
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Component
-import org.springframework.transaction.support.TransactionSynchronizationManager
 
 /** Wraps the transaction of an [ObservedWrite] method, so the observation ends after commit or rollback. */
 @Aspect
@@ -28,21 +26,12 @@ class ObservedWriteAspect(
     fun observe(
         call: ProceedingJoinPoint,
         write: ObservedWrite,
-    ): Any? {
-        check(!TransactionSynchronizationManager.isActualTransactionActive()) {
-            "${write.name} must not run inside a transaction: its outcome would be unknown"
-        }
-        val observation = Observation.createNotStarted(write.name, observationRegistry).start()
-        try {
-            observation.openScope().use {
-                val result = runCatching { call.proceed() }
-                report(observation, write.name, result.exceptionOrNull())
-                return result.getOrThrow()
-            }
-        } finally {
-            observation.stop()
-        }
-    }
+    ): Any? =
+        observationRegistry.observeTransaction(
+            write.name,
+            call,
+            "its outcome would be unknown",
+        ) { observation, failure -> report(observation, write.name, failure) }
 
     private fun report(
         observation: Observation,
@@ -73,14 +62,14 @@ class ObservedWriteAspect(
         ;
 
         companion object {
-            fun of(failure: Throwable?): WriteOutcome =
-                when {
-                    failure == null -> COMMITTED
-                    failure !is ApiException -> ROLLED_BACK
-                    failure.status == HttpStatus.CONFLICT -> CONFLICT
-                    failure.status.is4xxClientError -> REJECTED
-                    else -> ROLLED_BACK
+            fun of(failure: Throwable?): WriteOutcome {
+                if (failure == null) return COMMITTED
+                return when (failure.expectedStatus()) {
+                    null -> ROLLED_BACK
+                    HttpStatus.CONFLICT -> CONFLICT
+                    else -> REJECTED
                 }
+            }
         }
     }
 }

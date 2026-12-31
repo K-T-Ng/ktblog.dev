@@ -25,7 +25,7 @@ class SignInService(
         provider: Provider,
         attributes: Map<String, Any?>,
     ): SignedInUser =
-        observationRegistry.observeTaggedOperation("auth.login") { observation ->
+        observationRegistry.observeOperation("auth.login") { observation ->
             observation.lowCardinalityKeyValue("provider", provider.registrationId)
             try {
                 completeSignIn(observation, provider, attributes)
@@ -42,7 +42,7 @@ class SignInService(
         provider: Provider?,
         failure: SignInFailure,
     ) {
-        observationRegistry.observeTaggedOperation("auth.login") {
+        observationRegistry.observeOperation("auth.login") {
             it.lowCardinalityKeyValue("provider", provider?.registrationId ?: "unknown")
             it.lowCardinalityKeyValue("outcome", failure.outcome)
         }
