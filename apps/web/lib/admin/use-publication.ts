@@ -2,9 +2,10 @@ import { useRef, useState } from "react";
 
 import { refreshPublicContent } from "@/app/admin/actions";
 import { apiMutation } from "@/lib/api/mutation";
+import { problemCode, type Problem, type ProblemCode } from "@/lib/api/problem";
 import { withinTimeout } from "@/lib/api/request-timeout";
 import type { components } from "@/lib/api/schema";
-import { lockHeader, problemCode, type EditLock } from "./use-edit-lock";
+import { lockHeader, type EditLock } from "./use-edit-lock";
 
 export type ContentState = components["schemas"]["ContentStateResponse"];
 export type PublicationAction = "publish" | "unpublish" | "discard" | "delete";
@@ -26,7 +27,7 @@ const DONE: Record<PublicationAction, string> = {
 const notSent = (action: PublicationAction) =>
   `Not ${DONE[action]}, because the changes could not be saved.`;
 // How the API answers when an earlier request, whose answer was lost, did it.
-const ALREADY_DONE: Partial<Record<PublicationAction, string>> = {
+const ALREADY_DONE: Partial<Record<PublicationAction, ProblemCode>> = {
   unpublish: "action_not_allowed",
   delete: "item_not_found",
 };
@@ -36,7 +37,7 @@ const CONFLICT =
 /** The field errors a refused publish carries (spec §3.6), if it was one. */
 async function refusedFields<Field extends string>(
   response: Response,
-  code: string | undefined,
+  code: ProblemCode | undefined,
 ): Promise<FieldErrors<Field> | null> {
   if (code === "slug_taken") {
     return {
@@ -44,10 +45,8 @@ async function refusedFields<Field extends string>(
     } as FieldErrors<Field>;
   }
   if (code !== "publish_invalid") return null;
-  // The contract does not describe the body of a problem.
-  const { errors } = (await response.json()) as {
-    errors: { field: string; message: string }[];
-  };
+  const { errors }: Problem = await response.json();
+  if (!errors) return null;
   return Object.fromEntries(
     errors.map(({ field, message }) => [field, message]),
   ) as FieldErrors<Field>;

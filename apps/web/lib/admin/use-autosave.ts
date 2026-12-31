@@ -7,8 +7,9 @@ import {
 } from "react";
 
 import { useLeaveWarning } from "./use-leave-warning";
-import { problemCode, lockHeader, type EditLock } from "./use-edit-lock";
+import { lockHeader, type EditLock } from "./use-edit-lock";
 import { apiMutation } from "@/lib/api/mutation";
+import { problemCode } from "@/lib/api/problem";
 import type { components } from "@/lib/api/schema";
 
 const SAVE_AFTER_MS = 2_000;
