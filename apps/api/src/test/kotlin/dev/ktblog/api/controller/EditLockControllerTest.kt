@@ -145,8 +145,7 @@ class EditLockControllerTest(
         val token = UUID.randomUUID().toString()
 
         listOf(acquire(id = unknown), renew(token, unknown), release(token, unknown)).forEach { response ->
-            assertThat(response).hasStatus(404)
-            assertThat(response).bodyJson().extractingPath("$.code").isEqualTo("item_not_found")
+            assertProblem(response, HttpStatus.NOT_FOUND, "item_not_found")
         }
     }
 

@@ -3,6 +3,7 @@ package dev.ktblog.api.security
 import com.sun.net.httpserver.HttpServer
 import dev.ktblog.api.repository.UserRepository
 import dev.ktblog.api.testsupport.asSessionStore
+import dev.ktblog.api.testsupport.assertProblem
 import dev.ktblog.api.testsupport.csrfCookie
 import dev.ktblog.api.testsupport.csrfToken
 import dev.ktblog.api.testsupport.fetchCsrf
@@ -22,6 +23,7 @@ import org.springframework.boot.test.system.CapturedOutput
 import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.http.HttpMethod
+import org.springframework.http.HttpStatus
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.security.core.context.SecurityContextImpl
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository
@@ -361,8 +363,6 @@ class SignInEndToEndTest(
     fun `an unknown provider is a 404 Problem Details`() {
         val response = mvc.get().uri("/api/auth/login/myspace").exchange()
 
-        assertThat(response).hasStatus(404)
-        assertThat(response).bodyJson().extractingPath("$.status").isEqualTo(404)
-        assertThat(response).bodyJson().extractingPath("$.code").isEqualTo("provider_not_found")
+        assertProblem(response, HttpStatus.NOT_FOUND, "provider_not_found")
     }
 }

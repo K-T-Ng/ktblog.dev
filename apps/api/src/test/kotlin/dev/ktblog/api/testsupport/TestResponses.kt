@@ -14,5 +14,6 @@ fun assertProblem(
     code: String,
 ) {
     assertThat(response).hasStatus(status).hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
+    assertThat(response).bodyJson().extractingPath("$.status").isEqualTo(status.value())
     assertThat(response).bodyJson().extractingPath("$.code").isEqualTo(code)
 }

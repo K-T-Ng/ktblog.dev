@@ -61,8 +61,7 @@ class AdminPostControllerTest(
 
         listOf(project, project + 1).forEach { id ->
             val response = send(HttpMethod.GET, "/api/admin/posts/$id")
-            assertThat(response).hasStatus(404)
-            assertThat(response).bodyJson().extractingPath("$.code").isEqualTo("item_not_found")
+            assertProblem(response, HttpStatus.NOT_FOUND, "item_not_found")
         }
     }
 
@@ -151,8 +150,7 @@ class AdminPostControllerTest(
 
         val response = save(project, mvc.takeLock(project), Draft(revision = 0))
 
-        assertThat(response).hasStatus(404)
-        assertThat(response).bodyJson().extractingPath("$.code").isEqualTo("item_not_found")
+        assertProblem(response, HttpStatus.NOT_FOUND, "item_not_found")
     }
 
     @Test
