@@ -1,0 +1,15 @@
+import type { components } from "./schema";
+
+export type Problem = components["schemas"]["ProblemResponse"];
+export type ProblemCode = NonNullable<Problem["code"]>;
+
+/** The `code` of an API problem, or undefined for any other response. */
+export async function problemCode(response: Response) {
+  if (response.ok) return undefined;
+  try {
+    const problem: Problem = await response.clone().json();
+    return problem.code ?? undefined;
+  } catch {
+    return undefined;
+  }
+}

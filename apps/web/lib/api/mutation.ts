@@ -1,3 +1,4 @@
+import type { Problem } from "./problem";
 import { requestTimeout } from "./request-timeout";
 import type { components } from "./schema";
 
@@ -50,7 +51,7 @@ function send(path: string, init: MutationInit, token: string) {
 async function isCsrfRejection(response: Response): Promise<boolean> {
   if (response.status !== 403) return false;
   try {
-    const problem = (await response.clone().json()) as { detail?: string };
+    const problem: Problem = await response.clone().json();
     return problem.detail === CSRF_REJECTION_DETAIL;
   } catch {
     return false;

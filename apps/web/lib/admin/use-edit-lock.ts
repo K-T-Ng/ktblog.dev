@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { apiMutation } from "@/lib/api/mutation";
+import { problemCode } from "@/lib/api/problem";
 import type { components } from "@/lib/api/schema";
 
 const RENEW_EVERY_MS = 30_000;
@@ -11,16 +12,6 @@ export type LockState =
   "acquiring" | "editing" | "held_elsewhere" | "lost" | "failed";
 
 export const lockHeader = (token: string) => ({ "X-Edit-Lock": token });
-
-/** The `code` of an API problem, or undefined for any other response. */
-export async function problemCode(response: Response) {
-  if (response.ok) return undefined;
-  try {
-    return ((await response.clone().json()) as { code?: string }).code;
-  } catch {
-    return undefined;
-  }
-}
 
 /**
  * Holds the edit lock of a content item while the page is shown (ADR 0011).
