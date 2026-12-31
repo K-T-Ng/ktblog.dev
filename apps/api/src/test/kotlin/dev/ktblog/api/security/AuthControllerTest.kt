@@ -1,13 +1,14 @@
 package dev.ktblog.api.security
 
-import dev.ktblog.api.controller.csrfCookie
-import dev.ktblog.api.controller.csrfToken
-import dev.ktblog.api.controller.fetchCsrf
 import dev.ktblog.api.domain.Provider
 import dev.ktblog.api.domain.SignedInUser
+import dev.ktblog.api.testsupport.csrfCookie
+import dev.ktblog.api.testsupport.csrfToken
+import dev.ktblog.api.testsupport.fetchCsrf
+import dev.ktblog.api.testsupport.sessionCookie
+import dev.ktblog.api.testsupport.typed
 import io.micrometer.observation.tck.TestObservationRegistry
 import io.micrometer.observation.tck.TestObservationRegistryAssert.assertThat
-import jakarta.servlet.http.Cookie
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -21,10 +22,8 @@ import org.springframework.context.annotation.Primary
 import org.springframework.http.HttpHeaders
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication
-import org.springframework.session.Session
 import org.springframework.session.SessionRepository
 import org.springframework.test.web.servlet.assertj.MockMvcTester
-import java.util.Base64
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -34,8 +33,7 @@ class AuthControllerTest(
     @Autowired private val observations: TestObservationRegistry,
     @Autowired sessionRepository: SessionRepository<*>,
 ) {
-    @Suppress("UNCHECKED_CAST")
-    private val sessions = sessionRepository as SessionRepository<Session>
+    private val sessions = sessionRepository.typed()
 
     @TestConfiguration(proxyBeanMethods = false)
     class TestObservations {
@@ -111,7 +109,7 @@ class AuthControllerTest(
     @Test
     fun `POST logout with a session ends it, expires the SESSION cookie and records success`() {
         val stored = sessions.createSession().also { sessions.save(it) }
-        val cookie = Cookie("SESSION", Base64.getEncoder().encodeToString(stored.id.toByteArray()))
+        val cookie = sessionCookie(stored.id)
         val csrf = mvc.fetchCsrf()
 
         val response =

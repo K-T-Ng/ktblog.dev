@@ -1,5 +1,12 @@
 package dev.ktblog.api.controller
 
+import dev.ktblog.api.testsupport.InMemoryTelemetry
+import dev.ktblog.api.testsupport.assertProblem
+import dev.ktblog.api.testsupport.attribute
+import dev.ktblog.api.testsupport.exportLogsTo
+import dev.ktblog.api.testsupport.read
+import dev.ktblog.api.testsupport.send
+import dev.ktblog.api.testsupport.takeLock
 import io.opentelemetry.api.OpenTelemetry
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
@@ -12,9 +19,9 @@ import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.context.annotation.Import
 import org.springframework.http.HttpMethod
+import org.springframework.http.HttpStatus
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.test.web.servlet.assertj.MockMvcTester
-import org.springframework.test.web.servlet.assertj.MvcTestResult
 import java.time.Duration
 import java.time.Instant
 import java.time.OffsetDateTime
@@ -58,42 +65,42 @@ class EditLockControllerTest(
 
         val response = acquire()
 
-        assertProblem(response, 409, "edit_lock_held")
+        assertProblem(response, HttpStatus.CONFLICT, "edit_lock_held")
     }
 
     @Test
     fun `an expired lock that nobody renewed can be acquired without takeover`() {
-        val first = token(acquire())
+        val first = mvc.takeLock(itemId)
         expireLock()
 
         val response = acquire()
 
         assertThat(response).hasStatusOk()
-        assertThat(token(response)).isNotEqualTo(first)
-        assertProblem(renew(first), 409, "edit_lock_lost")
+        assertThat(response.read<String>("$.token")).isNotEqualTo(first)
+        assertProblem(renew(first), HttpStatus.CONFLICT, "edit_lock_lost")
     }
 
     @Test
     fun `taking over gives a new token and makes the old one worthless`() {
-        val first = token(acquire())
+        val first = mvc.takeLock(itemId)
 
-        val second = token(acquire(takeOver = true))
+        val second = mvc.takeLock(itemId, takeOver = true)
 
         assertThat(second).isNotEqualTo(first)
-        assertProblem(renew(first), 409, "edit_lock_lost")
+        assertProblem(renew(first), HttpStatus.CONFLICT, "edit_lock_lost")
         assertThat(renew(second)).hasStatusOk()
     }
 
     @Test
     fun `renewing moves the expiry to two minutes from now`() {
-        val token = token(acquire())
+        val token = mvc.takeLock(itemId)
         expireLock(secondsAgo = -5)
         val before = databaseClock()
 
         val response = renew(token)
 
         assertThat(response).hasStatusOk()
-        assertThat(token(response)).isEqualTo(token)
+        assertThat(response.read<String>("$.token")).isEqualTo(token)
         assertThat(Instant.parse(response.read("$.expiresAt")))
             .isBetween(before.plus(LEASE), databaseClock().plus(LEASE))
         assertThat(acquire()).hasStatus(409)
@@ -101,7 +108,7 @@ class EditLockControllerTest(
 
     @Test
     fun `renewing an expired lock that nobody took succeeds`() {
-        val token = token(acquire())
+        val token = mvc.takeLock(itemId)
         expireLock()
 
         assertThat(renew(token)).hasStatusOk()
@@ -110,22 +117,22 @@ class EditLockControllerTest(
 
     @Test
     fun `renewing a lock nobody holds is 409 edit_lock_lost`() {
-        assertProblem(renew(UUID.randomUUID().toString()), 409, "edit_lock_lost")
+        assertProblem(renew(UUID.randomUUID().toString()), HttpStatus.CONFLICT, "edit_lock_lost")
     }
 
     @Test
     fun `releasing frees the lock for the next acquire`() {
-        val token = token(acquire())
+        val token = mvc.takeLock(itemId)
 
         assertThat(release(token)).hasStatus(204)
 
-        assertProblem(renew(token), 409, "edit_lock_lost")
+        assertProblem(renew(token), HttpStatus.CONFLICT, "edit_lock_lost")
         assertThat(acquire()).hasStatusOk()
     }
 
     @Test
     fun `releasing with another token is 204 and leaves the lock held`() {
-        val token = token(acquire())
+        val token = mvc.takeLock(itemId)
 
         assertThat(release(UUID.randomUUID().toString())).hasStatus(204)
 
@@ -155,7 +162,7 @@ class EditLockControllerTest(
     fun `each lock operation is observed with its item, user and takeover`() {
         InMemoryTelemetry.spans.reset()
 
-        val token = token(acquire(takeOver = true))
+        val token = mvc.takeLock(itemId, takeOver = true)
         renew(token)
         release(token)
 
@@ -178,10 +185,10 @@ class EditLockControllerTest(
         InMemoryTelemetry.spans.reset()
         InMemoryTelemetry.logs.reset()
 
-        val first = token(acquire())
+        val first = mvc.takeLock(itemId)
         renew(first)
-        val second = token(acquire(takeOver = true))
-        assertProblem(renew(first), 409, "edit_lock_lost")
+        val second = mvc.takeLock(itemId, takeOver = true)
+        assertProblem(renew(first), HttpStatus.CONFLICT, "edit_lock_lost")
         release(second)
 
         val telemetry =
@@ -199,8 +206,6 @@ class EditLockControllerTest(
             .param(secondsAgo)
             .update()
     }
-
-    private fun token(response: MvcTestResult): String = response.read("$.token")
 
     private fun renew(
         token: String,

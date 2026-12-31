@@ -1,7 +1,7 @@
 package dev.ktblog.api.service
 
-import dev.ktblog.api.controller.awaitBlocked
 import dev.ktblog.api.exception.EditLockHeldException
+import dev.ktblog.api.testsupport.awaitBlocked
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.BeforeEach

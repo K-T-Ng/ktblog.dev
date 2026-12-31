@@ -1,5 +1,13 @@
 package dev.ktblog.api.controller
 
+import dev.ktblog.api.testsupport.ADMIN
+import dev.ktblog.api.testsupport.InMemoryTelemetry
+import dev.ktblog.api.testsupport.assertProblem
+import dev.ktblog.api.testsupport.attribute
+import dev.ktblog.api.testsupport.read
+import dev.ktblog.api.testsupport.send
+import dev.ktblog.api.testsupport.signedIn
+import dev.ktblog.api.testsupport.takeLock
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -8,6 +16,7 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.context.annotation.Import
 import org.springframework.http.HttpMethod
+import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
@@ -60,7 +69,7 @@ class AdminPostControllerTest(
     @Test
     fun `saving writes every field and counts the revision up`() {
         val id = createPost()
-        val token = lock(id)
+        val token = mvc.takeLock(id)
 
         val saved =
             save(id, token, Draft(revision = 0, title = "Hello", slug = "hello", summary = "Short", text = "# Hi"))
@@ -75,10 +84,10 @@ class AdminPostControllerTest(
     @Test
     fun `saving without the lock is 409 edit_lock_lost and writes nothing`() {
         val id = createPost()
-        val old = lock(id)
-        lock(id, takeOver = true)
+        val old = mvc.takeLock(id)
+        mvc.takeLock(id, takeOver = true)
 
-        assertProblem(save(id, old, Draft(revision = 0, title = "Late")), 409, "edit_lock_lost")
+        assertProblem(save(id, old, Draft(revision = 0, title = "Late")), HttpStatus.CONFLICT, "edit_lock_lost")
 
         assertThat(read(id)).bodyJson().isLenientlyEqualTo("""{"title": "", "revision": 0}""")
     }
@@ -86,14 +95,14 @@ class AdminPostControllerTest(
     @Test
     fun `saving renews the lock`() {
         val id = createPost()
-        val token = lock(id)
+        val token = mvc.takeLock(id)
         jdbc.sql("UPDATE content_items SET lock_expires_at = clock_timestamp() - INTERVAL '1 second'").update()
 
         assertThat(save(id, token, Draft(revision = 0))).hasStatusOk()
 
         assertProblem(
             send(HttpMethod.POST, "/api/admin/content/$id/lock", """{"takeOver": false}"""),
-            409,
+            HttpStatus.CONFLICT,
             "edit_lock_held",
         )
     }
@@ -101,11 +110,11 @@ class AdminPostControllerTest(
     @Test
     fun `saving an old revision with other content is 409 revision_conflict and writes nothing`() {
         val id = createPost()
-        val token = lock(id)
+        val token = mvc.takeLock(id)
         save(id, token, Draft(revision = 0, title = "First"))
 
-        assertProblem(save(id, token, Draft(revision = 0, title = "Other")), 409, "revision_conflict")
-        assertProblem(save(id, token, Draft(revision = 2, title = "First")), 409, "revision_conflict")
+        assertProblem(save(id, token, Draft(revision = 0, title = "Other")), HttpStatus.CONFLICT, "revision_conflict")
+        assertProblem(save(id, token, Draft(revision = 2, title = "First")), HttpStatus.CONFLICT, "revision_conflict")
 
         assertThat(read(id)).bodyJson().isLenientlyEqualTo("""{"title": "First", "revision": 1}""")
     }
@@ -113,7 +122,7 @@ class AdminPostControllerTest(
     @Test
     fun `repeating a save whose response was lost succeeds without another revision`() {
         val id = createPost()
-        val token = lock(id)
+        val token = mvc.takeLock(id)
         save(id, token, Draft(revision = 0, title = "First"))
 
         val repeated = save(id, token, Draft(revision = 0, title = "First"))
@@ -125,11 +134,11 @@ class AdminPostControllerTest(
     @Test
     fun `only the save right before can be repeated`() {
         val id = createPost()
-        val token = lock(id)
+        val token = mvc.takeLock(id)
         save(id, token, Draft(revision = 0, title = "Same"))
         save(id, token, Draft(revision = 1, title = "Same"))
 
-        assertProblem(save(id, token, Draft(revision = 0, title = "Same")), 409, "revision_conflict")
+        assertProblem(save(id, token, Draft(revision = 0, title = "Same")), HttpStatus.CONFLICT, "revision_conflict")
     }
 
     @Test
@@ -140,7 +149,7 @@ class AdminPostControllerTest(
                 .query(Int::class.java)
                 .single()
 
-        val response = save(project, lock(project), Draft(revision = 0))
+        val response = save(project, mvc.takeLock(project), Draft(revision = 0))
 
         assertThat(response).hasStatus(404)
         assertThat(response).bodyJson().extractingPath("$.code").isEqualTo("item_not_found")
@@ -149,7 +158,7 @@ class AdminPostControllerTest(
     @Test
     fun `a public post is published_with_changes until its working copy matches again`() {
         val id = createPost()
-        val token = lock(id)
+        val token = mvc.takeLock(id)
         save(id, token, Draft(revision = 0, title = "Hello", slug = "hello", summary = "Short", text = "# Hi"))
         publish(id)
         assertThat(read(id)).bodyJson().isLenientlyEqualTo(
@@ -180,7 +189,7 @@ class AdminPostControllerTest(
     @Test
     fun `fields at their length limit are saved and longer ones are 400`() {
         val id = createPost()
-        val token = lock(id)
+        val token = mvc.takeLock(id)
         val title = "t".repeat(200)
         val slug = "s".repeat(200)
         val summary = "m".repeat(500)
@@ -198,7 +207,7 @@ class AdminPostControllerTest(
     @Test
     fun `a NUL character in any text field is 400`() {
         val id = createPost()
-        val token = lock(id)
+        val token = mvc.takeLock(id)
         // The JSON escape, which the parser turns into the character.
         val nul = "a\\u0000b"
 
@@ -229,8 +238,8 @@ class AdminPostControllerTest(
         val complete = Draft(revision = 0).json()
 
         assertThat(send(HttpMethod.PUT, uri, complete)).hasStatus(400)
-        assertThat(send(HttpMethod.PUT, uri, """{"revision": 0}""", lock(id))).hasStatus(400)
-        assertThat(send(HttpMethod.PUT, uri, complete.replace("\"revision\": 0,", ""), lock(id, true)))
+        assertThat(send(HttpMethod.PUT, uri, """{"revision": 0}""", mvc.takeLock(id))).hasStatus(400)
+        assertThat(send(HttpMethod.PUT, uri, complete.replace("\"revision\": 0,", ""), mvc.takeLock(id, true)))
             .hasStatus(400)
     }
 
@@ -240,7 +249,7 @@ class AdminPostControllerTest(
         val changed = createPost()
         publish(public)
         publish(changed)
-        save(changed, lock(changed), Draft(revision = 0, title = "Changed", slug = "post-$changed"))
+        save(changed, mvc.takeLock(changed), Draft(revision = 0, title = "Changed", slug = "post-$changed"))
         val draft = createPost()
 
         val list = send(HttpMethod.GET, "/api/admin/posts")
@@ -302,7 +311,7 @@ class AdminPostControllerTest(
         InMemoryTelemetry.spans.reset()
 
         val id = createPost()
-        val token = lock(id)
+        val token = mvc.takeLock(id)
         save(id, token, Draft(revision = 0, title = "secret-title", text = "secret-body"))
         save(id, token, Draft(revision = 0, title = "secret-other"))
 
@@ -328,14 +337,6 @@ class AdminPostControllerTest(
     private fun createPost(): Int = send(HttpMethod.POST, "/api/admin/posts").id()
 
     private fun read(id: Int) = send(HttpMethod.GET, "/api/admin/posts/$id")
-
-    private fun lock(
-        id: Int,
-        takeOver: Boolean = false,
-    ): String {
-        val response = send(HttpMethod.POST, "/api/admin/content/$id/lock", """{"takeOver": $takeOver}""")
-        return response.read("$.token")
-    }
 
     private fun save(
         id: Int,

@@ -1,7 +1,8 @@
-package dev.ktblog.api.controller
+package dev.ktblog.api.testsupport
 
 import com.jayway.jsonpath.JsonPath
 import org.assertj.core.api.Assertions.assertThat
+import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.assertj.MvcTestResult
 
@@ -9,7 +10,7 @@ fun <T> MvcTestResult.read(path: String): T = JsonPath.read(response.contentAsSt
 
 fun assertProblem(
     response: MvcTestResult,
-    status: Int,
+    status: HttpStatus,
     code: String,
 ) {
     assertThat(response).hasStatus(status).hasContentType(MediaType.APPLICATION_PROBLEM_JSON)

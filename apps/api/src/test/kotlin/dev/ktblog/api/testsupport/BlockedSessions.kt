@@ -1,4 +1,4 @@
-package dev.ktblog.api.controller
+package dev.ktblog.api.testsupport
 
 import org.springframework.jdbc.core.simple.JdbcClient
 import java.util.concurrent.CompletableFuture

@@ -1,5 +1,14 @@
 package dev.ktblog.api.controller
 
+import dev.ktblog.api.testsupport.InMemoryTelemetry
+import dev.ktblog.api.testsupport.assertProblem
+import dev.ktblog.api.testsupport.attribute
+import dev.ktblog.api.testsupport.awaitBlocked
+import dev.ktblog.api.testsupport.countOnNewConnection
+import dev.ktblog.api.testsupport.read
+import dev.ktblog.api.testsupport.send
+import dev.ktblog.api.testsupport.signedIn
+import dev.ktblog.api.testsupport.takeLock
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -8,6 +17,7 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.context.annotation.Import
 import org.springframework.http.HttpMethod
+import org.springframework.http.HttpStatus
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.test.web.servlet.assertj.MockMvcTester
 import org.springframework.test.web.servlet.assertj.MvcTestResult
@@ -69,17 +79,21 @@ class AdminProjectControllerTest(
 
         assertThat(project.save(Draft(), revision = 0)).bodyJson().isLenientlyEqualTo("""{"revision": 1}""")
 
-        assertProblem(project.save(Draft(links = emptyList()), revision = 0), 409, "revision_conflict")
-        assertProblem(project.save(Draft(), token = UUID.randomUUID().toString()), 409, "edit_lock_lost")
+        assertProblem(project.save(Draft(links = emptyList()), revision = 0), HttpStatus.CONFLICT, "revision_conflict")
+        assertProblem(
+            project.save(Draft(), token = UUID.randomUUID().toString()),
+            HttpStatus.CONFLICT,
+            "edit_lock_lost",
+        )
     }
 
     @Test
     fun `a draft cannot be saved over another kind of item`() {
         val post = mvc.send(HttpMethod.POST, "/api/admin/posts").read<Int>("$.id")
-        val project = Project(post, lock(post))
+        val project = Project(post, mvc.takeLock(post))
 
-        assertProblem(project.save(Draft()), 404, "item_not_found")
-        assertProblem(project.read(), 404, "item_not_found")
+        assertProblem(project.save(Draft()), HttpStatus.NOT_FOUND, "item_not_found")
+        assertProblem(project.read(), HttpStatus.NOT_FOUND, "item_not_found")
     }
 
     @Test
@@ -176,8 +190,8 @@ class AdminProjectControllerTest(
         val post = mvc.send(HttpMethod.POST, "/api/admin/posts").read<Int>("$.id")
         val project = newProjectId()
 
-        assertProblem(move(post, "up"), 404, "item_not_found")
-        assertProblem(move(Int.MAX_VALUE, "up"), 404, "item_not_found")
+        assertProblem(move(post, "up"), HttpStatus.NOT_FOUND, "item_not_found")
+        assertProblem(move(Int.MAX_VALUE, "up"), HttpStatus.NOT_FOUND, "item_not_found")
         assertThat(move(project, "left")).hasStatus(400)
     }
 
@@ -263,7 +277,7 @@ class AdminProjectControllerTest(
 
         val response = project.publish()
 
-        assertProblem(response, 422, "publish_invalid")
+        assertProblem(response, HttpStatus.UNPROCESSABLE_CONTENT, "publish_invalid")
         assertThat(response)
             .bodyJson()
             .extractingPath("$.errors[*].field")
@@ -301,7 +315,7 @@ class AdminProjectControllerTest(
         bad.forEach { link ->
             project.save(Draft(links = listOf("https://example.com", link)))
             val response = project.publish()
-            assertProblem(response, 422, "publish_invalid")
+            assertProblem(response, HttpStatus.UNPROCESSABLE_CONTENT, "publish_invalid")
             assertThat(response)
                 .bodyJson()
                 .extractingPath("$.errors[*].field")
@@ -326,9 +340,9 @@ class AdminProjectControllerTest(
     fun `unpublish, discard and delete work on projects`() {
         val project = newProject()
         project.save(Draft())
-        assertProblem(project.act("unpublish"), 409, "action_not_allowed")
+        assertProblem(project.act("unpublish"), HttpStatus.CONFLICT, "action_not_allowed")
         project.publish()
-        assertProblem(project.delete(), 409, "action_not_allowed")
+        assertProblem(project.delete(), HttpStatus.CONFLICT, "action_not_allowed")
         project.save(Draft(name = "Changed", techTags = emptyList()))
 
         assertThat(project.act("discard")).bodyJson().isLenientlyEqualTo("""{"status": "published"}""")
@@ -339,7 +353,7 @@ class AdminProjectControllerTest(
         assertThat(project.read()).bodyJson().extractingPath("$.status").isEqualTo("draft")
 
         assertThat(project.delete()).hasStatus(204)
-        assertProblem(project.read(), 404, "item_not_found")
+        assertProblem(project.read(), HttpStatus.NOT_FOUND, "item_not_found")
     }
 
     @Test
@@ -422,13 +436,10 @@ class AdminProjectControllerTest(
 
     private fun publicList() = mvc.send(HttpMethod.GET, "/api/projects", user = null)
 
-    private fun lock(id: Int): String =
-        mvc.send(HttpMethod.POST, "/api/admin/content/$id/lock", """{"takeOver": false}""").read("$.token")
-
     /** A new project, whose edit lock the test holds. */
     private fun newProject(): Project {
         val id = mvc.send(HttpMethod.POST, "/api/admin/projects").read<Int>("$.id")
-        return Project(id, lock(id))
+        return Project(id, mvc.takeLock(id))
     }
 
     private data class Draft(

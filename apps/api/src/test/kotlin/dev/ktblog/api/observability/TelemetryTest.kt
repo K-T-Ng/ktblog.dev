@@ -1,7 +1,7 @@
 package dev.ktblog.api.observability
 
-import dev.ktblog.api.controller.InMemoryTelemetry
-import dev.ktblog.api.controller.exportLogsTo
+import dev.ktblog.api.testsupport.InMemoryTelemetry
+import dev.ktblog.api.testsupport.exportLogsTo
 import io.micrometer.core.instrument.MeterRegistry
 import io.micrometer.tracing.Tracer
 import io.opentelemetry.api.OpenTelemetry

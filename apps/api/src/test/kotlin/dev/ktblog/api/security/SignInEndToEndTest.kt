@@ -1,11 +1,13 @@
 package dev.ktblog.api.security
 
 import com.sun.net.httpserver.HttpServer
-import dev.ktblog.api.controller.csrfCookie
-import dev.ktblog.api.controller.csrfToken
-import dev.ktblog.api.controller.fetchCsrf
-import dev.ktblog.api.controller.signedIn
 import dev.ktblog.api.repository.UserRepository
+import dev.ktblog.api.testsupport.csrfCookie
+import dev.ktblog.api.testsupport.csrfToken
+import dev.ktblog.api.testsupport.fetchCsrf
+import dev.ktblog.api.testsupport.sessionCookie
+import dev.ktblog.api.testsupport.signedIn
+import dev.ktblog.api.testsupport.typed
 import jakarta.servlet.http.Cookie
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterAll
@@ -23,7 +25,6 @@ import org.springframework.http.HttpMethod
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.security.core.context.SecurityContextImpl
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository
-import org.springframework.session.Session
 import org.springframework.session.SessionRepository
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
@@ -46,8 +47,7 @@ class SignInEndToEndTest(
     @Autowired private val jdbc: JdbcTemplate,
     @Autowired sessionRepository: SessionRepository<*>,
 ) {
-    @Suppress("UNCHECKED_CAST")
-    private val sessions = sessionRepository as SessionRepository<Session>
+    private val sessions = sessionRepository.typed()
 
     @AfterEach
     fun restoreProfileName() {
@@ -128,7 +128,7 @@ class SignInEndToEndTest(
             renamed,
             session.id,
         )
-        return Cookie("SESSION", Base64.getEncoder().encodeToString(session.id.toByteArray()))
+        return sessionCookie(session.id)
     }
 
     private fun get(

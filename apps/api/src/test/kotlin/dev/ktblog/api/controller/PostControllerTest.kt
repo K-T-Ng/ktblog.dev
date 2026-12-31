@@ -2,12 +2,14 @@ package dev.ktblog.api.controller
 
 import dev.ktblog.api.entity.Post
 import dev.ktblog.api.repository.PostRepository
+import dev.ktblog.api.testsupport.assertProblem
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.test.web.servlet.assertj.MockMvcTester
@@ -114,11 +116,10 @@ class PostControllerTest(
     @Test
     fun `GET api posts by an unknown or unpublished slug returns 404 problem details`() {
         listOf("missing", "unpublished").forEach { slug ->
-            val response = mvc.get().uri("/api/posts/$slug")
+            val response = mvc.get().uri("/api/posts/$slug").exchange()
 
-            assertThat(response).hasStatus(404).hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
+            assertProblem(response, HttpStatus.NOT_FOUND, "post_not_found")
             assertThat(response).bodyJson().extractingPath("$.status").isEqualTo(404)
-            assertThat(response).bodyJson().extractingPath("$.code").isEqualTo("post_not_found")
             assertThat(response)
                 .bodyJson()
                 .extractingPath("$")
