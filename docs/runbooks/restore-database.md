@@ -31,12 +31,19 @@ Proves that a backup is usable. Run it at go-live, every quarter and before each
 
    ```sh
    docker exec ktblog-drill psql -U postgres -d ktblog \
-     -c 'SELECT (SELECT count(*) FROM posts) AS posts, (SELECT count(*) FROM projects) AS projects, (SELECT count(*) FROM users) AS users' \
+     -c 'SELECT count(*) AS posts, count(*) FILTER (WHERE visible) AS visible_posts FROM posts' \
+     -c 'SELECT count(*) AS projects, count(*) FILTER (WHERE visible) AS visible_projects FROM projects' \
+     -c 'SELECT (SELECT count(*) FROM content_items) AS content_items, (SELECT count(*) FROM post_drafts) AS post_drafts, (SELECT count(*) FROM project_drafts) AS project_drafts, (SELECT count(*) FROM about_draft) AS about_draft, (SELECT count(*) FROM about_page) AS about_page, (SELECT count(*) FROM users) AS users' \
      -c 'SELECT (SELECT count(*) FROM spring_session) AS sessions, (SELECT count(*) FROM spring_session_attributes) AS session_attributes' \
-     -c 'SELECT slug, published_at FROM posts ORDER BY published_at DESC NULLS LAST LIMIT 1'
+     -c 'SELECT slug, published_at FROM posts WHERE visible ORDER BY published_at DESC LIMIT 1'
    ```
 
-   `posts`, `projects` and `users` have the row counts you expect from the site, the newest post is there, and both session counts are 0.
+   `posts` and `projects` also hold unpublished rows (`visible = false`), so compare the site with the visible counts, and the admin lists, which include drafts, with `post_drafts` and `project_drafts`:
+
+   - `visible_posts` and `visible_projects` match what the site shows, and the newest post on the site is the one listed.
+   - `post_drafts` and `project_drafts` match the admin lists.
+   - `about_draft` and `about_page` are 1, `content_items` equals `post_drafts + project_drafts + 1` (the About page), and `users` is what you expect.
+   - Both session counts are 0.
 
 5. Delete the container and the decrypted data:
 
