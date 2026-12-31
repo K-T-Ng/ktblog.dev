@@ -3,6 +3,7 @@ package dev.ktblog.api.security
 import dev.ktblog.api.domain.Provider
 import dev.ktblog.api.domain.SignedInUser
 import dev.ktblog.api.testsupport.asSessionStore
+import dev.ktblog.api.testsupport.assertProblem
 import dev.ktblog.api.testsupport.csrfCookie
 import dev.ktblog.api.testsupport.csrfToken
 import dev.ktblog.api.testsupport.fetchCsrf
@@ -20,6 +21,7 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Import
 import org.springframework.context.annotation.Primary
 import org.springframework.http.HttpHeaders
+import org.springframework.http.HttpStatus
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication
 import org.springframework.session.SessionRepository
@@ -64,8 +66,7 @@ class AuthControllerTest(
                 .with(authentication(UsernamePasswordAuthenticationToken(principal, null, emptyList())))
                 .exchange()
 
-        assertThat(response).hasStatus(401)
-        assertThat(response).bodyJson().extractingPath("$.code").isEqualTo("user_not_found")
+        assertProblem(response, HttpStatus.UNAUTHORIZED, "user_not_found")
         assertThat(observations)
             .hasObservationWithNameEqualTo("auth.user.get")
             .that()
