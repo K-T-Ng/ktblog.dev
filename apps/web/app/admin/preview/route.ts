@@ -1,4 +1,4 @@
-import { lookUpCurrentUser } from "@/lib/auth/current-user";
+import { refuseNonAdmin } from "@/lib/auth/refuse-non-admin";
 import { renderArticle } from "@/lib/markdown";
 
 // The longest body the API stores.
@@ -20,10 +20,8 @@ async function markdownOf(request: Request): Promise<string | null> {
  * changes nothing, so it needs no CSRF token.
  */
 export async function POST(request: Request): Promise<Response> {
-  const user = await lookUpCurrentUser();
-  if (user === "unavailable") return new Response(null, { status: 503 });
-  if (!user) return new Response(null, { status: 401 });
-  if (!user.admin) return new Response(null, { status: 403 });
+  const refusal = await refuseNonAdmin();
+  if (refusal) return refusal;
   const markdown = await markdownOf(request);
   if (markdown === null) return new Response(null, { status: 400 });
 
