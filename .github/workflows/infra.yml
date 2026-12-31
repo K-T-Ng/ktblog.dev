@@ -51,6 +51,14 @@ jobs:
             docker run --rm -v "$PWD/$file:/etc/caddy/Caddyfile:ro" caddy:2 \
               caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
           done
+      # `run` takes the image, config mount and environment from each compose file.
+      - name: Validate collector configs
+        working-directory: infra
+        run: |
+          for file in compose.dev.yaml compose.prod.yaml; do
+            docker compose -f "$file" run --rm --no-deps otel-collector \
+              validate --config=/etc/otelcol/config.yaml
+          done
       - name: Lint workflows
         run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 -color
       - name: Back up and restore a database
