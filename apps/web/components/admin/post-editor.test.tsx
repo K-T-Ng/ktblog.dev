@@ -1035,27 +1035,34 @@ describe("PostEditor publishing", () => {
   });
 
   // The browser's Back button would otherwise show the admin list as it was.
-  it.each([
-    ["succeeded", () => Promise.resolve()],
-    ["failed", () => Promise.reject(new Error("offline"))],
-  ])(
-    "drops the browser's route cache after publishing, once the refresh %s",
-    async (_, outcome) => {
-      let settle = () => {};
-      refreshPublicContent.mockReturnValue(
-        new Promise<void>((resolve) => (settle = resolve)).then(outcome),
-      );
-      await open(fakeApi());
+  it("drops the browser's route cache once the public pages are refreshed", async () => {
+    let answer = () => {};
+    refreshPublicContent.mockReturnValue(
+      new Promise<void>((resolve) => (answer = resolve)),
+    );
+    await open(fakeApi());
 
-      await press("Publish");
-      // Sooner, the list could be read again before the public pages expired.
-      expect(refresh).not.toHaveBeenCalled();
-      settle();
-      await pass();
+    await press("Publish");
+    // Sooner, the list could be read again before the public pages expired.
+    expect(refresh).not.toHaveBeenCalled();
+    answer();
+    await pass();
 
-      expect(refresh).toHaveBeenCalledOnce();
-    },
-  );
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  // Reading the page again while the server cannot serve it would replace the
+  // editor, and the notice with it.
+  it("leaves the page alone until a Retry of a failed refresh succeeds", async () => {
+    refreshPublicContent.mockRejectedValueOnce(new Error("offline"));
+    await open(fakeApi());
+
+    await press("Publish");
+    expect(refresh).not.toHaveBeenCalled();
+    await press("Retry");
+
+    expect(refresh).toHaveBeenCalledOnce();
+  });
 
   it.each([
     ["draft", { "Discard changes": true, Unpublish: true, "Delete…": false }],

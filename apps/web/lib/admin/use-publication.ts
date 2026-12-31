@@ -96,12 +96,13 @@ export function usePublication<Field extends string>({
     try {
       await refreshPublicContent(kind);
       setStale(null);
+      // Or the browser's Back button shows the admin list as it was. Not after
+      // a failure: a page the server cannot serve would replace the notice.
+      router.refresh();
     } catch {
       setStale(change);
     } finally {
       setRefreshing(false);
-      // Or the browser's Back button shows the admin list as it was.
-      router.refresh();
     }
   }
 
