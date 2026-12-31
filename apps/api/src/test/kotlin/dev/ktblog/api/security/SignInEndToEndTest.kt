@@ -33,6 +33,7 @@ import java.io.ByteArrayOutputStream
 import java.io.ObjectOutputStream
 import java.net.InetSocketAddress
 import java.net.URI
+import java.net.URLDecoder
 import java.time.Duration
 import java.util.Base64
 
@@ -103,7 +104,7 @@ class SignInEndToEndTest(
         assertThat(query["code_challenge_method"]).containsExactly("S256")
         assertThat(query["scope"]).containsExactly("read:user")
         return requireNotNull(response.response.getCookie("SESSION")) to
-            java.net.URLDecoder.decode(query.getFirst("state").orEmpty(), Charsets.UTF_8)
+            URLDecoder.decode(query.getFirst("state").orEmpty(), Charsets.UTF_8)
     }
 
     private fun sessionId(cookie: Cookie) = String(Base64.getDecoder().decode(cookie.value))
@@ -188,6 +189,32 @@ class SignInEndToEndTest(
         assertThat(stored?.attributeNames.orEmpty())
             .doesNotContain(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY)
         assertThat(get("/api/auth/me", cookieAfterCallback)).hasStatus(401)
+    }
+
+    @Test
+    fun `a signed-in reader whose new sign-in cannot be stored keeps no session`() {
+        val (session, state) = startSignIn("/")
+        val first = get("/api/auth/callback/github?code=abc&state=$state", session)
+        val signedIn = requireNotNull(first.response.getCookie("SESSION"))
+        // PostgreSQL rejects NUL in text, so storing this reader fails.
+        profileName = "nul\\u0000"
+        val again = get("/api/auth/login/github?next=/posts", signedIn)
+        val location = again.response.getHeader("Location").orEmpty()
+        val newState =
+            UriComponentsBuilder
+                .fromUriString(location)
+                .build()
+                .queryParams
+                .getFirst("state")
+                .orEmpty()
+
+        val callback =
+            get("/api/auth/callback/github?code=abc&state=${URLDecoder.decode(newState, Charsets.UTF_8)}", signedIn)
+
+        assertThat(callback.response.getHeader("Location")).isEqualTo("/login?error=failed&next=/posts")
+        val cookieAfterCallback = callback.response.getCookie("SESSION") ?: signedIn
+        assertThat(sessions.findById(sessionId(cookieAfterCallback))).isNull()
+        assertThat(sessions.findById(sessionId(signedIn))).isNull()
     }
 
     @Test
