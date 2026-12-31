@@ -22,6 +22,7 @@ import org.springframework.security.web.authentication.AuthenticationFailureHand
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler
 import org.springframework.security.web.context.SecurityContextRepository
 import org.springframework.web.util.UriComponentsBuilder
+import java.time.Duration
 
 /** Turns the provider's login into a [SignedInUser] session and sends the reader back to the return path. */
 class SignInSuccessHandler(
@@ -62,6 +63,7 @@ class SignInSuccessHandler(
         context.authentication = UsernamePasswordAuthenticationToken.authenticated(signedIn, null, authorities)
         SecurityContextHolder.setContext(context)
         securityContextRepository.saveContext(context, request, response)
+        request.session.maxInactiveInterval = Duration.ofDays(SIGNED_IN_IDLE_DAYS).toSeconds().toInt()
 
         REDIRECTS.sendRedirect(request, response, takeReturnPath(request))
     }
@@ -86,6 +88,8 @@ class SignInFailureHandler(
         redirectToLogin(request, response, failure)
     }
 }
+
+private const val SIGNED_IN_IDLE_DAYS = 30L
 
 private val REDIRECTS: RedirectStrategy = DefaultRedirectStrategy()
 

@@ -51,7 +51,15 @@ ufw allow 443/tcp
 ufw enable
 ```
 
-Optionally also add a Hetzner Cloud Firewall with inbound rules for 22 (temporarily), `<ssh-port>`, 80 and 443. Docker publishes ports around `ufw`; only Caddy publishes ports in `compose.prod.yaml`, so 80/443 are the only exposed ones.
+Also add a Hetzner Cloud Firewall with these inbound rules:
+
+| Port (TCP) | Source |
+| --- | --- |
+| 80, 443 | only the Cloudflare IP ranges, IPv4 and IPv6: the `trusted_proxies` list in [`Caddyfile.prod`](../../infra/caddy/Caddyfile.prod) |
+| `<ssh-port>` | any |
+| 22 (temporarily) | any |
+
+A new firewall drops all other inbound traffic, so allow `<ssh-port>` when you create it, or you lose SSH access. Docker publishes ports around `ufw`, so this firewall is what stops visitors from reaching Caddy while bypassing Cloudflare (and its rate limit). Only Caddy publishes ports in `compose.prod.yaml`, so 80/443 are the only ones Docker exposes.
 
 Make sshd listen on both ports now, so steps 8 and 9 can already use `<ssh-port>`. Ubuntu 24.04 starts SSH through a systemd socket that owns the listening ports; check that `systemctl is-active ssh.socket` prints `active`. If it does not, sshd owns the ports itself and `systemctl restart ssh` is enough.
 

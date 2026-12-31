@@ -1,0 +1,8 @@
+# Session storage (imported by application.yml, and by the test configuration so tests run with the same timeout).
+spring:
+  session:
+    # Idle timeout of a session nobody signed in to; anyone can create one. SignInSuccessHandler extends it.
+    timeout: 10m
+    jdbc:
+      # The tables come from Liquibase (0006-create-spring-session.sql).
+      initialize-schema: never
