@@ -9,7 +9,9 @@ const { refreshPublicContent, replace } = vi.hoisted(() => ({
   replace: vi.fn(),
 }));
 vi.mock("@/lib/admin/refresh-public-content", () => ({ refreshPublicContent }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ replace, refresh: vi.fn() }),
+}));
 
 type Project = components["schemas"]["AdminProjectResponse"];
 

@@ -1,3 +1,4 @@
+import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
 import { apiMutation } from "@/lib/api/mutation";
@@ -88,6 +89,7 @@ export function usePublication<Field extends string>({
   const [stale, setStale] = useState<Change | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const busy = useRef(false);
+  const router = useRouter();
 
   async function refresh(change: Change) {
     setRefreshing(true);
@@ -98,6 +100,8 @@ export function usePublication<Field extends string>({
       setStale(change);
     } finally {
       setRefreshing(false);
+      // Or the browser's Back button shows the admin list as it was.
+      router.refresh();
     }
   }
 

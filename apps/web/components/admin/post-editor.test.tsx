@@ -8,14 +8,15 @@ import type { components } from "@/lib/api/schema";
 import { useFakeRequestTimeouts } from "@/test-utils/fake-request-timeouts";
 import { PostEditor } from "./post-editor";
 
-const { refreshPublicContent, replace } = vi.hoisted(() => ({
+const { refreshPublicContent, replace, refresh } = vi.hoisted(() => ({
   refreshPublicContent: vi.fn(),
   replace: vi.fn(),
+  refresh: vi.fn(),
 }));
 vi.mock("@/lib/admin/refresh-public-content", () => ({
   refreshPublicContent,
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace, refresh }) }));
 
 type Post = components["schemas"]["AdminPostResponse"];
 
@@ -204,6 +205,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   refreshPublicContent.mockReset();
   replace.mockReset();
+  refresh.mockReset();
   document.cookie = "XSRF-TOKEN=csrf";
   vi.spyOn(window, "addEventListener");
   useFakeRequestTimeouts();
@@ -1032,6 +1034,29 @@ describe("PostEditor publishing", () => {
     expect(alertText()).toBe("");
   });
 
+  // The browser's Back button would otherwise show the admin list as it was.
+  it.each([
+    ["succeeded", () => Promise.resolve()],
+    ["failed", () => Promise.reject(new Error("offline"))],
+  ])(
+    "drops the browser's route cache after publishing, once the refresh %s",
+    async (_, outcome) => {
+      let settle = () => {};
+      refreshPublicContent.mockReturnValue(
+        new Promise<void>((resolve) => (settle = resolve)).then(outcome),
+      );
+      await open(fakeApi());
+
+      await press("Publish");
+      // Sooner, the list could be read again before the public pages expired.
+      expect(refresh).not.toHaveBeenCalled();
+      settle();
+      await pass();
+
+      expect(refresh).toHaveBeenCalledOnce();
+    },
+  );
+
   it.each([
     ["draft", { "Discard changes": true, Unpublish: true, "Delete…": false }],
     [
@@ -1060,6 +1085,7 @@ describe("PostEditor publishing", () => {
 
     expect(screen.getByText("Draft")).toBeTruthy();
     expect(refreshPublicContent).toHaveBeenCalledExactlyOnceWith("posts");
+    expect(refresh).toHaveBeenCalledOnce();
   });
 
   it("says that readers may still see an unpublished post", async () => {

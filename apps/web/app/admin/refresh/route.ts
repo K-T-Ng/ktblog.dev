@@ -1,15 +1,13 @@
 import { revalidateTag } from "next/cache";
 
-import type { PublicContentKind } from "@/lib/admin/refresh-public-content";
+import {
+  PUBLIC_CONTENT_KINDS,
+  type PublicContentKind,
+} from "@/lib/admin/refresh-public-content";
 import { lookUpCurrentUser } from "@/lib/auth/current-user";
 
-const KINDS: readonly string[] = [
-  "posts",
-  "projects",
-  "about",
-] satisfies PublicContentKind[];
 const isKind = (kind: unknown): kind is PublicContentKind =>
-  typeof kind === "string" && KINDS.includes(kind);
+  (PUBLIC_CONTENT_KINDS as readonly unknown[]).includes(kind);
 
 /**
  * Whether a page of this host sent the request. Next.js checks this for server

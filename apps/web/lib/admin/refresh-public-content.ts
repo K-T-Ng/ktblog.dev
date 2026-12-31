@@ -1,6 +1,8 @@
 import { requestTimeout } from "@/lib/api/request-timeout";
 
-export type PublicContentKind = "posts" | "projects" | "about";
+/** The kinds of public content, each the cache tag of its reads. */
+export const PUBLIC_CONTENT_KINDS = ["posts", "projects", "about"] as const;
+export type PublicContentKind = (typeof PUBLIC_CONTENT_KINDS)[number];
 
 /**
  * Browser call that makes the next reader wait for fresh data (ADR 0009). It is

@@ -8,7 +8,7 @@ const { refreshPublicContent } = vi.hoisted(() => ({
   refreshPublicContent: vi.fn(),
 }));
 vi.mock("@/lib/admin/refresh-public-content", () => ({ refreshPublicContent }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 type About = components["schemas"]["AdminAboutResponse"];
 

@@ -12,7 +12,7 @@ vi.mock("@/lib/admin/refresh-public-content", () => ({
   refreshPublicContent: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ replace: vi.fn() }),
+  useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }),
 }));
 
 // About holds nested arrays, which every answer of the API builds anew.
