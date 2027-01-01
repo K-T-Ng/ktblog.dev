@@ -25,7 +25,7 @@ Read [`CODING_STANDARDS.md`](CODING_STANDARDS.md) before writing code and [`docs
   - `./mvnw ktlint:format` — auto-fix formatting
   - `./mvnw verify` — ktlint, compile, tests, regenerate `api/openapi.yaml`, detekt (the full gate; commit the regenerated contract)
   - Running the app needs `DATABASE_URL`, `DATABASE_USERNAME` and `DATABASE_PASSWORD`; startup fails without them. It also needs `OTEL_EXPORTER_OTLP_ENDPOINT`, e.g. `http://localhost:4318`.
-  - `verify` starts the app on port 18080 with JMX on 9001; to run two builds on one machine, see [Testing](#testing)
+  - `verify` starts the app on free ports, and the tests use a database of their own, see [Testing](#testing)
   - `./mvnw test` — unit and database tests only
 - `apps/web` (run from `apps/web`; install with `pnpm install`):
   - `pnpm lint` (ESLint + knip: unused exports, files, dependencies) / `pnpm typecheck` / `pnpm test` / `pnpm build` — the full gate
@@ -76,7 +76,7 @@ See the Testing section of [`CODING_STANDARDS.md`](CODING_STANDARDS.md#testing) 
 
 - Tests that need a database read `TEST_DATABASE_URL` (JDBC URL), `TEST_DATABASE_USERNAME` and `TEST_DATABASE_PASSWORD`.
 - Never use Testcontainers; agents have no Docker. CI provides a `services: postgres` container with the same variables.
-- Two `./mvnw verify` runs at the same time need separate databases (a different `TEST_DATABASE_URL` each) and separate ports (give one `-Dopenapi.server.port=<port> -Dopenapi.jmx.port=<port>`).
+- Each test run creates its own database on the server of `TEST_DATABASE_URL` and drops it at the end, so the user needs the `CREATEDB` privilege and runs can share one URL. A killed run leaves its `ktblog_test_…` database behind. The app that `verify` starts to generate the contract connects to the database in the URL but runs no Liquibase and no schema validation, so it does not depend on what is there; the tests validate the entities against the changelog.
 - There are no full-stack end-to-end tests yet; the owner tries changes by hand before merging.
 - Telemetry in tests uses an in-memory exporter or `TestObservationRegistry`, with assertions.
 

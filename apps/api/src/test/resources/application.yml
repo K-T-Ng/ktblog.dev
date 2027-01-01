@@ -9,9 +9,14 @@ spring:
     username: ${TEST_DATABASE_USERNAME}
     password: ${TEST_DATABASE_PASSWORD}
     hikari:
-      # Every cached test context keeps its own pool open, and PostgreSQL allows 100 connections. The largest
-      # concurrency test needs 4: the lock holder, two waiting writers and the query that watches them.
+      # Every cached test context keeps its own pool open, and all runs on one server share PostgreSQL's 100
+      # connections, so a pool opens them only on demand. The largest concurrency test needs 4: the lock holder, two
+      # waiting writers and the query that watches them.
       maximum-pool-size: 5
+      minimum-idle: 0
+  jpa:
+    hibernate:
+      ddl-auto: validate
   liquibase:
     contexts: test
   security:
