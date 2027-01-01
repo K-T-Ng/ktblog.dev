@@ -11,4 +11,6 @@ interface PostRepository : JpaRepository<Post, Long> {
     fun findByVisibleTrue(pageable: Pageable): Page<Post>
 
     fun findBySlugAndVisibleTrue(slug: String): Post?
+
+    fun existsByItemIdAndVisibleTrue(itemId: Long): Boolean
 }

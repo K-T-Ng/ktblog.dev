@@ -7,6 +7,7 @@ import dev.ktblog.api.dto.CommentThreadWindow
 import dev.ktblog.api.dto.Commenter
 import dev.ktblog.api.entity.Comment
 import dev.ktblog.api.exception.CommentNotFoundException
+import dev.ktblog.api.exception.NotCommenterException
 import dev.ktblog.api.exception.RateLimitedException
 import dev.ktblog.api.exception.UserNotFoundException
 import dev.ktblog.api.repository.CommentRepository
@@ -43,7 +44,12 @@ class CommentService(
         if (threadIds.isEmpty()) return CommentThreadWindow(emptyList(), null)
         // A deleted comment still marks its place: nextThrough may name one, and so may an old link.
         val target = through?.let { commentRepository.findByIdAndItemId(it, itemId) }
-        val targetPosition = target?.let { threadIds.indexOf(it.threadId ?: it.id) + 1 } ?: 0
+        // Counted rather than looked up: if the thread is gone from the list, the next one takes its place.
+        val targetPosition =
+            target?.let { comment ->
+                val top = checkNotNull(comment.threadId ?: comment.id)
+                threadIds.count { it < top } + 1
+            } ?: 0
         val shown = maxOf(THREADS_PER_STEP, targetPosition).coerceAtMost(threadIds.size)
         val comments = commentRepository.findThreadsUpTo(itemId, threadIds[shown - 1])
         return CommentThreadWindow(
@@ -90,9 +96,64 @@ class CommentService(
         return id
     }
 
+    /** Replaces the text of comment [id] with [body]; the text it already has changes nothing. */
+    @ObservedWrite("comment.update")
+    @Transactional
+    fun update(
+        id: Long,
+        body: String,
+        user: SignedInUser,
+    ) {
+        val comment = commentToChange(id, user)
+        if (comment.user?.id != user.userId) throw NotCommenterException()
+        if (comment.body == body) return
+        checkEditInterval(id, user)
+        // The admin may have deleted it since it was read.
+        if (commentRepository.rewrite(id, body) == 0) throw CommentNotFoundException(id)
+    }
+
+    /** Removes the text of comment [id], which [user] wrote or, as the admin, may remove. */
+    @ObservedWrite("comment.delete")
+    @Transactional
+    fun delete(
+        id: Long,
+        user: SignedInUser,
+    ) {
+        val comment = commentToChange(id, user)
+        if (!user.admin && comment.user?.id != user.userId) throw NotCommenterException()
+        commentRepository.erase(id)
+    }
+
+    /**
+     * Comment [id] for a change by [user]: locks the user's row, as every comment write does. A deleted comment and one
+     * on a hidden post do not exist.
+     */
+    private fun commentToChange(
+        id: Long,
+        user: SignedInUser,
+    ): Comment {
+        observationRegistry.describeWrite(userId = user.userId)
+        observationRegistry.currentObservation?.highCardinalityKeyValue("comment.id", id.toString())
+        userRepository.lock(user.userId) ?: throw UserNotFoundException()
+        return commentRepository
+            .findByIdAndDeletedAtIsNull(id)
+            ?.takeIf { postRepository.existsByItemIdAndVisibleTrue(it.itemId) }
+            ?: throw CommentNotFoundException(id)
+    }
+
     private fun checkRateLimit(user: SignedInUser) {
         if (user.admin) return
         commentRepository.secondsUntilAllowed(user.userId)?.let { throw RateLimitedException(it) }
+    }
+
+    private fun checkEditInterval(
+        id: Long,
+        user: SignedInUser,
+    ) {
+        if (user.admin) return
+        commentRepository.secondsUntilEditable(id)?.let {
+            throw RateLimitedException(it, "This comment was edited a moment ago")
+        }
     }
 
     private fun threadsOf(
@@ -103,9 +164,17 @@ class CommentService(
         val replies = comments.filter { it.threadId != null }.groupBy { it.threadId }
 
         fun response(comment: Comment) = response(comment, comment.replyToId?.let(byId::get), viewer)
+        // A deleted reply is not shown, and a deleted top-level comment only holds the place above replies.
         return comments
             .filter { it.threadId == null }
-            .map { top -> CommentThread(response(top), replies[top.id].orEmpty().map(::response)) }
+            .mapNotNull { top ->
+                val shown = replies[top.id].orEmpty().filter { it.deletedAt == null }
+                if (top.deletedAt != null && shown.isEmpty()) {
+                    null
+                } else {
+                    CommentThread(response(top), shown.map(::response))
+                }
+            }
     }
 
     private fun response(
@@ -122,7 +191,7 @@ class CommentService(
                     Commenter(it.displayName, it.avatarUrl, adminAllowlist.isAdmin(it.provider, it.providerUserId))
                 },
             createdAt = checkNotNull(comment.createdAt),
-            editedAt = comment.editedAt,
+            editedAt = comment.editedAt.takeIf { comment.deletedAt == null },
             // Only a reply to a reply says whom it answers, and not once that comment is deleted.
             replyingTo = answered?.takeIf { it.threadId != null && it.deletedAt == null }?.user?.displayName,
             mine = viewer != null && user?.id == viewer.userId,

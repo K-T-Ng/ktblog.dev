@@ -11,6 +11,7 @@ enum class ProblemCode(
     EDIT_LOCK_HELD("edit_lock_held"),
     EDIT_LOCK_LOST("edit_lock_lost"),
     ITEM_NOT_FOUND("item_not_found"),
+    NOT_COMMENTER("not_commenter"),
     POST_NOT_FOUND("post_not_found"),
     PROVIDER_NOT_FOUND("provider_not_found"),
     PUBLISH_INVALID("publish_invalid"),

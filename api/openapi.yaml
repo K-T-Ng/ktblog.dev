@@ -44,6 +44,53 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemResponse"
+  /api/comments/{id}:
+    put:
+      tags:
+      - comment-controller
+      operationId: updateComment
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCommentRequest"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        default:
+          description: Problem Details
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+    delete:
+      tags:
+      - comment-controller
+      operationId: deleteComment
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "204":
+          description: No Content
+        default:
+          description: Problem Details
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
   /api/admin/projects/{id}/position:
     put:
       tags:
@@ -834,6 +881,16 @@ paths:
                 $ref: "#/components/schemas/ProblemResponse"
 components:
   schemas:
+    UpdateCommentRequest:
+      type: object
+      properties:
+        body:
+          type: string
+          maxLength: 2000
+          minLength: 1
+          pattern: "[^\\x00]*"
+      required:
+      - body
     UpdateProjectPositionRequest:
       type: object
       properties:
@@ -1591,6 +1648,7 @@ components:
           - edit_lock_held
           - edit_lock_lost
           - item_not_found
+          - not_commenter
           - post_not_found
           - provider_not_found
           - publish_invalid
