@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ArticleBody } from "@/components/article-body";
+import { PostEngagement } from "@/components/post-engagement";
+import { PostLike } from "@/components/post-like";
 import { PostMeta } from "@/components/post-meta";
 import { ArticleSkeleton } from "@/components/article-skeleton";
 import { TableOfContents } from "@/components/table-of-contents";
@@ -32,7 +34,8 @@ async function PostArticle({
 }: {
   params: PageProps<"/posts/[slug]">["params"];
 }) {
-  const post = await fetchPost((await params).slug);
+  const { slug } = await params;
+  const post = await fetchPost(slug);
   if (!post) {
     notFound();
   }
@@ -46,7 +49,12 @@ async function PostArticle({
         publishedAt={post.publishedAt}
         updatedAt={post.updatedAt}
         readingMinutes={readingMinutes}
-      />
+      >
+        {/* Per reader, so they stream in after the cached article. */}
+        <Suspense>
+          <PostEngagement slug={slug} />
+        </Suspense>
+      </PostMeta>
       <h1 className="font-heading mt-2 max-w-[70ch] text-4xl leading-[1.05] font-extrabold tracking-tight sm:text-5xl">
         {post.title}
       </h1>
@@ -54,7 +62,12 @@ async function PostArticle({
         <aside className="lg:col-start-2 lg:row-start-1">
           <TableOfContents headings={headings} />
         </aside>
-        <ArticleBody html={html} />
+        <div className="min-w-0 lg:col-start-1 lg:row-start-1">
+          <ArticleBody html={html} />
+          <Suspense>
+            <PostLike slug={slug} />
+          </Suspense>
+        </div>
       </div>
     </article>
   );
