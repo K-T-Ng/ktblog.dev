@@ -18,9 +18,10 @@ class PerRunDatabase : LauncherSessionListener {
     override fun launcherSessionOpened(session: LauncherSession) {
         val url = System.getenv(URL_VARIABLE) ?: return
         val database = "ktblog_test_" + UUID.randomUUID().toString().replace("-", "")
+        val ownUrl = databaseUrl(url, database)
         runOnServer("CREATE DATABASE $database")
         name = database
-        System.setProperty(URL_VARIABLE, url.replace(DATABASE_IN_URL, "$1$database"))
+        System.setProperty(URL_VARIABLE, ownUrl)
     }
 
     override fun launcherSessionClosed(session: LauncherSession) {
@@ -36,8 +37,17 @@ class PerRunDatabase : LauncherSessionListener {
                 System.getenv("TEST_DATABASE_PASSWORD"),
             ).use { connection -> connection.createStatement().use { it.execute(sql) } }
     }
+}
 
-    private companion object {
-        val DATABASE_IN_URL = Regex("^(jdbc:postgresql://[^/]*/)[^?]*")
+private val DATABASE_IN_URL = Regex("^(jdbc:postgresql://[^/]*/)[^?]*")
+
+/** [url] with [database] in place of the database it names. */
+internal fun databaseUrl(
+    url: String,
+    database: String,
+): String {
+    require(DATABASE_IN_URL.containsMatchIn(url)) {
+        "$URL_VARIABLE must look like jdbc:postgresql://host:port/database"
     }
+    return url.replace(DATABASE_IN_URL, "$1$database")
 }

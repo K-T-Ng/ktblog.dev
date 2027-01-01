@@ -76,7 +76,7 @@ See the Testing section of [`CODING_STANDARDS.md`](CODING_STANDARDS.md#testing) 
 
 - Tests that need a database read `TEST_DATABASE_URL` (JDBC URL), `TEST_DATABASE_USERNAME` and `TEST_DATABASE_PASSWORD`.
 - Never use Testcontainers; agents have no Docker. CI provides a `services: postgres` container with the same variables.
-- Each test run creates its own database on the server of `TEST_DATABASE_URL` and drops it at the end, so the user needs the `CREATEDB` privilege and runs can share one URL. A killed run leaves its `ktblog_test_…` database behind. The app that `verify` starts to generate the contract still uses the database in the URL, and changes no content there.
+- Each test run creates its own database on the server of `TEST_DATABASE_URL` and drops it at the end, so the user needs the `CREATEDB` privilege and runs can share one URL. A killed run leaves its `ktblog_test_…` database behind. The app that `verify` starts to generate the contract connects to the database in the URL but runs no Liquibase and no schema validation, so it does not depend on what is there; the tests validate the entities against the changelog.
 - There are no full-stack end-to-end tests yet; the owner tries changes by hand before merging.
 - Telemetry in tests uses an in-memory exporter or `TestObservationRegistry`, with assertions.
 
