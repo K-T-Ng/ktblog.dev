@@ -1,0 +1,56 @@
+package dev.ktblog.api.repository
+
+import dev.ktblog.api.entity.Comment
+import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Query
+import org.springframework.data.repository.query.Param
+
+interface CommentRepository : JpaRepository<Comment, Long> {
+    /** The ids of the top-level comments of an item, oldest first. */
+    @Query("SELECT c.id FROM Comment c WHERE c.itemId = :itemId AND c.threadId IS NULL ORDER BY c.id")
+    fun findThreadIds(
+        @Param("itemId") itemId: Long,
+    ): List<Long>
+
+    /** All comments of the threads up to [lastThreadId], with their commenters, oldest first. */
+    @Query(
+        """
+        SELECT c FROM Comment c LEFT JOIN FETCH c.user
+        WHERE c.itemId = :itemId AND COALESCE(c.threadId, c.id) <= :lastThreadId
+        ORDER BY c.id
+        """,
+    )
+    fun findThreadsUpTo(
+        @Param("itemId") itemId: Long,
+        @Param("lastThreadId") lastThreadId: Long,
+    ): List<Comment>
+
+    fun findByIdAndItemIdAndDeletedAtIsNull(
+        id: Long,
+        itemId: Long,
+    ): Comment?
+
+    fun countByItemIdAndDeletedAtIsNull(itemId: Long): Long
+
+    /**
+     * How long until [userId] may post again, rounded up; null while under both limits of 5 comments in 10 minutes
+     * and 20 in 24 hours. Deleted comments count. Everything is measured with the database clock.
+     */
+    @Query(
+        """
+        SELECT CAST(ceil(extract(epoch FROM max(free_at) - now())) AS bigint) FROM (
+            (SELECT created_at + INTERVAL '10 minutes' AS free_at FROM comments
+             WHERE user_id = :userId AND created_at > now() - INTERVAL '10 minutes'
+             ORDER BY created_at DESC OFFSET 4 LIMIT 1)
+            UNION ALL
+            (SELECT created_at + INTERVAL '24 hours' FROM comments
+             WHERE user_id = :userId AND created_at > now() - INTERVAL '24 hours'
+             ORDER BY created_at DESC OFFSET 19 LIMIT 1)
+        ) AS limits
+        """,
+        nativeQuery = true,
+    )
+    fun secondsUntilAllowed(
+        @Param("userId") userId: Long,
+    ): Long?
+}

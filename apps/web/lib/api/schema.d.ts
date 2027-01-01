@@ -100,6 +100,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/posts/{slug}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listPostComments"];
+        put?: never;
+        post: operations["createPostComment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/logout": {
         parameters: {
             query?: never;
@@ -435,6 +451,15 @@ export interface components {
             introduction: string;
             stack: components["schemas"]["AboutStackGroup"][];
         };
+        CreateCommentRequest: {
+            body: string;
+            /** Format: int64 */
+            replyToId?: number | null;
+        };
+        CreatedCommentResponse: {
+            /** Format: int64 */
+            id: number;
+        };
         CreatedProjectResponse: {
             /** Format: int64 */
             id: number;
@@ -507,7 +532,37 @@ export interface components {
         PostEngagementResponse: {
             /** Format: int64 */
             likeCount: number;
+            /** Format: int64 */
+            commentCount: number;
             liked: boolean;
+            /** @enum {string} */
+            commenting: "allowed" | "sign_in_required";
+        };
+        CommentResponse: {
+            /** Format: int64 */
+            id: number;
+            body?: string | null;
+            commenter?: components["schemas"]["Commenter"] | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            editedAt?: string | null;
+            replyingTo?: string | null;
+            mine: boolean;
+        };
+        CommentThread: {
+            comment: components["schemas"]["CommentResponse"];
+            replies: components["schemas"]["CommentResponse"][];
+        };
+        CommentThreadWindow: {
+            threads: components["schemas"]["CommentThread"][];
+            /** Format: int64 */
+            nextThrough?: number | null;
+        };
+        Commenter: {
+            displayName: string;
+            avatarUrl?: string | null;
+            admin: boolean;
         };
         HealthResponse: {
             /** @enum {string} */
@@ -632,8 +687,10 @@ export interface components {
             detail: string;
             instance?: string | null;
             /** @enum {string|null} */
-            code?: "action_not_allowed" | "edit_lock_held" | "edit_lock_lost" | "item_not_found" | "post_not_found" | "provider_not_found" | "publish_invalid" | "revision_conflict" | "slug_taken" | "user_not_found" | null;
+            code?: "action_not_allowed" | "comment_not_found" | "edit_lock_held" | "edit_lock_lost" | "item_not_found" | "post_not_found" | "provider_not_found" | "publish_invalid" | "rate_limited" | "revision_conflict" | "slug_taken" | "user_not_found" | null;
             errors?: components["schemas"]["FieldError"][] | null;
+            /** Format: int64 */
+            retryAfterSeconds?: number | null;
         };
     };
     responses: never;
@@ -930,6 +987,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SavedDraftResponse"];
+                };
+            };
+            /** @description Problem Details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemResponse"];
+                };
+            };
+        };
+    };
+    listPostComments: {
+        parameters: {
+            query?: {
+                through?: number;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentThreadWindow"];
+                };
+            };
+            /** @description Problem Details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemResponse"];
+                };
+            };
+        };
+    };
+    createPostComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCommentRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedCommentResponse"];
                 };
             };
             /** @description Problem Details */

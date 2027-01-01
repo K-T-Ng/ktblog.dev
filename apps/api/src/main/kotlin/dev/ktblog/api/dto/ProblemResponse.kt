@@ -15,4 +15,6 @@ data class ProblemResponse(
     val code: ProblemCode?,
     /** Set with `publish_invalid`. */
     val errors: List<FieldError>?,
+    /** Set with `rate_limited`. */
+    val retryAfterSeconds: Long?,
 )

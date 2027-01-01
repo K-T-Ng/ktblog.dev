@@ -26,4 +26,13 @@ interface UserRepository : JpaRepository<User, Long> {
         @Param("displayName") displayName: String,
         @Param("avatarUrl") avatarUrl: String?,
     ): Long
+
+    /**
+     * Locks the user's row until the transaction ends, so that the writes of one user happen one after another;
+     * null when the user does not exist.
+     */
+    @Query("SELECT id FROM users WHERE id = :id FOR NO KEY UPDATE", nativeQuery = true)
+    fun lock(
+        @Param("id") id: Long,
+    ): Long?
 }
