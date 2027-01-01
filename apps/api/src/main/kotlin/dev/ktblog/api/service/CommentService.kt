@@ -104,7 +104,7 @@ class CommentService(
         body: String,
         user: SignedInUser,
     ) {
-        val comment = lockedComment(id, user)
+        val comment = commentToChange(id, user)
         if (comment.user?.id != user.userId) throw NotCommenterException()
         if (comment.body == body) return
         checkEditInterval(id, user)
@@ -119,7 +119,7 @@ class CommentService(
         id: Long,
         user: SignedInUser,
     ) {
-        val comment = lockedComment(id, user)
+        val comment = commentToChange(id, user)
         if (!user.admin && comment.user?.id != user.userId) throw NotCommenterException()
         commentRepository.erase(id)
     }
@@ -128,7 +128,7 @@ class CommentService(
      * Comment [id] for a change by [user]: locks the user's row, as every comment write does. A deleted comment and one
      * on a hidden post do not exist.
      */
-    private fun lockedComment(
+    private fun commentToChange(
         id: Long,
         user: SignedInUser,
     ): Comment {
@@ -191,7 +191,7 @@ class CommentService(
                     Commenter(it.displayName, it.avatarUrl, adminAllowlist.isAdmin(it.provider, it.providerUserId))
                 },
             createdAt = checkNotNull(comment.createdAt),
-            editedAt = comment.editedAt,
+            editedAt = comment.editedAt.takeIf { comment.deletedAt == null },
             // Only a reply to a reply says whom it answers, and not once that comment is deleted.
             replyingTo = answered?.takeIf { it.threadId != null && it.deletedAt == null }?.user?.displayName,
             mine = viewer != null && user?.id == viewer.userId,

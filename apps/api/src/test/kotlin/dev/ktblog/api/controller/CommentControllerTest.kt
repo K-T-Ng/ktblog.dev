@@ -342,12 +342,14 @@ class CommentControllerTest(
         val first = posted(bob, "first", replyToId = thread)
         val second = posted(bob, "second", replyToId = first)
 
+        edit(ada, thread, "edited thread")
         remove(ada, thread)
 
         val response = list()
         assertThat(response.read<List<Int>>("$.threads[*].comment.id")).containsExactly(thread)
         assertThat(response.read<String?>("$.threads[0].comment.body")).isNull()
         assertThat(response.read<Any?>("$.threads[0].comment.commenter")).isNull()
+        assertThat(response.read<String?>("$.threads[0].comment.editedAt")).isNull()
 
         remove(bob, first)
         assertThat(list().read<List<Int>>("$.threads[0].replies[*].id")).containsExactly(second)
