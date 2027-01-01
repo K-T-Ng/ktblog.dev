@@ -49,7 +49,8 @@ class EngagementService(
         slug: String,
         user: SignedInUser,
     ) {
-        postLikeRepository.deleteIfPresent(likeOf(slug, user))
+        val id = likeOf(slug, user)
+        postLikeRepository.deleteIfPresent(id.itemId, id.userId)
     }
 
     /** The like [user] may have on the post, for a write by a user who still exists. */

@@ -24,8 +24,9 @@ interface PostLikeRepository : Repository<PostLike, PostLikeId> {
     )
 
     @Modifying
-    @Query("DELETE FROM PostLike l WHERE l.id = :id")
+    @Query("DELETE FROM post_likes WHERE item_id = :itemId AND user_id = :userId", nativeQuery = true)
     fun deleteIfPresent(
-        @Param("id") id: PostLikeId,
+        @Param("itemId") itemId: Long,
+        @Param("userId") userId: Long,
     )
 }
