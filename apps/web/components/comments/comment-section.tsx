@@ -34,12 +34,12 @@ export async function CommentThreads({
   searchParams: SearchParams;
 }) {
   const { through } = await searchParams;
-  const window = await fetchCommentThreads(
+  const threadWindow = await fetchCommentThreads(
     slug,
     typeof through === "string" ? parseItemId(through) : null,
   );
 
-  if (!window) {
+  if (!threadWindow) {
     return (
       <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
         <p>Comments could not be loaded.</p>
@@ -47,7 +47,7 @@ export async function CommentThreads({
       </div>
     );
   }
-  if (window.threads.length === 0) {
+  if (threadWindow.threads.length === 0) {
     return <EmptyState>No comments yet. Be the first.</EmptyState>;
   }
 
@@ -62,7 +62,7 @@ export async function CommentThreads({
     </li>
   );
   const threads = await Promise.all(
-    window.threads.map(async ({ comment, replies }) => (
+    threadWindow.threads.map(async ({ comment, replies }) => (
       <li key={comment.id} className="py-2">
         <ul>
           {await item(comment)}
@@ -81,10 +81,10 @@ export async function CommentThreads({
   return (
     <>
       <ul className="divide-y">{threads}</ul>
-      {window.nextThrough != null ? (
+      {threadWindow.nextThrough != null ? (
         <div className="mt-4 text-center">
           <Link
-            href={`/posts/${slug}?through=${window.nextThrough}`}
+            href={`/posts/${slug}?through=${threadWindow.nextThrough}`}
             scroll={false}
             prefetch={false}
             className={buttonVariants({ variant: "outline" })}

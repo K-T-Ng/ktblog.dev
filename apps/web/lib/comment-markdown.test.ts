@@ -104,4 +104,71 @@ describe("renderComment", () => {
   it("keeps a single line break", async () => {
     expect(await renderComment("one\ntwo")).toBe("<p>one<br>\ntwo</p>");
   });
+
+  it.each([
+    ["[Note]: fixed", "<p>[Note]: fixed</p>"],
+    [
+      "I tried it.\n\n[Update]: works",
+      "<p>I tried it.</p>\n<p>[Update]: works</p>",
+    ],
+    [
+      "[Spec]: https://a.example",
+      `<p>[Spec]: <a href="https://a.example" ${REL}>https://a.example</a></p>`,
+    ],
+    [
+      "[a][r]\n\n[r]: https://a.example\n[r]: second",
+      `<p><a href="https://a.example" ${REL}>a</a></p>\n<p>[r]: second</p>`,
+    ],
+  ])("keeps the text of a definition nothing uses: %j", async (typed, html) => {
+    expect(await renderComment(typed)).toBe(html);
+  });
+
+  // Each of these kept Shiki busy for seconds, during which no request is served.
+  it.each([
+    ["markdown", "a<".repeat(985)],
+    ["vue", "a<".repeat(981)],
+    ["csharp", `${"<a ".repeat(33)}\n`.repeat(19)],
+    ["cpp", `${"+[".repeat(50)}\n`.repeat(19)],
+  ])("does not highlight %s", async (language, code) => {
+    const html = await renderComment(`\`\`\`${language}\n${code}\n\`\`\``);
+
+    expect(html).toContain("<pre");
+    expect(html).not.toContain("--shiki-token");
+  });
+
+  it("renders a comment once, however often it is read", async () => {
+    const slow = `\`\`\`ruby\n${`${"<!--".repeat(25)}\n`.repeat(19)}\`\`\``;
+    const first = await renderComment(slow);
+
+    const start = performance.now();
+    await expect(renderComment(slow)).resolves.toBe(first);
+    expect(performance.now() - start).toBeLessThan(20);
+  });
+
+  it("does not highlight a very long line", async () => {
+    const line = `val a = "${"x".repeat(600)}"`;
+
+    const html = await renderComment(`\`\`\`kotlin\n${line}\n\`\`\``);
+
+    expect(html).toContain("x".repeat(600));
+    expect(html).not.toContain("--shiki-token-keyword");
+  });
+
+  it.each(["ts", "js", "sh", "kt", "py", "yml", "dockerfile"])(
+    "highlights code marked as %s",
+    async (language) => {
+      const html = await renderComment(`\`\`\`${language}\n"a" # 1\n\`\`\``);
+
+      expect(html).toContain("--shiki-");
+      expect(html).toContain("<span");
+    },
+  );
+
+  it.each([
+    ["deep quotes", ">".repeat(2000)],
+    ["deep quotes around a word", `${">".repeat(1700)}a`],
+    ["deep lists", `${"- ".repeat(999)}a`],
+  ])("shows %s as typed", async (_, typed) => {
+    expect(await renderComment(typed)).toBe(`<p>${typed}</p>`);
+  });
 });
