@@ -132,7 +132,7 @@ describe("LikeButton", () => {
       name: "Sign in to like this post, 1 like",
     });
     expect(link.getAttribute("href")).toBe("/login?next=%2Fposts%2Foutbox");
-    expect(link.textContent).toBe("1");
+    expect(link.textContent).toBe("Like · 1");
     expect(screen.queryByRole("button")).toBeNull();
   });
 });

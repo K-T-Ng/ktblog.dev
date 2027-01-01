@@ -12,6 +12,7 @@ export async function PostLike({ slug }: { slug: string }) {
         slug={slug}
         liked={engagement.liked}
         likeCount={engagement.likeCount}
+        // The contract has no other value for a signed-out reader yet.
         signedIn={engagement.commenting !== "sign_in_required"}
       />
       <span className="text-muted-foreground text-sm">Was this useful?</span>

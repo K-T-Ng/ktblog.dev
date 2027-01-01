@@ -43,7 +43,7 @@ export function LikeButton({
         className={buttonVariants({ variant: "outline", size: "lg" })}
       >
         <Heart aria-hidden="true" />
-        {shown.likeCount}
+        Like · {shown.likeCount}
       </Link>
     );
   }
