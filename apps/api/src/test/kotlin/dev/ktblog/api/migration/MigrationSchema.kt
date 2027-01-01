@@ -15,7 +15,7 @@ class MigrationSchema(
 ) {
     private val dataSource =
         SingleConnectionDataSource(
-            System.getenv("TEST_DATABASE_URL"),
+            System.getProperty("TEST_DATABASE_URL"),
             System.getenv("TEST_DATABASE_USERNAME"),
             System.getenv("TEST_DATABASE_PASSWORD"),
             true,

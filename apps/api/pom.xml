@@ -25,10 +25,8 @@
         <springdoc-maven-plugin.version>1.6</springdoc-maven-plugin.version>
         <ktlint-maven-plugin.version>3.7.1</ktlint-maven-plugin.version>
         <detekt-maven-plugin.version>1.23.8</detekt-maven-plugin.version>
+        <build-helper-maven-plugin.version>3.6.1</build-helper-maven-plugin.version>
         <openapi.output.dir>${project.basedir}/../../api</openapi.output.dir>
-        <!-- Override both with -D to run two builds on one machine. -->
-        <openapi.server.port>18080</openapi.server.port>
-        <openapi.jmx.port>9001</openapi.jmx.port>
     </properties>
 
     <dependencies>
@@ -126,6 +124,11 @@
             <artifactId>micrometer-observation-test</artifactId>
             <scope>test</scope>
         </dependency>
+        <dependency>
+            <groupId>org.junit.platform</groupId>
+            <artifactId>junit-platform-launcher</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>
@@ -159,6 +162,28 @@
                         <version>${kotlin.version}</version>
                     </dependency>
                 </dependencies>
+            </plugin>
+
+            <!-- Free ports for the app that the contract is generated from, so that two builds can run at once. -->
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>build-helper-maven-plugin</artifactId>
+                <version>${build-helper-maven-plugin.version}</version>
+                <executions>
+                    <execution>
+                        <id>reserve-openapi-ports</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>reserve-network-port</goal>
+                        </goals>
+                        <configuration>
+                            <portNames>
+                                <portName>openapi.server.port</portName>
+                                <portName>openapi.jmx.port</portName>
+                            </portNames>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
 
             <plugin>
