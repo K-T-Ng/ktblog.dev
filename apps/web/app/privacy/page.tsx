@@ -22,6 +22,7 @@ export default function PrivacyPage() {
       <p className="text-muted-foreground mt-2 text-sm">
         Last changed <DateLabel isoDate={LAST_CHANGED} />
       </p>
+      {/* data-approved: the test compares these blocks with the approved text. */}
       <div data-approved className="prose dark:prose-invert mt-6 max-w-[70ch]">
         <p>{INTRO}</p>
         <h2>If you only read</h2>
@@ -41,9 +42,8 @@ export default function PrivacyPage() {
         </p>
         <h2>Cookies</h2>
         <p>
-          <span className="font-mono">SESSION</span> keeps you signed in.{" "}
-          <span className="font-mono">XSRF-TOKEN</span> protects what you send.
-          Nothing else.
+          <code>SESSION</code> keeps you signed in. <code>XSRF-TOKEN</code>{" "}
+          protects what you send. Nothing else.
         </p>
         <h2>Who else is involved</h2>
         <p>

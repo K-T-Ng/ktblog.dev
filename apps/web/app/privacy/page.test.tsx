@@ -42,6 +42,15 @@ describe("PrivacyPage", () => {
     expect(page.querySelector("time")?.dateTime).toBe("2027-01-01");
   });
 
+  it("marks the cookie names as code", () => {
+    const names = [...render().querySelectorAll("code")];
+
+    expect(names.map((name) => name.textContent)).toEqual([
+      "SESSION",
+      "XSRF-TOKEN",
+    ]);
+  });
+
   it("makes the contact address clickable", () => {
     expect(
       render().querySelector('a[href="mailto:ktng@gmail.com"]'),
