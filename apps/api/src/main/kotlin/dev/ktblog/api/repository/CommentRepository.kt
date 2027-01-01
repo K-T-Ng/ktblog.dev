@@ -25,6 +25,11 @@ interface CommentRepository : JpaRepository<Comment, Long> {
         @Param("lastThreadId") lastThreadId: Long,
     ): List<Comment>
 
+    fun findByIdAndItemId(
+        id: Long,
+        itemId: Long,
+    ): Comment?
+
     fun findByIdAndItemIdAndDeletedAtIsNull(
         id: Long,
         itemId: Long,

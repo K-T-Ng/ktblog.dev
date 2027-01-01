@@ -41,7 +41,8 @@ class CommentService(
         val itemId = postRepository.visibleItemId(slug)
         val threadIds = commentRepository.findThreadIds(itemId)
         if (threadIds.isEmpty()) return CommentThreadWindow(emptyList(), null)
-        val target = through?.let { commentRepository.findByIdAndItemIdAndDeletedAtIsNull(it, itemId) }
+        // A deleted comment still marks its place: nextThrough may name one, and so may an old link.
+        val target = through?.let { commentRepository.findByIdAndItemId(it, itemId) }
         val targetPosition = target?.let { threadIds.indexOf(it.threadId ?: it.id) + 1 } ?: 0
         val shown = maxOf(THREADS_PER_STEP, targetPosition).coerceAtMost(threadIds.size)
         val comments = commentRepository.findThreadsUpTo(itemId, threadIds[shown - 1])

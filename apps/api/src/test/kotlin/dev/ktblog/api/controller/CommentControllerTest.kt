@@ -130,23 +130,60 @@ class CommentControllerTest(
     }
 
     @Test
+    fun `through reaches a deleted comment too, also the one that nextThrough names`() {
+        val ids = insertThreads(newUser("Ada"), 45)
+        val reply = posted(newUser("Bob"), "reply", replyToId = ids[24])
+        delete(ids[39])
+        delete(reply)
+
+        assertShown(list(through = ids[39]), ids.take(40), nextThrough = ids[44])
+        assertShown(list(through = reply), ids.take(25), nextThrough = ids[44])
+    }
+
+    @Test
+    fun `through naming a comment of another post is ignored`() {
+        val ada = newUser("Ada")
+        val ids = insertThreads(ada, 25)
+        insertPost("other")
+        val elsewhere: Int = comment(newUser("Bob"), slug = "other").read("$.id")
+
+        assertShown(list(through = elsewhere), ids.take(20), nextThrough = ids[24])
+    }
+
+    @Test
+    fun `a deleted comment cannot be answered, and replies to it no longer name its commenter`() {
+        val ada = newUser("Ada")
+        val thread = posted(ada, "thread")
+        val reply = posted(newUser("Bob"), "reply", replyToId = thread)
+        posted(ada, "reply to reply", replyToId = reply)
+        delete(reply)
+
+        assertProblem(comment(ada, replyToId = reply), HttpStatus.NOT_FOUND, "comment_not_found")
+        assertThat(list().read<String?>("$.threads[0].replies[1].replyingTo")).isNull()
+    }
+
+    @Test
     fun `the number of queries does not grow with the comments`() {
         val statistics = entityManagerFactory.unwrap(SessionFactory::class.java).statistics
         statistics.isStatisticsEnabled = true
+        try {
+            fun queriesToList(): Long {
+                statistics.clear()
+                assertThat(list()).hasStatusOk()
+                return statistics.prepareStatementCount
+            }
+            val thread = insertThreads(newUser("Ada"), 1).single()
+            posted(newUser("Bob"), "reply", replyToId = thread)
+            val few = queriesToList()
 
-        fun queriesToList(): Long {
-            statistics.clear()
-            assertThat(list()).hasStatusOk()
-            return statistics.prepareStatementCount
+            repeat(
+                5,
+            ) { posted(newUser("Reader$it"), "reply", replyToId = insertThreads(newUser("Writer$it"), 1).single()) }
+
+            assertThat(queriesToList()).isEqualTo(few)
+        } finally {
+            statistics.isStatisticsEnabled = false
         }
-        val thread = insertThreads(newUser("Ada"), 1).single()
-        posted(newUser("Bob"), "reply", replyToId = thread)
-        val few = queriesToList()
-
-        repeat(5) { posted(newUser("Reader$it"), "reply", replyToId = insertThreads(newUser("Writer$it"), 1).single()) }
-
-        assertThat(queriesToList()).isEqualTo(few)
-        statistics.isStatisticsEnabled = false
     }
 
     @Test
@@ -203,21 +240,23 @@ class CommentControllerTest(
 
         // Holding the user's row makes both posts wait at the same point before either counts.
         val posts =
-            TransactionTemplate(transactionManager).execute {
-                jdbc
-                    .sql("SELECT id FROM users WHERE id = :id FOR UPDATE")
-                    .param("id", ada.userId)
-                    .query()
-                    .listOfRows()
-                val posts = List(2) { CompletableFuture.supplyAsync { comment(ada).response.status } }
-                awaitBlocked(2) {
-                    jdbc.countOnNewConnection(
-                        "SELECT count(*) FROM pg_stat_activity " +
-                            "WHERE datname = current_database() AND wait_event_type = 'Lock'",
-                    )
-                }
-                posts
-            }!!
+            checkNotNull(
+                TransactionTemplate(transactionManager).execute {
+                    jdbc
+                        .sql("SELECT id FROM users WHERE id = :id FOR UPDATE")
+                        .param("id", ada.userId)
+                        .query()
+                        .listOfRows()
+                    val posts = List(2) { CompletableFuture.supplyAsync { comment(ada).response.status } }
+                    awaitBlocked(2) {
+                        jdbc.countOnNewConnection(
+                            "SELECT count(*) FROM pg_stat_activity " +
+                                "WHERE datname = current_database() AND wait_event_type = 'Lock'",
+                        )
+                    }
+                    posts
+                },
+            )
 
         assertThat(posts.map { it.join() }).containsExactlyInAnyOrder(201, 429)
     }
@@ -304,6 +343,10 @@ class CommentControllerTest(
                 .single()
         }
 
+    private fun delete(id: Int) {
+        jdbc.sql("UPDATE comments SET body = NULL, deleted_at = now() WHERE id = :id").param("id", id).update()
+    }
+
     private fun assertShown(
         response: MvcTestResult,
         threads: List<Int>,
@@ -357,19 +400,15 @@ class CommentControllerTest(
 
     private val Authentication.userId get() = (principal as SignedInUser).userId
 
-    private fun insertPost(
-        slug: String,
-        visible: Boolean = true,
-    ) {
+    private fun insertPost(slug: String) {
         jdbc
             .sql(
                 """
                 WITH item AS (INSERT INTO content_items (kind) VALUES ('post') RETURNING id)
                 INSERT INTO posts (item_id, title, slug, summary, body, published_at, visible)
-                SELECT id, 'Title', :slug, 'Summary', 'Body', now(), :visible FROM item
+                SELECT id, 'Title', :slug, 'Summary', 'Body', now(), TRUE FROM item
                 """,
             ).param("slug", slug)
-            .param("visible", visible)
             .update()
     }
 }
