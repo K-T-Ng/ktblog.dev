@@ -20,7 +20,14 @@ class OutboxConsumer(
     handlers: List<OutboxHandler>,
 ) {
     private val log = LoggerFactory.getLogger(OutboxConsumer::class.java)
-    private val handlers = handlers.flatMap { handler -> handler.types.map { it to handler } }.toMap()
+    private val handlers =
+        buildMap {
+            handlers.forEach { handler ->
+                handler.types.forEach { type ->
+                    check(put(type, handler) == null) { "Two outbox handlers for $type" }
+                }
+            }
+        }
 
     /** Delivers what is due now. The claim is committed before the first handler is called. */
     @Scheduled(cron = "\${ktblog.outbox.delivery-cron}")
@@ -41,12 +48,9 @@ class OutboxConsumer(
     private fun attempt(event: OutboxEvent): Delivery {
         val handler = handlers[event.type] ?: return Delivery.Failed("no handler")
         return runCatching { handler.deliver(event.type, jsonMapper.readTree(event.payload)) }
-            .getOrElse {
-                // An Error is no answer of the receiver: leave the claim to run out.
-                if (it !is Exception) throw it
-                // Only the class: the message may hold a URL that is a credential.
-                Delivery.Failed(it.javaClass.name)
-            }
+            // Also an Error: it must count towards giving up and must not hold back the events after this one.
+            // Only the class, because the message may hold a URL that is a credential.
+            .getOrElse { Delivery.Failed(it.javaClass.name) }
     }
 
     /** Stores what became of [event] and returns the outcome to report. */
@@ -56,14 +60,9 @@ class OutboxConsumer(
     ): String {
         val id = checkNotNull(event.id)
         return when (delivery) {
-            Delivery.Delivered -> {
+            Delivery.Delivered, Delivery.Skipped -> {
                 outboxEventRepository.deleteById(id)
-                "delivered"
-            }
-
-            Delivery.Skipped -> {
-                outboxEventRepository.deleteById(id)
-                "skipped"
+                if (delivery == Delivery.Skipped) "skipped" else "delivered"
             }
 
             is Delivery.Failed -> {

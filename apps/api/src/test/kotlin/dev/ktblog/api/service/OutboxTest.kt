@@ -1,7 +1,9 @@
 package dev.ktblog.api.service
 
+import dev.ktblog.api.repository.OutboxEventRepository
 import dev.ktblog.api.testsupport.InMemoryTelemetry
 import dev.ktblog.api.testsupport.attribute
+import io.micrometer.observation.ObservationRegistry
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.assertj.core.api.Assertions.within
@@ -21,8 +23,11 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.transaction.support.TransactionTemplate
 import tools.jackson.databind.JsonNode
+import tools.jackson.databind.json.JsonMapper
 import java.io.IOException
 import java.time.Duration
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
 
 @SpringBootTest
 @Import(InMemoryTelemetry::class, OutboxTest.Fixtures::class)
@@ -33,6 +38,7 @@ class OutboxTest(
     @Autowired private val handler: FakeHandler,
     @Autowired private val transactions: TransactionTemplate,
     @Autowired private val jdbc: JdbcTemplate,
+    @Autowired private val repository: OutboxEventRepository,
 ) {
     @TestConfiguration(proxyBeanMethods = false)
     class Fixtures {
@@ -120,6 +126,31 @@ class OutboxTest(
         assertThat(received()).containsExactlyElementsOf(1L..12L)
     }
 
+    @Test
+    fun `still at most 10 are taken when the statistics are from a nearly empty outbox`() {
+        append(1)
+        // The planner then expects one row, and may run a subquery once for each row it updates.
+        jdbc.execute("vacuum analyze outbox_events")
+        (2L..41L).forEach(::append)
+
+        consumer.deliverDue()
+
+        assertThat(received()).containsExactlyElementsOf(1L..10L)
+    }
+
+    @Test
+    fun `an event another consumer is claiming is passed over`() {
+        append(41)
+        append(42)
+
+        transactions.executeWithoutResult {
+            jdbc.queryForList("select id from outbox_events order by id limit 1 for update")
+            CompletableFuture.runAsync { consumer.deliverDue() }.get(10, TimeUnit.SECONDS)
+        }
+
+        assertThat(received()).containsExactly(42L)
+    }
+
     @ParameterizedTest
     @CsvSource("0, 1", "1, 2", "2, 4", "5, 32", "6, 60", "40, 60")
     fun `a failed attempt is repeated after 1, 2, 4 and at most 60 minutes`(
@@ -166,6 +197,36 @@ class OutboxTest(
         assertThat(received()).containsExactly(41L, 42L)
         assertThat(events()).isEqualTo(1)
         assertThat(attempts()).isEqualTo(1)
+    }
+
+    @Test
+    fun `an Error is a failed attempt like any other, and its message is never logged`(output: CapturedOutput) {
+        append(41)
+        append(42)
+        handler.answer = {
+            if (handler.received.size == 1) TODO(SECRET)
+            Delivery.Delivered
+        }
+
+        consumer.deliverDue()
+
+        assertThat(received()).containsExactly(41L, 42L)
+        assertThat(attempts()).isEqualTo(1)
+        assertThat(output).contains("NotImplementedError").doesNotContain(SECRET)
+    }
+
+    @Test
+    fun `two handlers for one type are refused`() {
+        assertThatThrownBy {
+            OutboxConsumer(
+                repository,
+                transactions,
+                JsonMapper(),
+                ObservationRegistry.NOOP,
+                listOf(FakeHandler(), FakeHandler()),
+            )
+        }.isInstanceOf(IllegalStateException::class.java)
+            .hasMessageContaining(TYPE)
     }
 
     @Test
@@ -232,17 +293,29 @@ class OutboxTest(
     @Test
     fun `an event whose delivery never reported back is delivered again after a minute`() {
         append(41)
-        // An Error stands for a process that dies between the call and the result.
-        handler.answer = { throw AssertionError("crash") }
-        assertThatThrownBy { consumer.deliverDue() }.isInstanceOf(AssertionError::class.java)
-        handler.answer = { Delivery.Delivered }
+        // A process that dies after the claim leaves nothing but the claim.
+        transactions.executeWithoutResult { repository.claimDue() }
 
+        consumer.deliverDue()
+        assertThat(handler.received).isEmpty()
         assertThat(secondsUntilDue()).isCloseTo(60.0, within(5.0))
+
         makeDue()
         consumer.deliverDue()
 
-        assertThat(received()).containsExactly(41L, 41L)
+        assertThat(received()).containsExactly(41L)
         assertThat(events()).isZero()
+    }
+
+    @Test
+    fun `a wait the receiver asks for may go past 24 hours`() {
+        append(41)
+        age("23 hours 50 minutes")
+        handler.answer = { Delivery.Failed("status 429", Duration.ofHours(1)) }
+
+        consumer.deliverDue()
+
+        assertThat(secondsUntilDue()).isCloseTo(3600.0, within(5.0))
     }
 
     @ParameterizedTest

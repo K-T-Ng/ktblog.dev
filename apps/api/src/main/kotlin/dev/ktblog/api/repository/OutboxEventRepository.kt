@@ -10,16 +10,17 @@ interface OutboxEventRepository : JpaRepository<OutboxEvent, Long> {
     /**
      * Takes up to 10 due events, longest due first, and makes them due again in one minute, which is when another
      * attempt follows if this one never reports back. Events another consumer is claiming are passed over.
+     * The ids are collected into an array first: a subquery after `IN` can be run once per row, past its limit.
      */
     @Query(
         """
         UPDATE outbox_events SET next_attempt_at = now() + INTERVAL '1 minute'
-        WHERE id IN (
+        WHERE id = ANY(ARRAY(
             SELECT id FROM outbox_events
             WHERE failed_at IS NULL AND next_attempt_at <= now()
             ORDER BY next_attempt_at, id LIMIT 10
             FOR UPDATE SKIP LOCKED
-        )
+        ))
         RETURNING *
         """,
         nativeQuery = true,
