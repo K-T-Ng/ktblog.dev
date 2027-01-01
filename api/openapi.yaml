@@ -263,6 +263,65 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemResponse"
+  /api/posts/{slug}/comments:
+    get:
+      tags:
+      - comment-controller
+      operationId: listPostComments
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: through
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommentThreadWindow"
+        default:
+          description: Problem Details
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+    post:
+      tags:
+      - comment-controller
+      operationId: createPostComment
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCommentRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreatedCommentResponse"
+        default:
+          description: Problem Details
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
   /api/auth/logout:
     post:
       tags:
@@ -931,6 +990,29 @@ components:
       - introduction
       - revision
       - stack
+    CreateCommentRequest:
+      type: object
+      properties:
+        body:
+          type: string
+          maxLength: 2000
+          minLength: 1
+          pattern: "[^\\x00]*"
+        replyToId:
+          type:
+          - integer
+          - "null"
+          format: int64
+      required:
+      - body
+    CreatedCommentResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+      required:
+      - id
     CreatedProjectResponse:
       type: object
       properties:
@@ -1104,11 +1186,93 @@ components:
         likeCount:
           type: integer
           format: int64
+        commentCount:
+          type: integer
+          format: int64
         liked:
           type: boolean
+        commenting:
+          type: string
+          enum:
+          - allowed
+          - sign_in_required
       required:
+      - commentCount
+      - commenting
       - likeCount
       - liked
+    CommentResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        body:
+          type:
+          - string
+          - "null"
+        commenter:
+          oneOf:
+          - $ref: "#/components/schemas/Commenter"
+          - type: "null"
+        createdAt:
+          type: string
+          format: date-time
+        editedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        replyingTo:
+          type:
+          - string
+          - "null"
+        mine:
+          type: boolean
+      required:
+      - createdAt
+      - id
+      - mine
+    CommentThread:
+      type: object
+      properties:
+        comment:
+          $ref: "#/components/schemas/CommentResponse"
+        replies:
+          type: array
+          items:
+            $ref: "#/components/schemas/CommentResponse"
+      required:
+      - comment
+      - replies
+    CommentThreadWindow:
+      type: object
+      properties:
+        threads:
+          type: array
+          items:
+            $ref: "#/components/schemas/CommentThread"
+        nextThrough:
+          type:
+          - integer
+          - "null"
+          format: int64
+      required:
+      - threads
+    Commenter:
+      type: object
+      properties:
+        displayName:
+          type: string
+        avatarUrl:
+          type:
+          - string
+          - "null"
+        admin:
+          type: boolean
+      required:
+      - admin
+      - displayName
     HealthResponse:
       type: object
       properties:
@@ -1423,12 +1587,14 @@ components:
           - "null"
           enum:
           - action_not_allowed
+          - comment_not_found
           - edit_lock_held
           - edit_lock_lost
           - item_not_found
           - post_not_found
           - provider_not_found
           - publish_invalid
+          - rate_limited
           - revision_conflict
           - slug_taken
           - user_not_found
@@ -1438,6 +1604,11 @@ components:
           - "null"
           items:
             $ref: "#/components/schemas/FieldError"
+        retryAfterSeconds:
+          type:
+          - integer
+          - "null"
+          format: int64
       required:
       - detail
       - status

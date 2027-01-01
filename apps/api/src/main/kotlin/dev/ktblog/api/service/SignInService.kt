@@ -7,14 +7,13 @@ import dev.ktblog.api.repository.UserRepository
 import io.micrometer.observation.Observation
 import io.micrometer.observation.ObservationRegistry
 import org.slf4j.LoggerFactory
-import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
 @Service
 class SignInService(
     private val userRepository: UserRepository,
-    @Value("\${ktblog.auth.admin-github-user-ids}") private val adminGithubUserIds: Set<String>,
+    private val adminAllowlist: AdminAllowlist,
     private val observationRegistry: ObservationRegistry,
 ) {
     private val log = LoggerFactory.getLogger(SignInService::class.java)
@@ -61,7 +60,7 @@ class SignInService(
                 profile.displayName,
                 profile.avatarUrl,
             )
-        val admin = provider == Provider.GITHUB && profile.providerUserId in adminGithubUserIds
+        val admin = adminAllowlist.isAdmin(provider, profile.providerUserId)
         observation.lowCardinalityKeyValue("outcome", "success")
         observation.highCardinalityKeyValue("user.id", userId.toString())
         log.atInfo().addKeyValue("user.id", userId).log("User signed in")

@@ -39,7 +39,9 @@ class EngagementControllerTest(
         val response = mvc.get().uri("/api/posts/visible/engagement")
 
         assertThat(response).hasStatusOk()
-        assertThat(response).bodyJson().isStrictlyEqualTo("""{"likeCount": 0, "liked": false}""")
+        assertThat(response).bodyJson().isStrictlyEqualTo(
+            """{"likeCount": 0, "commentCount": 0, "liked": false, "commenting": "sign_in_required"}""",
+        )
     }
 
     @Test
@@ -75,6 +77,29 @@ class EngagementControllerTest(
 
         assertEngagement(viewer = reader, likeCount = 1, liked = false)
         assertEngagement(viewer = other, likeCount = 1, liked = true)
+    }
+
+    @Test
+    fun `the engagement counts the comments and replies that are not deleted`() {
+        val reader = newUser("reader")
+        val thread = insertComment(reader)
+        insertComment(reader, replyTo = thread)
+        insertComment(reader, deleted = true)
+
+        assertThat(mvc.get().uri("/api/posts/visible/engagement"))
+            .bodyJson()
+            .extractingPath("$.commentCount")
+            .isEqualTo(2)
+    }
+
+    @Test
+    fun `a user may comment, and a session without a user counts as signed out`() {
+        val reader = newUser("reader")
+        val gone = newUser("gone")
+        jdbc.sql("DELETE FROM users WHERE id = :id").param("id", (gone.principal as SignedInUser).userId).update()
+
+        assertCommenting(reader, "allowed")
+        assertCommenting(gone, "sign_in_required")
     }
 
     @Test
@@ -174,8 +199,39 @@ class EngagementControllerTest(
         val response = request.exchange()
 
         assertThat(response).hasStatusOk()
-        assertThat(response).bodyJson().isStrictlyEqualTo("""{"likeCount": $likeCount, "liked": $liked}""")
+        assertThat(response).bodyJson().extractingPath("$.likeCount").isEqualTo(likeCount)
+        assertThat(response).bodyJson().extractingPath("$.liked").isEqualTo(liked)
     }
+
+    private fun assertCommenting(
+        viewer: Authentication,
+        commenting: String,
+    ) {
+        assertThat(mvc.get().uri("/api/posts/visible/engagement").with(authentication(viewer)))
+            .bodyJson()
+            .extractingPath("$.commenting")
+            .isEqualTo(commenting)
+    }
+
+    private fun insertComment(
+        user: Authentication,
+        replyTo: Long? = null,
+        deleted: Boolean = false,
+    ): Long =
+        jdbc
+            .sql(
+                """
+                INSERT INTO comments (item_id, user_id, thread_id, reply_to_id, body, deleted_at)
+                SELECT item_id, :user, CAST(:replyTo AS bigint), CAST(:replyTo AS bigint),
+                    CASE WHEN :deleted THEN NULL ELSE 'Hello' END, CASE WHEN :deleted THEN now() END
+                FROM posts WHERE slug = 'visible'
+                RETURNING id
+                """,
+            ).param("user", (user.principal as SignedInUser).userId)
+            .param("replyTo", replyTo)
+            .param("deleted", deleted)
+            .query(Long::class.java)
+            .single()
 
     private fun newUser(name: String) =
         signedIn(

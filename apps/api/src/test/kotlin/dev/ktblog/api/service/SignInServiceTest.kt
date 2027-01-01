@@ -23,7 +23,7 @@ import kotlin.test.assertTrue
 class SignInServiceTest {
     private val userRepository = mock(UserRepository::class.java)
     private val observations = TestObservationRegistry.create()
-    private val service = SignInService(userRepository, setOf("1001", "1002"), observations)
+    private val service = SignInService(userRepository, AdminAllowlist(setOf("1001", "1002")), observations)
 
     private val logger = LoggerFactory.getLogger(SignInService::class.java) as Logger
     private val logs = ListAppender<ILoggingEvent>()

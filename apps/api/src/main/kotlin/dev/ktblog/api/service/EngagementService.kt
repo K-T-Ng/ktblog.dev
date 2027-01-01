@@ -1,10 +1,11 @@
 package dev.ktblog.api.service
 
+import dev.ktblog.api.domain.Commenting
 import dev.ktblog.api.domain.SignedInUser
 import dev.ktblog.api.dto.PostEngagementResponse
 import dev.ktblog.api.entity.PostLikeId
-import dev.ktblog.api.exception.PostNotFoundException
 import dev.ktblog.api.exception.UserNotFoundException
+import dev.ktblog.api.repository.CommentRepository
 import dev.ktblog.api.repository.PostLikeRepository
 import dev.ktblog.api.repository.PostRepository
 import dev.ktblog.api.repository.UserRepository
@@ -18,6 +19,7 @@ class EngagementService(
     private val postRepository: PostRepository,
     private val postLikeRepository: PostLikeRepository,
     private val userRepository: UserRepository,
+    private val commentRepository: CommentRepository,
     private val observationRegistry: ObservationRegistry,
 ) {
     @ObservedRead("engagement.get")
@@ -26,10 +28,14 @@ class EngagementService(
         slug: String,
         viewer: SignedInUser?,
     ): PostEngagementResponse {
-        val itemId = visibleItemId(slug)
+        val itemId = postRepository.visibleItemId(slug)
+        // A session whose user no longer exists counts as signed out.
+        val userId = viewer?.userId?.takeIf(userRepository::existsById)
         return PostEngagementResponse(
             likeCount = postLikeRepository.countByIdItemId(itemId),
-            liked = viewer != null && postLikeRepository.existsById(PostLikeId(itemId, viewer.userId)),
+            commentCount = commentRepository.countByItemIdAndDeletedAtIsNull(itemId),
+            liked = userId != null && postLikeRepository.existsById(PostLikeId(itemId, userId)),
+            commenting = if (userId != null) Commenting.ALLOWED else Commenting.SIGN_IN_REQUIRED,
         )
     }
 
@@ -60,9 +66,6 @@ class EngagementService(
     ): PostLikeId {
         observationRegistry.describeWrite(userId = user.userId)
         if (!userRepository.existsById(user.userId)) throw UserNotFoundException()
-        return PostLikeId(visibleItemId(slug), user.userId)
+        return PostLikeId(postRepository.visibleItemId(slug), user.userId)
     }
-
-    private fun visibleItemId(slug: String): Long =
-        postRepository.findBySlugAndVisibleTrue(slug)?.itemId ?: throw PostNotFoundException(slug)
 }

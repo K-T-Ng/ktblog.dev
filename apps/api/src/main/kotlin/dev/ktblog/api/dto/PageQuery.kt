@@ -10,7 +10,8 @@ private const val MAX_PAGE_SIZE = 50L
 private const val MAX_PAGE_NUMBER = 100_000L
 
 /**
- * Validated `page`/`size` query parameters; every list endpoint takes it as `@Valid @ParameterObject`.
+ * Validated `page`/`size` query parameters; every list endpoint takes it as `@Valid @ParameterObject`, except
+ * `listPostComments`, which has a `through` window instead (Reader interaction spec §4.2).
  * A missing or blank value is null here and resolves to its default in [pageNumber] / [pageSize].
  * The `@Schema` defaults only document the contract and must match the constants above.
  */
