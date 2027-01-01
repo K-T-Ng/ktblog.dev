@@ -1,6 +1,6 @@
 import rehypeShikiFromHighlighter from "@shikijs/rehype/core";
 import type { Root as HastRoot } from "hast";
-import type { Root, RootContent } from "mdast";
+import type { Link, Paragraph, Root, RootContent } from "mdast";
 import { gfmAutolinkLiteralFromMarkdown } from "mdast-util-gfm-autolink-literal";
 import { gfmAutolinkLiteral } from "micromark-extension-gfm-autolink-literal";
 import rehypeStringify from "rehype-stringify";
@@ -56,9 +56,15 @@ const commentSyntax: Plugin<[], Root> = function () {
 
 const plainText = (value: string): RootContent => ({ type: "text", value });
 
+// A `www.` address typed without `http://` is not an http address: it stays text.
+// Decided by the link's own text, as both forms get the same URL.
+function isBareWww({ children: [label] }: Link): boolean {
+  return label?.type === "text" && label.value.startsWith("www.");
+}
+
 // A definition no link uses is text the reader typed, as in `[Note]: fixed`.
 function definitionAsTyped(typed: string): RootContent {
-  const paragraph: RootContent = {
+  const paragraph: Paragraph = {
     type: "paragraph",
     children: [{ type: "text", value: typed }],
   };
@@ -66,6 +72,9 @@ function definitionAsTyped(typed: string): RootContent {
     []) {
     linkAddresses({ type: "root", children: [paragraph] });
   }
+  paragraph.children = paragraph.children.flatMap((child) =>
+    child.type === "link" && isBareWww(child) ? child.children : [child],
+  );
   return paragraph;
 }
 
@@ -104,9 +113,9 @@ const restrictSyntax: Plugin<[], Root> = () => (tree, file) => {
       parent.children[index] = plainText(asTyped(node));
       return SKIP;
     } else if (
-      // A bare `www.` address is not an http address: it stays text.
       node.type === "link" &&
-      node.url.startsWith("http://www.") &&
+      isBareWww(node) &&
+      // `[www.…](…)` is a link the reader wrote.
       source.charAt(node.position?.start.offset ?? -1) !== "["
     ) {
       parent.children.splice(index, 1, ...node.children);

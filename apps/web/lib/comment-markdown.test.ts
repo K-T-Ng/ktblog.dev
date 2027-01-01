@@ -55,7 +55,19 @@ describe("renderComment", () => {
     expect(await renderComment(markdown)).toBe("<p>text</p>");
   });
 
-  it.each(["www.a.example", "someone@a.example"])(
+  it.each([
+    ["http://www.a.example", "http://www.a.example"],
+    ["<http://www.a.example>", "http://www.a.example"],
+    ["[x]: http://www.a.example", "http://www.a.example"],
+    ["[www.a.example](http://www.a.example)", "www.a.example"],
+    ["[w](http://www.a.example)", "w"],
+  ])("links the www address in %j", async (typed, label) => {
+    expect(await renderComment(typed)).toContain(
+      `<a href="http://www.a.example" ${REL}>${label}</a>`,
+    );
+  });
+
+  it.each(["www.a.example", "someone@a.example", "[x]: www.a.example"])(
     "does not link %j, which is no http address",
     async (text) => {
       expect(await renderComment(text)).toBe(`<p>${text}</p>`);
