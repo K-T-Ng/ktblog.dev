@@ -52,6 +52,7 @@ class OpenApiProblemContractTest(
                 "edit_lock_held",
                 "edit_lock_lost",
                 "item_not_found",
+                "not_commenter",
                 "post_not_found",
                 "provider_not_found",
                 "publish_invalid",

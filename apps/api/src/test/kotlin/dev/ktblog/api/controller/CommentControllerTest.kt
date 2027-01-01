@@ -130,13 +130,14 @@ class CommentControllerTest(
     }
 
     @Test
-    fun `through reaches a deleted comment too, also the one that nextThrough names`() {
+    fun `through reaches a deleted comment's place too, also the one that nextThrough names`() {
         val ids = insertThreads(newUser("Ada"), 45)
         val reply = posted(newUser("Bob"), "reply", replyToId = ids[24])
         delete(ids[39])
         delete(reply)
 
-        assertShown(list(through = ids[39]), ids.take(40), nextThrough = ids[44])
+        // The deleted thread has no replies, so it is gone and the one after it makes up the 40.
+        assertShown(list(through = ids[39]), ids.take(39) + ids[40], nextThrough = ids[44])
         assertShown(list(through = reply), ids.take(25), nextThrough = ids[44])
     }
 
@@ -159,7 +160,7 @@ class CommentControllerTest(
         delete(reply)
 
         assertProblem(comment(ada, replyToId = reply), HttpStatus.NOT_FOUND, "comment_not_found")
-        assertThat(list().read<String?>("$.threads[0].replies[1].replyingTo")).isNull()
+        assertThat(list().read<String?>("$.threads[0].replies[0].replyingTo")).isNull()
     }
 
     @Test
@@ -220,7 +221,9 @@ class CommentControllerTest(
     fun `deleted comments count for the rate limit`() {
         val ada = newUser("Ada")
         insertThreads(ada, 5)
-        jdbc.sql("UPDATE comments SET body = NULL, deleted_at = now()").update()
+        list().read<List<Int>>("$.threads[*].comment.id").forEach {
+            assertThat(remove(ada, it)).hasStatus(HttpStatus.NO_CONTENT)
+        }
 
         assertProblem(comment(ada), HttpStatus.TOO_MANY_REQUESTS, "rate_limited")
     }
@@ -313,6 +316,171 @@ class CommentControllerTest(
         assertThat(spans.toString()).doesNotContain("secret words")
     }
 
+    @Test
+    fun `a commenter deletes their comment, and its text is gone from the database`() {
+        val ada = newUser("Ada")
+        val id = posted(ada, "regret")
+
+        assertThat(remove(ada, id)).hasStatus(HttpStatus.NO_CONTENT)
+
+        assertThat(
+            jdbc
+                .sql("SELECT count(*) FROM comments WHERE id = :id AND body IS NULL AND deleted_at IS NOT NULL")
+                .param("id", id)
+                .query(Int::class.java)
+                .single(),
+        ).isOne()
+        assertThat(list().read<List<Any>>("$.threads")).isEmpty()
+        assertProblem(remove(ada, id), HttpStatus.NOT_FOUND, "comment_not_found")
+    }
+
+    @Test
+    fun `a deleted comment keeps its place only while replies are left`() {
+        val ada = newUser("Ada")
+        val bob = newUser("Bob")
+        val thread = posted(ada, "thread")
+        val first = posted(bob, "first", replyToId = thread)
+        val second = posted(bob, "second", replyToId = first)
+
+        remove(ada, thread)
+
+        val response = list()
+        assertThat(response.read<List<Int>>("$.threads[*].comment.id")).containsExactly(thread)
+        assertThat(response.read<String?>("$.threads[0].comment.body")).isNull()
+        assertThat(response.read<Any?>("$.threads[0].comment.commenter")).isNull()
+
+        remove(bob, first)
+        assertThat(list().read<List<Int>>("$.threads[0].replies[*].id")).containsExactly(second)
+
+        remove(bob, second)
+        assertThat(list().read<List<Any>>("$.threads")).isEmpty()
+    }
+
+    @Test
+    fun `the admin deletes any comment, and nobody else deletes another's`() {
+        val ada = newUser("Ada")
+        val id = posted(ada, "mine")
+
+        assertProblem(remove(newUser("Bob"), id), HttpStatus.FORBIDDEN, "not_commenter")
+        assertThat(remove(null, id)).hasStatus(HttpStatus.UNAUTHORIZED)
+        assertThat(remove(newUser("Owner", admin = true), id)).hasStatus(HttpStatus.NO_CONTENT)
+    }
+
+    @Test
+    fun `a commenter edits their comment, which is then marked as edited`() {
+        val ada = newUser("Ada")
+        val id = posted(ada, "tpyo")
+
+        assertThat(edit(ada, id, "  typo\n")).hasStatus(HttpStatus.NO_CONTENT)
+
+        val response = list()
+        assertThat(response.read<String>("$.threads[0].comment.body")).isEqualTo("typo")
+        assertThat(response.read<String?>("$.threads[0].comment.editedAt")).isNotNull()
+    }
+
+    @Test
+    fun `saving an unchanged text marks nothing and does not count as an edit`() {
+        val ada = newUser("Ada")
+        val id = posted(ada, "same")
+
+        assertThat(edit(ada, id, " same ")).hasStatus(HttpStatus.NO_CONTENT)
+        assertThat(list().read<String?>("$.threads[0].comment.editedAt")).isNull()
+
+        assertThat(edit(ada, id, "changed")).hasStatus(HttpStatus.NO_CONTENT)
+        assertThat(edit(ada, id, "changed")).hasStatus(HttpStatus.NO_CONTENT)
+    }
+
+    @Test
+    fun `a second edit within 30 seconds answers 429 with the time to wait`() {
+        val ada = newUser("Ada")
+        val id = posted(ada, "one")
+        edit(ada, id, "two")
+
+        val response = edit(ada, id, "three")
+
+        assertProblem(response, HttpStatus.TOO_MANY_REQUESTS, "rate_limited")
+        assertThat(response.read<Int>("$.retryAfterSeconds")).isBetween(20, 30)
+        editedAgo(id, "31 seconds")
+        assertThat(edit(ada, id, "three")).hasStatus(HttpStatus.NO_CONTENT)
+    }
+
+    @Test
+    fun `the admin edits their own comment without waiting`() {
+        val owner = newUser("Owner", admin = true, providerUserId = ADMIN_GITHUB_ID)
+        val id = posted(owner, "one")
+        edit(owner, id, "two")
+
+        assertThat(edit(owner, id, "three")).hasStatus(HttpStatus.NO_CONTENT)
+    }
+
+    @Test
+    fun `only the commenter edits a comment, not even the admin`() {
+        val id = posted(newUser("Ada"), "mine")
+
+        listOf(newUser("Bob"), newUser("Owner", admin = true)).forEach {
+            assertProblem(edit(it, id, "theirs"), HttpStatus.FORBIDDEN, "not_commenter")
+        }
+        assertThat(edit(null, id, "theirs")).hasStatus(HttpStatus.UNAUTHORIZED)
+        assertThat(list().read<String>("$.threads[0].comment.body")).isEqualTo("mine")
+    }
+
+    @Test
+    fun `an edited body must have 1 to 2000 characters after trimming`() {
+        val ada = newUser("Ada")
+        val id = posted(ada, "fine")
+
+        listOf("", " \n ", "a".repeat(2001), "a\\u0000b").forEach {
+            assertThat(edit(ada, id, it)).hasStatus(HttpStatus.BAD_REQUEST)
+        }
+
+        assertThat(edit(ada, id, "  " + "a".repeat(2000) + "  ")).hasStatus(HttpStatus.NO_CONTENT)
+    }
+
+    @Test
+    fun `a deleted or unknown comment and one on a hidden post cannot be changed`() {
+        val ada = newUser("Ada")
+        val deleted = posted(ada, "deleted")
+        val hidden = posted(ada, "hidden")
+        remove(ada, deleted)
+
+        listOf(deleted, hidden + 1000).forEach {
+            assertProblem(edit(ada, it, "new"), HttpStatus.NOT_FOUND, "comment_not_found")
+        }
+
+        jdbc.sql("UPDATE posts SET visible = FALSE WHERE slug = 'visible'").update()
+        assertProblem(edit(ada, hidden, "new"), HttpStatus.NOT_FOUND, "comment_not_found")
+        assertProblem(remove(ada, hidden), HttpStatus.NOT_FOUND, "comment_not_found")
+    }
+
+    @Test
+    fun `a user who no longer exists gets 401 when changing a comment`() {
+        val id = posted(newUser("Ada"), "kept")
+        val gone = newUser("Gone")
+        jdbc.sql("DELETE FROM users WHERE id = :id").param("id", gone.userId).update()
+
+        assertProblem(edit(gone, id, "new"), HttpStatus.UNAUTHORIZED, "user_not_found")
+        assertProblem(remove(gone, id), HttpStatus.UNAUTHORIZED, "user_not_found")
+    }
+
+    @Test
+    fun `editing and deleting are observed, without the text`() {
+        val ada = newUser("Ada")
+        val id = posted(ada, "secret words")
+        InMemoryTelemetry.spans.reset()
+
+        edit(ada, id, "more secret words")
+        remove(ada, id)
+
+        val spans = InMemoryTelemetry.spans.finishedSpanItems
+        listOf("comment.update", "comment.delete").forEach { name ->
+            val span = spans.single { it.name == name }
+            assertThat(span.attribute("outcome")).isEqualTo("committed")
+            assertThat(span.attribute("user.id")).isEqualTo(ada.userId.toString())
+            assertThat(span.attribute("comment.id")).isEqualTo(id.toString())
+        }
+        assertThat(spans.toString()).doesNotContain("secret words")
+    }
+
     private fun posted(
         user: Authentication,
         body: String,
@@ -342,6 +510,31 @@ class CommentControllerTest(
                 .query(Int::class.java)
                 .single()
         }
+
+    private fun remove(
+        user: Authentication?,
+        id: Int,
+    ): MvcTestResult = mvc.send(HttpMethod.DELETE, "/api/comments/$id", user = user)
+
+    private fun edit(
+        user: Authentication?,
+        id: Int,
+        body: String,
+    ): MvcTestResult {
+        val json = """{"body": "${body.replace("\n", "\\n")}"}"""
+        return mvc.send(HttpMethod.PUT, "/api/comments/$id", json, user = user)
+    }
+
+    private fun editedAgo(
+        id: Int,
+        age: String,
+    ) {
+        jdbc
+            .sql("UPDATE comments SET edited_at = now() - CAST(:age AS interval) WHERE id = :id")
+            .param("age", age)
+            .param("id", id)
+            .update()
+    }
 
     private fun delete(id: Int) {
         jdbc.sql("UPDATE comments SET body = NULL, deleted_at = now() WHERE id = :id").param("id", id).update()
