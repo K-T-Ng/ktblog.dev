@@ -218,6 +218,7 @@
                                 <argument>--spring.liquibase.enabled=false</argument>
                                 <argument>--spring.jpa.hibernate.ddl-auto=none</argument>
                                 <argument>--spring.session.jdbc.cleanup-cron=-</argument>
+                                <argument>--ktblog.outbox.delivery-cron=-</argument>
                             </arguments>
                         </configuration>
                     </execution>

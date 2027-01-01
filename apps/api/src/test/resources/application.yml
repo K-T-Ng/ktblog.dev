@@ -51,5 +51,8 @@ management:
         otlp:
           enabled: false
 ktblog:
+  outbox:
+    # Off, so that tests decide when events are delivered.
+    delivery-cron: "-"
   auth:
     admin-github-user-ids: "1001,1002"
