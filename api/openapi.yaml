@@ -5,6 +5,45 @@ info:
 servers:
 - url: /
 paths:
+  /api/posts/{slug}/like:
+    put:
+      tags:
+      - engagement-controller
+      operationId: createPostLike
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          description: Problem Details
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+    delete:
+      tags:
+      - engagement-controller
+      operationId: deletePostLike
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          description: Problem Details
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
   /api/admin/projects/{id}/position:
     put:
       tags:
@@ -543,6 +582,30 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemResponse"
+  /api/posts/{slug}/engagement:
+    get:
+      tags:
+      - engagement-controller
+      operationId: getPostEngagement
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PostEngagementResponse"
+        default:
+          description: Problem Details
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
   /api/health:
     get:
       tags:
@@ -1035,6 +1098,17 @@ components:
       - slug
       - summary
       - title
+    PostEngagementResponse:
+      type: object
+      properties:
+        likeCount:
+          type: integer
+          format: int64
+        liked:
+          type: boolean
+      required:
+      - likeCount
+      - liked
     HealthResponse:
       type: object
       properties:
