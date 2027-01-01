@@ -57,6 +57,8 @@ Proves that a backup is usable. Run it at go-live, every quarter and before each
 
 Replaces the production database with a backup. Run on the VPS in `/opt/ktblog`. On a rebuilt VPS, [provision it](provision-production.md) and deploy first, then follow the same steps.
 
+**Restoring brings back what was deleted after the backup was taken**, including comments, likes and accounts that readers deleted, and bans that were lifted since. Bans made since are lost.
+
 1. Restore into a **new** database, `ktblog_restored`; the live database is not touched. Copy the object name from the dashboard.
 
    ```sh

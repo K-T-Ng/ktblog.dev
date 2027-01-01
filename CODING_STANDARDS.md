@@ -29,7 +29,7 @@ Judgement rules only. Anything a tool can enforce (ktlint/detekt, ESLint/Prettie
 - No N+1 queries (fetch join or entity graph). List endpoints are paginated.
 - Merged Liquibase changesets are immutable; changes go in new changesets.
 - A database `CHECK` list that mirrors a Kotlin enum is updated by a new changeset in the same PR that adds an enum value.
-- Structured logs carry the trace id. Never log personal data or tokens. The internal user id (`users.id`) may appear in logs and traces; names, email addresses, avatar URLs, provider user ids and session ids may not.
+- Structured logs carry the trace id. Never log personal data or tokens. The internal user id (`users.id`) may appear in logs and traces; names, email addresses, avatar URLs, provider user ids and session ids may not. Comment texts, and URLs that contain a credential (such as a webhook URL), never appear in logs or traces, also not inside an exception message.
 
 ## Testing
 
