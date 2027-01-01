@@ -26,3 +26,15 @@ describe("PostMeta", () => {
     );
   });
 });
+
+describe("PostMeta additions", () => {
+  it("ends the same line with what it is given", () => {
+    const html = renderToStaticMarkup(
+      <PostMeta publishedAt="2026-12-20T08:00:00Z" readingMinutes={5}>
+        <span>more</span>
+      </PostMeta>,
+    );
+
+    expect(html).toContain("min read<span>more</span></p>");
+  });
+});

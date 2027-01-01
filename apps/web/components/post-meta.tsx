@@ -4,10 +4,12 @@ export function PostMeta({
   publishedAt,
   updatedAt,
   readingMinutes,
+  children,
 }: {
   publishedAt: string;
   updatedAt?: string | null;
   readingMinutes: number;
+  children?: React.ReactNode;
 }) {
   return (
     <p className="text-muted-foreground font-mono text-sm">
@@ -19,6 +21,7 @@ export function PostMeta({
         </>
       ) : null}{" "}
       · {readingMinutes} min read
+      {children}
     </p>
   );
 }
