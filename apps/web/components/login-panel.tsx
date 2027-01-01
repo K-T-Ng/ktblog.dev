@@ -1,4 +1,5 @@
 import { ArrowRight, CircleAlert } from "lucide-react";
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { safeReturnPath } from "@/lib/return-path";
@@ -76,8 +77,11 @@ export function LoginPanel({
         ))}
       </ul>
       <p className="text-muted-foreground mt-4 text-xs">
-        We only store your name and avatar from GitHub or Google, to show who
-        you are.
+        We store your name, avatar and user id from GitHub or Google. Your name
+        and avatar are public when you comment.{" "}
+        <Link href="/privacy" className="hover:text-foreground underline">
+          Privacy
+        </Link>
       </p>
     </section>
   );

@@ -20,6 +20,10 @@ describe("SiteFooter", () => {
     expect(html).toContain("CC BY 4.0");
   });
 
+  it("links to the privacy page", async () => {
+    expect(await render()).toMatch(/<a[^>]*href="\/privacy"[^>]*>Privacy<\/a>/);
+  });
+
   it("links to GitHub and Instagram", async () => {
     const html = await render();
 

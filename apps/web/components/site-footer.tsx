@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { GithubIcon, InstagramIcon } from "@/components/brand-icons";
 import { site } from "@/lib/site";
 
@@ -18,7 +19,10 @@ export function SiteFooter() {
         <p>
           © <CopyrightYear /> {site.owner} · Code{" "}
           <span className="font-mono">MIT</span> · Articles{" "}
-          <span className="font-mono">CC BY 4.0</span>
+          <span className="font-mono">CC BY 4.0</span> ·{" "}
+          <Link href="/privacy" className="hover:text-foreground underline">
+            Privacy
+          </Link>
         </p>
         <ul className="flex items-center gap-4">
           {SOCIAL_LINKS.map(({ label, href, Icon }) => (
