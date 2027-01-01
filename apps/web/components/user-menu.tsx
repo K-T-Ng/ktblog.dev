@@ -14,20 +14,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { initials } from "@/lib/initials";
 import { apiMutation } from "@/lib/api/mutation";
 import type { CurrentUser } from "@/lib/auth/current-user";
 
 const PROVIDER_NAMES = { github: "GitHub", google: "Google" } as const;
-
-export function initials(name: string): string {
-  const letters = name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((word) => Array.from(word)[0].toUpperCase())
-    .join("");
-  return letters || "?";
-}
 
 export function UserSummary({ user }: { user: CurrentUser }) {
   return (

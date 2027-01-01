@@ -6,7 +6,6 @@ import rehypeStringify from "rehype-stringify";
 import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import remarkRehype from "remark-rehype";
-import { createCssVariablesTheme } from "shiki";
 import { unified, type Plugin } from "unified";
 import { SKIP, visit } from "unist-util-visit";
 import {
@@ -16,6 +15,8 @@ import {
   type DiagramError,
 } from "./diagrams";
 import { COPY_LABEL } from "./copy-feedback";
+import { cssVariablesTheme } from "./shiki-theme";
+import { hasProtocol } from "./url";
 
 // Same classes as buttonVariants({ variant: "ghost", size: "xs" }) plus ml-auto; lib/ must not import components/.
 const COPY_BUTTON_CLASSES =
@@ -38,12 +39,6 @@ type ArticleData = {
   diagramErrors: DiagramError[];
 };
 
-const cssVariablesTheme = createCssVariablesTheme({
-  name: "css-variables",
-  variablePrefix: "--shiki-",
-  fontStyle: true,
-});
-
 function sectionDepth(node: Element): 2 | 3 | null {
   if (node.tagName === "h2") return 2;
   if (node.tagName === "h3") return 3;
@@ -54,12 +49,8 @@ const SAFE_PROTOCOLS = new Set(["http:", "https:", "mailto:"]);
 // Only resolves relative URLs, which then count as https.
 const RELATIVE_BASE = "https://relative.invalid/";
 
-// URL reads a scheme as browsers do, whatever its case.
 function isSafeUrl(url: string): boolean {
-  return (
-    URL.canParse(url, RELATIVE_BASE) &&
-    SAFE_PROTOCOLS.has(new URL(url, RELATIVE_BASE).protocol)
-  );
+  return hasProtocol(url, SAFE_PROTOCOLS, RELATIVE_BASE);
 }
 
 // Runs after drawDiagrams, whose drawings can hold links and images too.

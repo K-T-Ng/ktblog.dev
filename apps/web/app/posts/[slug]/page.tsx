@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ArticleBody } from "@/components/article-body";
+import { CommentSection } from "@/components/comments/comment-section";
 import { PostEngagement } from "@/components/post-engagement";
 import { PostLike } from "@/components/post-like";
 import { PostMeta } from "@/components/post-meta";
@@ -13,13 +14,16 @@ import { renderCachedArticle } from "@/lib/render-cached-article";
 export async function generateMetadata({
   params,
 }: PageProps<"/posts/[slug]">): Promise<Metadata> {
-  const post = await fetchPost((await params).slug);
+  const { slug } = await params;
+  const post = await fetchPost(slug);
   if (!post) {
     return {};
   }
   return {
     title: post.title,
     description: post.summary,
+    // `?through=` only chooses how many comments show.
+    alternates: { canonical: `/posts/${slug}` },
     openGraph: {
       type: "article",
       title: post.title,
@@ -31,9 +35,8 @@ export async function generateMetadata({
 
 async function PostArticle({
   params,
-}: {
-  params: PageProps<"/posts/[slug]">["params"];
-}) {
+  searchParams,
+}: Pick<PageProps<"/posts/[slug]">, "params" | "searchParams">) {
   const { slug } = await params;
   const post = await fetchPost(slug);
   if (!post) {
@@ -67,16 +70,20 @@ async function PostArticle({
           <Suspense>
             <PostLike slug={slug} />
           </Suspense>
+          <CommentSection slug={slug} searchParams={searchParams} />
         </div>
       </div>
     </article>
   );
 }
 
-export default function PostDetailPage({ params }: PageProps<"/posts/[slug]">) {
+export default function PostDetailPage({
+  params,
+  searchParams,
+}: PageProps<"/posts/[slug]">) {
   return (
     <Suspense fallback={<ArticleSkeleton />}>
-      <PostArticle params={params} />
+      <PostArticle params={params} searchParams={searchParams} />
     </Suspense>
   );
 }

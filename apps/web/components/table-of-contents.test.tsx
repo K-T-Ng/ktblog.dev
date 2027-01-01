@@ -13,9 +13,13 @@ describe("TableOfContents", () => {
   it("lists every heading in order, then Top", () => {
     const html = renderToStaticMarkup(<TableOfContents headings={headings} />);
 
-    const positions = ["#intro", "#details", "#wrap-up", "Top ↑"].map((s) =>
-      html.indexOf(s),
-    );
+    const positions = [
+      "#intro",
+      "#details",
+      "#wrap-up",
+      "#comments",
+      "Top ↑",
+    ].map((s) => html.indexOf(s));
     expect(positions.every((p) => p >= 0)).toBe(true);
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
   });
@@ -33,11 +37,11 @@ describe("TableOfContents", () => {
     expect(html).toContain('aria-label="On this page"');
   });
 
-  it("shows only Top when the post has no h2 or h3", () => {
+  it("shows only Comments and Top when the post has no h2 or h3", () => {
     const html = renderToStaticMarkup(<TableOfContents headings={[]} />);
 
     expect(html).toContain("Top ↑");
-    expect(html).not.toContain('href="#');
+    expect(html.match(/href="#[^"]*"/g)).toEqual(['href="#comments"']);
   });
 });
 
