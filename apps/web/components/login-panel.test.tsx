@@ -15,8 +15,9 @@ describe("LoginPanel", () => {
       "Pick where you already have an account. You&#x27;ll come right back to where you were.",
     );
     expect(html).toContain(
-      "We only store your name and avatar from GitHub or Google, to show who you are.",
+      "We store your name, avatar and user id from GitHub or Google. Your name and avatar are public when you comment.",
     );
+    expect(html).toMatch(/<a[^>]*href="\/privacy"[^>]*>Privacy<\/a>/);
   });
 
   it("links both providers with plain anchors and the safe return path", () => {
