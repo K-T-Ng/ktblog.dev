@@ -9,6 +9,7 @@ import org.springframework.http.HttpMethod
 import org.springframework.http.MediaType
 import org.springframework.mock.web.MockHttpServletResponse
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
+import org.springframework.security.core.Authentication
 import org.springframework.security.core.authority.SimpleGrantedAuthority
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication
 import org.springframework.test.web.servlet.assertj.MockMvcTester
@@ -16,12 +17,14 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult
 
 val ADMIN = signedIn(admin = true)
 
-fun signedIn(admin: Boolean) =
-    UsernamePasswordAuthenticationToken(
-        SignedInUser(userId = 99, provider = Provider.GITHUB, admin = admin),
-        null,
-        listOf(SimpleGrantedAuthority(if (admin) "ROLE_ADMIN" else "ROLE_USER")),
-    )
+fun signedIn(
+    admin: Boolean,
+    userId: Long = 99,
+) = UsernamePasswordAuthenticationToken(
+    SignedInUser(userId = userId, provider = Provider.GITHUB, admin = admin),
+    null,
+    listOf(SimpleGrantedAuthority(if (admin) "ROLE_ADMIN" else "ROLE_USER")),
+)
 
 /** A fresh token from `GET /api/auth/csrf`, in the cookie and the body of the response. */
 fun MockMvcTester.fetchCsrf(vararg cookies: Cookie): MockHttpServletResponse {
@@ -43,7 +46,7 @@ fun MockMvcTester.send(
     uri: String,
     body: String? = null,
     lockToken: String? = null,
-    user: UsernamePasswordAuthenticationToken? = ADMIN,
+    user: Authentication? = ADMIN,
 ): MvcTestResult {
     val csrf = fetchCsrf()
     val request =
