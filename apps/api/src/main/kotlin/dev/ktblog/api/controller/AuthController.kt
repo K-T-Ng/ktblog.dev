@@ -41,9 +41,7 @@ class AuthController(
         request: HttpServletRequest,
     ) {
         accountService.delete(signedIn)
-        // This request's own session first, so that it is not saved again and its cookie is expired.
-        request.getSession(false)?.invalidate()
-        userSessions.endAll(signedIn.userId)
+        userSessions.endAll(signedIn.userId, request.getSession(false))
     }
 
     @GetMapping("/csrf", produces = [MediaType.APPLICATION_JSON_VALUE])
