@@ -1,11 +1,8 @@
 package dev.ktblog.api.service
 
-import dev.ktblog.api.domain.Commenting
 import dev.ktblog.api.domain.SignedInUser
 import dev.ktblog.api.dto.PostEngagementResponse
 import dev.ktblog.api.entity.PostLikeId
-import dev.ktblog.api.exception.UserBannedException
-import dev.ktblog.api.exception.UserNotFoundException
 import dev.ktblog.api.repository.CommentRepository
 import dev.ktblog.api.repository.PostLikeRepository
 import dev.ktblog.api.repository.PostRepository
@@ -21,7 +18,7 @@ class EngagementService(
     private val postLikeRepository: PostLikeRepository,
     private val userRepository: UserRepository,
     private val commentRepository: CommentRepository,
-    private val banService: BanService,
+    private val commenters: Commenters,
     private val observationRegistry: ObservationRegistry,
 ) {
     @ObservedRead("engagement.get")
@@ -37,16 +34,9 @@ class EngagementService(
             likeCount = postLikeRepository.countByIdItemId(itemId),
             commentCount = commentRepository.countByItemIdAndDeletedAtIsNull(itemId),
             liked = userId != null && postLikeRepository.existsById(PostLikeId(itemId, userId)),
-            commenting = commentingOf(userId),
+            commenting = commenters.commentingOf(userId, viewer?.admin == true),
         )
     }
-
-    private fun commentingOf(userId: Long?): Commenting =
-        when {
-            userId == null -> Commenting.SIGN_IN_REQUIRED
-            banService.isBanned(userId) -> Commenting.BANNED
-            else -> Commenting.ALLOWED
-        }
 
     @ObservedWrite("like.create")
     @Transactional
@@ -77,8 +67,8 @@ class EngagementService(
         user: SignedInUser,
     ): PostLikeId {
         observationRegistry.describeWrite(userId = user.userId)
-        userRepository.lock(user.userId) ?: throw UserNotFoundException()
-        if (banService.isBanned(user.userId)) throw UserBannedException()
+        commenters.lock(user.userId)
+        commenters.refuseBanned(user.userId)
         return PostLikeId(postRepository.visibleItemId(slug), user.userId)
     }
 }

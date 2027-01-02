@@ -75,6 +75,7 @@ class CommentService(
         // The lock comes first: it makes parallel posts of one user count each other against the rate limit.
         commenters.lock(user.userId)
         commenters.refuseBanned(user.userId)
+        commenters.refusePaused(user)
         val itemId = postRepository.visibleItemId(slug)
         val target =
             replyToId?.let {
@@ -109,6 +110,7 @@ class CommentService(
         val comment = commentToChange(id, user)
         if (comment.user?.id != user.userId) throw NotCommenterException()
         commenters.refuseBanned(user.userId)
+        commenters.refusePaused(user)
         if (comment.body == body) return
         checkEditInterval(id, user)
         // The admin may have deleted it since it was read.
