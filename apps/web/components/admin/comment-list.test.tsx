@@ -57,7 +57,7 @@ async function list(items: AdminComment[], page = 0, totalPages = 1) {
     totalItems: items.length,
     totalPages,
   });
-  return render(await CommentList({ page }));
+  return render(await CommentList({ page, userId: 100 }));
 }
 
 const rows = () => screen.getAllByRole("row").slice(1);
@@ -124,6 +124,26 @@ describe("CommentList", () => {
     });
     expect(router.refresh).toHaveBeenCalledOnce();
   });
+
+  it.each([
+    ["their own", 100, "The text is removed for good."],
+    ["another admin's", 101, "The comment by Ada is removed for good."],
+  ])(
+    "asks an admin about %s comment accordingly",
+    async (_, userId, question) => {
+      await list([
+        comment(7, {
+          commenter: { userId, displayName: "Ada", admin: true },
+        }),
+      ]);
+
+      await userEvent.click(
+        screen.getByRole("button", { name: "Delete comment by Ada" }),
+      );
+
+      expect(screen.getByRole("alertdialog").textContent).toContain(question);
+    },
+  );
 
   it("comes back to the same page after signing in again", async () => {
     mutation.mockResolvedValue(new Response("", { status: 401 }));

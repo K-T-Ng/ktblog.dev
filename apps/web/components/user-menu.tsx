@@ -15,10 +15,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { initials } from "@/lib/initials";
+import { PROVIDER_NAMES } from "@/lib/provider-names";
 import { apiMutation } from "@/lib/api/mutation";
 import type { CurrentUser } from "@/lib/auth/current-user";
-
-const PROVIDER_NAMES = { github: "GitHub", google: "Google" } as const;
 
 export function UserSummary({ user }: { user: CurrentUser }) {
   return (

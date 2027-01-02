@@ -8,7 +8,14 @@ import { Switch } from "@/components/ui/switch";
 import { apiMutation } from "@/lib/api/mutation";
 
 /** Pauses commenting for the whole site, or lifts the pause. */
-export function PauseSwitch({ paused }: { paused: boolean }) {
+export function PauseSwitch({
+  paused,
+  returnPath,
+}: {
+  paused: boolean;
+  /** Where sign-in comes back to, should the session have ended. */
+  returnPath: string;
+}) {
   const router = useRouter();
   const id = useId();
   // Falls back to `paused` when the change is over, which is the new page's
@@ -28,7 +35,7 @@ export function PauseSwitch({ paused }: { paused: boolean }) {
           body: { paused: next },
         });
         if (response.status === 401) {
-          router.push(`/login?next=${encodeURIComponent("/admin/comments")}`);
+          router.push(`/login?next=${encodeURIComponent(returnPath)}`);
         } else if (response.ok) {
           startTransition(() => router.refresh());
         } else {

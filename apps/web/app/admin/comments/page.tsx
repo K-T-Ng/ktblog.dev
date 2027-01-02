@@ -4,7 +4,7 @@ import { Suspense } from "react";
 
 import { AdminListHeader } from "@/components/admin/admin-list-header";
 import { AdminListSkeleton } from "@/components/admin/admin-list-skeleton";
-import { CommentList } from "@/components/admin/comment-list";
+import { CommentList, commentsPagePath } from "@/components/admin/comment-list";
 import { PauseSwitch } from "@/components/admin/pause-switch";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { fetchCommentSettings } from "@/lib/api/admin";
@@ -23,16 +23,15 @@ type SearchParams = PageProps<"/admin/comments">["searchParams"];
 // Nothing of the admin area is rendered before the access rule has passed.
 async function AdminComments({ searchParams }: { searchParams: SearchParams }) {
   const page = parsePageNumber((await searchParams).page);
-  await requireAdmin(
-    page === 0 ? "/admin/comments" : `/admin/comments?page=${page}`,
-  );
+  const path = commentsPagePath(page);
+  const admin = await requireAdmin(path);
   if (!isPageNumberAllowed(page)) notFound();
   const { paused } = await fetchCommentSettings();
 
   return (
     <>
       <AdminListHeader current="comments">
-        <PauseSwitch paused={paused} />
+        <PauseSwitch paused={paused} returnPath={path} />
       </AdminListHeader>
       {paused ? (
         <Alert role="status" className="mb-4">
@@ -43,7 +42,7 @@ async function AdminComments({ searchParams }: { searchParams: SearchParams }) {
       ) : null}
       <h2 className="font-heading mb-2 text-xl font-bold">All comments</h2>
       <Suspense key={page} fallback={skeleton}>
-        <CommentList page={page} />
+        <CommentList page={page} userId={admin.id} />
       </Suspense>
     </>
   );

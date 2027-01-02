@@ -24,7 +24,7 @@ describe("PauseSwitch", () => {
     [true, false],
   ])("flips the pause from %s and reads the page again", async (from, to) => {
     mutation.mockResolvedValue(noContent());
-    render(<PauseSwitch paused={from} />);
+    render(<PauseSwitch paused={from} returnPath="/admin/comments" />);
     expect(toggle().getAttribute("aria-checked")).toBe(String(from));
 
     await userEvent.click(toggle());
@@ -39,7 +39,7 @@ describe("PauseSwitch", () => {
   it("shows the new position at once and takes no second flip while saving", async () => {
     const answer = Promise.withResolvers<Response>();
     mutation.mockReturnValue(answer.promise);
-    render(<PauseSwitch paused={false} />);
+    render(<PauseSwitch paused={false} returnPath="/admin/comments" />);
 
     await userEvent.click(toggle());
     await userEvent.click(toggle());
@@ -57,7 +57,7 @@ describe("PauseSwitch", () => {
     ["the request fails", () => Promise.reject(new Error("offline"))],
   ])("returns to where it was and says so when %s", async (_, answer) => {
     mutation.mockImplementation(answer);
-    render(<PauseSwitch paused={false} />);
+    render(<PauseSwitch paused={false} returnPath="/admin/comments" />);
 
     await userEvent.click(toggle());
 
@@ -70,10 +70,12 @@ describe("PauseSwitch", () => {
 
   it("sends an expired session to sign in and back", async () => {
     mutation.mockResolvedValue(new Response("", { status: 401 }));
-    render(<PauseSwitch paused={false} />);
+    render(<PauseSwitch paused={false} returnPath="/admin/comments?page=2" />);
 
     await userEvent.click(toggle());
 
-    expect(router.push).toHaveBeenCalledWith("/login?next=%2Fadmin%2Fcomments");
+    expect(router.push).toHaveBeenCalledWith(
+      "/login?next=%2Fadmin%2Fcomments%3Fpage%3D2",
+    );
   });
 });

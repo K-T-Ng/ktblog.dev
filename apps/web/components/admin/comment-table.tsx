@@ -14,18 +14,19 @@ import {
 } from "@/components/ui/table";
 import type { AdminComment } from "@/lib/api/admin";
 import { initials } from "@/lib/initials";
+import { PROVIDER_NAMES } from "@/lib/provider-names";
 
 import { stackedCell, stackedDateCell, stackedRow } from "./stacked-table";
-
-const PROVIDERS = { github: "GitHub", google: "Google" };
 
 /** `path` is where this table is shown, for the way back after signing in. */
 export function CommentTable({
   comments,
   path,
+  userId,
 }: {
   comments: AdminComment[];
   path: string;
+  userId: number;
 }) {
   return (
     <Table role="table" className="max-sm:block">
@@ -84,7 +85,7 @@ export function CommentTable({
                 ) : null}
               </span>
               <span className="text-muted-foreground font-mono text-xs">
-                via {PROVIDERS[commenter.provider]}
+                via {PROVIDER_NAMES[commenter.provider]}
               </span>
             </TableCell>
             <TableCell role="cell" className={stackedDateCell}>
@@ -98,7 +99,7 @@ export function CommentTable({
                   returnPath={path}
                   commentId={id}
                   commenterName={commenter.displayName}
-                  mine={commenter.admin}
+                  mine={commenter.userId === userId}
                 />
               ) : null}
             </TableCell>
