@@ -51,6 +51,8 @@ export function CommentActions({
   const editRegionRef = useRef<HTMLDivElement>(null);
   const editing = source !== null && edit !== null;
 
+  const returnPath = `/posts/${slug}?through=${commentId}#comment-${commentId}`;
+
   function closeEdit() {
     flushSync(() => setEdit(null));
     // The box goes away, and would take the focus along.
@@ -121,7 +123,7 @@ export function CommentActions({
             ) : null}
             {canDelete ? (
               <DeleteComment
-                returnPath={`/posts/${slug}?through=${commentId}#comment-${commentId}`}
+                returnPath={returnPath}
                 commentId={commentId}
                 commenterName={commenterName}
                 mine={mine}
@@ -135,7 +137,7 @@ export function CommentActions({
               <BanDialog
                 userId={ban.userId}
                 name={commenterName}
-                returnPath={`/posts/${slug}?through=${commentId}#comment-${commentId}`}
+                returnPath={returnPath}
               />
             ) : null}
           </div>
