@@ -48,6 +48,7 @@ export function PostActions({
   disabled,
   pending,
   unpublishWarning,
+  deleteWarning,
   onPublish,
   onConfirmed,
 }: {
@@ -56,6 +57,8 @@ export function PostActions({
   pending: PublicationAction | null;
   /** Left out for an item that is always public. */
   unpublishWarning?: string;
+  /** Said instead of the usual when deleting takes more along. */
+  deleteWarning?: string;
   onPublish: () => void;
   onConfirmed: (action: Confirmed) => void;
 }) {
@@ -65,7 +68,8 @@ export function PostActions({
   const off = disabled || pending !== null;
   const confirmation = CONFIRMATIONS[asking];
   const { title, action, variant } = confirmation;
-  const text = "text" in confirmation ? confirmation.text : unpublishWarning;
+  const usual = "text" in confirmation ? confirmation.text : unpublishWarning;
+  const text = asking === "delete" ? (deleteWarning ?? usual) : usual;
 
   function ask(about: Confirmed) {
     setAsking(about);

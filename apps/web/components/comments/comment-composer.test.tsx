@@ -179,4 +179,22 @@ describe("CommentComposer", () => {
       body: { body: "Yes", replyToId: 7 },
     });
   });
+
+  it.each([
+    ["a new comment", {}, "Comment"],
+    ["an edit", { editing: { commentId: 7, source: "Old" } }, "Save"],
+  ])(
+    "says that comments are paused when %s meets the pause",
+    async (_, props, verb) => {
+      mutation.mockResolvedValue(problem(403, { code: "comments_paused" }));
+      composer(props);
+
+      await userEvent.type(box(), "New");
+      await userEvent.click(send(verb));
+
+      expect(screen.getByRole("alert").textContent).toBe(
+        "Comments are paused. Your text is kept.",
+      );
+    },
+  );
 });

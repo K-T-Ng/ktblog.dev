@@ -236,6 +236,16 @@ describe("CommentThreads", () => {
     },
   );
 
+  it("says that comments are paused in place of the box", async () => {
+    engagementRead.mockResolvedValue({ commenting: "paused" });
+    threadsRead.mockResolvedValue(oneThread);
+
+    await threads();
+
+    expect(screen.getByText("Comments are paused.")).toBeTruthy();
+    expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
   it("offers no writing when the API cannot say who may", async () => {
     engagementRead.mockResolvedValue(null);
     threadsRead.mockResolvedValue(oneThread);

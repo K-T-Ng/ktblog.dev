@@ -1122,6 +1122,16 @@ describe("PostEditor publishing", () => {
     expect(alertText()).toBe("");
   });
 
+  it("says that deleting a post takes its comments and likes along", async () => {
+    await open(fakeApi());
+
+    await choose("Delete…");
+
+    expect(screen.getByRole("alertdialog").textContent).toContain(
+      "It is removed for good, with its comments and likes. You cannot undo this.",
+    );
+  });
+
   it("deletes after a confirmation and goes back to the list", async () => {
     const api = fakeApi();
     await open(api);

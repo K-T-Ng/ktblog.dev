@@ -17,5 +17,7 @@ describe("AdminListHeader", () => {
     expect(projects.getAttribute("aria-current")).toBe("page");
     const about = screen.getByRole("link", { name: "About" });
     expect(about.getAttribute("href")).toBe("/admin/about");
+    const comments = screen.getByRole("link", { name: "Comments" });
+    expect(comments.getAttribute("href")).toBe("/admin/comments");
   });
 });

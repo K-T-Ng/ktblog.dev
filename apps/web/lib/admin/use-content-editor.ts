@@ -46,6 +46,8 @@ export type ContentType<
    * an item that is always public: it cannot be unpublished or deleted.
    */
   unpublishWarning?: string;
+  /** What the confirmation says that deleting does, if not only the usual. */
+  deleteWarning?: string;
   /** Where the working copy is read; it is saved to `/draft` below it. */
   url: (id: number) => `/api/${string}`;
   /**
@@ -358,6 +360,7 @@ export function useContentEditor<
     name: type.name ?? type.noun,
     list: type.list,
     unpublishWarning: type.unpublishWarning,
+    deleteWarning: type.deleteWarning,
     fields: copy.fields,
     extra: copy.extra,
     status: copy.status,

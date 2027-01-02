@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { EmptyState } from "@/components/empty-state";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
 import { fetchCommentThreads, type PostComment } from "@/lib/api/comments";
 import { fetchEngagement } from "@/lib/api/engagement";
@@ -120,6 +121,11 @@ export async function CommentThreads({
       ) : null}
       <div className="mt-8">
         {canComment ? <CommentComposer slug={slug} name={name} /> : null}
+        {engagement?.commenting === "paused" ? (
+          <Alert role="status">
+            <AlertDescription>Comments are paused.</AlertDescription>
+          </Alert>
+        ) : null}
         {engagement?.commenting === "sign_in_required" ? (
           <SignInToComment slug={slug} through={shownThrough} />
         ) : null}

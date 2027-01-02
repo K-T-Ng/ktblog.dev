@@ -20,12 +20,13 @@ import { problemCode } from "@/lib/api/problem";
 
 /** The Delete action of one comment, which asks before it acts. */
 export function DeleteComment({
-  slug,
+  returnPath,
   commentId,
   commenterName,
   mine,
 }: {
-  slug: string;
+  /** Where sign-in comes back to, should the session have ended. */
+  returnPath: string;
   commentId: number;
   commenterName: string;
   mine: boolean;
@@ -43,7 +44,6 @@ export function DeleteComment({
           method: "DELETE",
         });
         if (response.status === 401) {
-          const returnPath = `/posts/${slug}?through=${commentId}#comment-${commentId}`;
           router.push(`/login?next=${encodeURIComponent(returnPath)}`);
         } else if (
           response.ok ||

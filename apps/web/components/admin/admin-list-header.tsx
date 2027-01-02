@@ -5,6 +5,7 @@ const SECTIONS = [
   { key: "posts", label: "Posts" },
   { key: "projects", label: "Projects" },
   { key: "about", label: "About" },
+  { key: "comments", label: "Comments" },
 ] as const;
 
 type Section = (typeof SECTIONS)[number]["key"];

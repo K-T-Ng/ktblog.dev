@@ -25,6 +25,8 @@ const POST: ContentType<Post, Fields, Slug> = {
   refreshes: "posts",
   unpublishWarning:
     "Readers get a 404 page at once. The slug and your text are kept.",
+  deleteWarning:
+    "It is removed for good, with its comments and likes. You cannot undo this.",
   url: (id) => `/api/admin/posts/${id}`,
   fieldsOf: ({ title, slug, summary, body }) => ({
     title,

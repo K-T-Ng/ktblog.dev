@@ -116,7 +116,7 @@ export function CommentActions({
             ) : null}
             {canDelete ? (
               <DeleteComment
-                slug={slug}
+                returnPath={`/posts/${slug}?through=${commentId}#comment-${commentId}`}
                 commentId={commentId}
                 commenterName={commenterName}
                 mine={mine}
