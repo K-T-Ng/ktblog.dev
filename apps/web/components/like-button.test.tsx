@@ -112,6 +112,27 @@ describe("LikeButton", () => {
     expect(button().textContent).toBe("Liked · 13");
   });
 
+  it("reads the page again when the reader has been banned meanwhile", async () => {
+    mutation.mockResolvedValue(
+      Response.json(
+        { code: "user_banned" },
+        {
+          status: 403,
+          headers: { "content-type": "application/problem+json" },
+        },
+      ),
+    );
+    router.refresh.mockImplementation(() => {});
+    render(<LikeButton slug="outbox" signedIn liked={false} likeCount={12} />);
+
+    await userEvent.click(button());
+
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "You can't comment on this site.",
+    );
+    expect(router.refresh).toHaveBeenCalledOnce();
+  });
+
   it("sends a reader whose session has ended to sign-in and back", async () => {
     mutation.mockResolvedValue(new Response(null, { status: 401 }));
     render(<Page />);

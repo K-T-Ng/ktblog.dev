@@ -7,22 +7,27 @@ import { useOptimistic, useState, useTransition } from "react";
 
 import { Button, buttonVariants } from "@/components/ui/button";
 import { apiMutation } from "@/lib/api/mutation";
+import { problemCode } from "@/lib/api/problem";
 import { cn } from "@/lib/utils";
+
+const FAILED = "Could not save your like. Please try again.";
 
 export function LikeButton({
   slug,
   liked,
   likeCount,
   signedIn,
+  banned = false,
 }: {
   slug: string;
   liked: boolean;
   likeCount: number;
   signedIn: boolean;
+  banned?: boolean;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
   // Shows the reader's choice while the request runs, then falls back to the
   // server's values: the new ones after a refresh, the old ones after a failure.
   const [shown, showLiked] = useOptimistic(
@@ -50,7 +55,7 @@ export function LikeButton({
 
   function toggle() {
     if (pending) return;
-    setFailed(false);
+    setFailure(null);
     startTransition(async () => {
       const next = !shown.liked;
       showLiked(next);
@@ -61,9 +66,13 @@ export function LikeButton({
         );
         if (response.status === 401) router.push(signIn);
         else if (response.ok) router.refresh();
-        else setFailed(true);
+        else if ((await problemCode(response)) === "user_banned") {
+          setFailure("You can't comment on this site.");
+          // The new page has the button disabled.
+          router.refresh();
+        } else setFailure(FAILED);
       } catch {
-        setFailed(true);
+        setFailure(FAILED);
       }
     });
   }
@@ -73,6 +82,7 @@ export function LikeButton({
       <Button
         variant="outline"
         size="lg"
+        disabled={banned}
         aria-pressed={shown.liked}
         aria-label={`Like this post, ${total}`}
         className={cn(shown.liked && "text-primary hover:text-primary")}
@@ -84,9 +94,9 @@ export function LikeButton({
         />
         {shown.liked ? "Liked" : "Like"} · {shown.likeCount}
       </Button>
-      {failed ? (
+      {failure ? (
         <span role="alert" className="text-destructive text-sm">
-          Could not save your like. Please try again.
+          {failure}
         </span>
       ) : null}
     </span>

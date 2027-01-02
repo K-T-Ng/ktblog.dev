@@ -69,6 +69,11 @@ export async function CommentThreads({
       source: mine && canComment ? (body ?? null) : null,
       canReply: canComment,
       canDelete,
+      // The API names the user to the admin only.
+      ban:
+        commenter.userId != null && !commenter.admin
+          ? { userId: commenter.userId, banned: commenter.banned === true }
+          : null,
     };
   };
 
@@ -121,6 +126,13 @@ export async function CommentThreads({
       ) : null}
       <div className="mt-8">
         {canComment ? <CommentComposer slug={slug} name={name} /> : null}
+        {engagement?.commenting === "banned" ? (
+          <Alert role="status">
+            <AlertDescription>
+              You can&apos;t comment on this site.
+            </AlertDescription>
+          </Alert>
+        ) : null}
         {engagement?.commenting === "paused" ? (
           <Alert role="status">
             <AlertDescription>Comments are paused.</AlertDescription>

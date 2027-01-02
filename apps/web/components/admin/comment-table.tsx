@@ -16,6 +16,7 @@ import type { AdminComment } from "@/lib/api/admin";
 import { initials } from "@/lib/initials";
 import { PROVIDER_NAMES } from "@/lib/provider-names";
 
+import { BanDialog } from "./ban-dialog";
 import { stackedCell, stackedDateCell, stackedRow } from "./stacked-table";
 
 /** `path` is where this table is shown, for the way back after signing in. */
@@ -92,16 +93,25 @@ export function CommentTable({
               <DateLabel isoDate={createdAt} />
               {editedAt ? <span className="block text-xs">edited</span> : null}
             </TableCell>
-            <TableCell role="cell" className={`${stackedCell} sm:text-right`}>
-              {/* The API does not delete comments of a hidden post. */}
-              {post.visible ? (
-                <DeleteComment
-                  returnPath={path}
-                  commentId={id}
-                  commenterName={commenter.displayName}
-                  mine={commenter.userId === userId}
-                />
-              ) : null}
+            <TableCell role="cell" className={stackedCell}>
+              <span className="flex flex-wrap gap-1 sm:justify-end">
+                {/* The API does not delete comments of a hidden post. */}
+                {post.visible ? (
+                  <DeleteComment
+                    returnPath={path}
+                    commentId={id}
+                    commenterName={commenter.displayName}
+                    mine={commenter.userId === userId}
+                  />
+                ) : null}
+                {commenter.admin || commenter.banned ? null : (
+                  <BanDialog
+                    userId={commenter.userId}
+                    name={commenter.displayName}
+                    returnPath={path}
+                  />
+                )}
+              </span>
             </TableCell>
           </TableRow>
         ))}

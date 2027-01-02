@@ -9,7 +9,7 @@ vi.mock("next/navigation", () => ({
 
 import { PostLike } from "./post-like";
 
-const engagement = (commenting: "allowed" | "sign_in_required") => ({
+const engagement = (commenting: "allowed" | "sign_in_required" | "banned") => ({
   likeCount: 2,
   commentCount: 0,
   liked: commenting === "allowed",
@@ -39,6 +39,14 @@ describe("PostLike", () => {
     expect(screen.getByRole("link").getAttribute("href")).toBe(
       "/login?next=%2Fposts%2Fa",
     );
+  });
+
+  it("gives a banned reader a disabled button", async () => {
+    read.mockResolvedValue(engagement("banned"));
+
+    render(await PostLike({ slug: "a" }));
+
+    expect(screen.getByRole<HTMLButtonElement>("button").disabled).toBe(true);
   });
 
   it("shows nothing when the state cannot be read", async () => {

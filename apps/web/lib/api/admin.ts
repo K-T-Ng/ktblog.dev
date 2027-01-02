@@ -106,3 +106,16 @@ export async function fetchCommentSettings() {
   }
   return data;
 }
+
+export type Ban = components["schemas"]["BanResponse"];
+
+export async function fetchBanPage(page: number) {
+  const { data, response } = await createApiClient().GET("/api/admin/bans", {
+    params: { query: { page } },
+    ...(await asSignedInUser()),
+  });
+  if (!data) {
+    throw new Error(`GET /api/admin/bans answered ${response.status}`);
+  }
+  return data;
+}

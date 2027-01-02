@@ -24,6 +24,7 @@ const COUNT_FROM = 1800;
 const SEND_FAILED =
   "Could not send your comment. Your text is still here, please try again.";
 const PAUSED = "Comments are paused. Your text is kept.";
+const BANNED = "You can't comment on this site. Your text is kept.";
 const SAVE_FAILED =
   "Could not save your change. Your text is still here, please try again.";
 
@@ -36,6 +37,7 @@ async function editFailureMessage(response: Response): Promise<string> {
       return `This comment was edited a moment ago. You can save again in ${seconds} second${seconds === 1 ? "" : "s"}. Your text is kept.`;
     }
     if (problem.code === "comments_paused") return PAUSED;
+    if (problem.code === "user_banned") return BANNED;
     if (problem.code === "comment_not_found") {
       return "This comment has been deleted. Your text is kept.";
     }
@@ -52,6 +54,7 @@ async function failureMessage(response: Response): Promise<string> {
       return `You can comment again in ${waitText(problem.retryAfterSeconds)}. Your text is kept.`;
     }
     if (problem.code === "comments_paused") return PAUSED;
+    if (problem.code === "user_banned") return BANNED;
     if (problem.code === "comment_not_found") {
       return "The comment you are replying to has been deleted. Your text is kept.";
     }
