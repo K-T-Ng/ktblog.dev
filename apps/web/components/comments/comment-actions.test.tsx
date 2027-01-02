@@ -140,7 +140,7 @@ describe("editing a comment", () => {
     router.refresh.mockReset();
   });
 
-  const open = () => userEvent.click(button("Edit"));
+  const open = () => userEvent.click(button("Edit comment by Grace"));
 
   it("puts a box with the written Markdown in place of the text", async () => {
     actions(own);
@@ -173,8 +173,37 @@ describe("editing a comment", () => {
     expect(router.refresh).toHaveBeenCalledOnce();
     expect(box()).toBeNull();
     expect(screen.getByText("Rendered text")).toBeTruthy();
-    expect(document.activeElement).toBe(button("Edit"));
+    expect(document.activeElement).toBe(button("Edit comment by Grace"));
     expect(sessionStorage.length).toBe(0);
+  });
+
+  it("leaves the focus where the reader has taken it while saving", async () => {
+    mutation.mockResolvedValue(noContent());
+    const { Page, arrive } = slowRefresh((text) => (
+      <>
+        <CommentActions
+          slug="outbox"
+          commentId={7}
+          commenterName="Grace"
+          name="Ada"
+          canReply
+          {...own}
+        >
+          <p>{text}</p>
+        </CommentActions>
+        <input aria-label="Elsewhere" />
+      </>
+    ));
+    render(<Page />);
+    await open();
+    await userEvent.click(button("Save"));
+    const elsewhere = screen.getByRole("textbox", { name: "Elsewhere" });
+    await userEvent.click(elsewhere);
+
+    await arrive("New text");
+
+    expect(button("Edit comment by Grace")).toBeTruthy();
+    expect(document.activeElement).toBe(elsewhere);
   });
 
   it("keeps the box until the new text has arrived", async () => {
@@ -213,7 +242,7 @@ describe("editing a comment", () => {
     await userEvent.click(button("Cancel"));
 
     expect(screen.getByText("Rendered text")).toBeTruthy();
-    expect(document.activeElement).toBe(button("Edit"));
+    expect(document.activeElement).toBe(button("Edit comment by Grace"));
     expect(sessionStorage.length).toBe(0);
     expect(mutation).not.toHaveBeenCalled();
   });
@@ -280,7 +309,7 @@ describe("deleting a comment", () => {
     router.refresh.mockReset();
   });
 
-  const ask = () => userEvent.click(button("Delete"));
+  const ask = () => userEvent.click(button("Delete comment by Grace"));
   const confirm = () =>
     userEvent.click(within(dialog()!).getByRole("button", { name: "Delete" }));
 

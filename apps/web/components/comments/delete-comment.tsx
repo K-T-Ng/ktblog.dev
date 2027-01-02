@@ -16,15 +16,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { apiMutation } from "@/lib/api/mutation";
-import type { Problem } from "@/lib/api/problem";
-
-/** Whether the comment is gone now, also when it was gone before. */
-async function isGone(response: Response): Promise<boolean> {
-  if (response.ok) return true;
-  if (response.status !== 404) return false;
-  const problem: Problem = await response.json();
-  return problem.code === "comment_not_found";
-}
+import { problemCode } from "@/lib/api/problem";
 
 /** The Delete action of one comment, which asks before it acts. */
 export function DeleteComment({
@@ -53,7 +45,11 @@ export function DeleteComment({
         if (response.status === 401) {
           const returnPath = `/posts/${slug}?through=${commentId}#comment-${commentId}`;
           router.push(`/login?next=${encodeURIComponent(returnPath)}`);
-        } else if (await isGone(response)) {
+        } else if (
+          response.ok ||
+          // Gone already, which is what the reader asked for.
+          (await problemCode(response)) === "comment_not_found"
+        ) {
           // Together, so that the dialog stays until the comment is gone.
           startTransition(() => {
             setOpen(false);
@@ -79,7 +75,12 @@ export function DeleteComment({
     >
       <AlertDialogTrigger
         render={
-          <Button variant="ghost" size="xs" className="text-muted-foreground" />
+          <Button
+            variant="ghost"
+            size="xs"
+            className="text-muted-foreground"
+            aria-label={`Delete comment by ${commenterName}`}
+          />
         }
       >
         <Trash2 aria-hidden="true" />

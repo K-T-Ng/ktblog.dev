@@ -43,6 +43,7 @@ export function CommentActions({
   const [edit, setEdit] = useCommentDraft(slug, `edit-${commentId}`);
   const editRef = useRef<HTMLButtonElement>(null);
   const editBoxRef = useRef<HTMLTextAreaElement>(null);
+  const editRegionRef = useRef<HTMLDivElement>(null);
   const editing = source !== null && edit !== null;
 
   function closeEdit() {
@@ -51,10 +52,20 @@ export function CommentActions({
     editRef.current?.focus();
   }
 
+  // Saving takes a while, in which the reader may have gone on to something else.
+  function closeSavedEdit() {
+    const focused = document.activeElement;
+    if (focused === document.body || editRegionRef.current?.contains(focused)) {
+      closeEdit();
+    } else {
+      setEdit(null);
+    }
+  }
+
   return (
     <>
       {editing ? (
-        <div className="mt-2">
+        <div ref={editRegionRef} className="mt-2">
           <CommentComposer
             slug={slug}
             name={name}
@@ -62,7 +73,7 @@ export function CommentActions({
             textRef={editBoxRef}
             onCancel={closeEdit}
             // Called from an effect, where React cannot flush; so just after it.
-            onSaved={() => queueMicrotask(closeEdit)}
+            onSaved={() => queueMicrotask(closeSavedEdit)}
           />
         </div>
       ) : (
@@ -93,6 +104,7 @@ export function CommentActions({
                 variant="ghost"
                 size="xs"
                 className="text-muted-foreground"
+                aria-label={`Edit comment by ${commenterName}`}
                 onClick={() => {
                   flushSync(() => setEdit(source));
                   editBoxRef.current?.focus();
