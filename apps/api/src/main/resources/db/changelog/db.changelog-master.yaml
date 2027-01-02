@@ -29,3 +29,5 @@ databaseChangeLog:
       file: db/changelog/changes/0014-create-bans.sql
   - include:
       file: db/changelog/changes/0015-create-comment-settings.sql
+  - include:
+      file: db/changelog/changes/0016-index-sessions-by-user-id.sql

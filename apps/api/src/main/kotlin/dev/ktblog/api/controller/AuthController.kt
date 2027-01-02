@@ -3,6 +3,8 @@ package dev.ktblog.api.controller
 import dev.ktblog.api.domain.SignedInUser
 import dev.ktblog.api.dto.CsrfTokenResponse
 import dev.ktblog.api.dto.CurrentUserResponse
+import dev.ktblog.api.security.UserSessions
+import dev.ktblog.api.service.AccountService
 import dev.ktblog.api.service.AuthService
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
@@ -11,6 +13,7 @@ import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.security.web.csrf.DeferredCsrfToken
+import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestMapping
@@ -21,12 +24,27 @@ import org.springframework.web.bind.annotation.RestController
 @RequestMapping("/api/auth")
 class AuthController(
     private val authService: AuthService,
+    private val accountService: AccountService,
+    private val userSessions: UserSessions,
 ) {
     @GetMapping("/me", produces = [MediaType.APPLICATION_JSON_VALUE])
     @Operation(operationId = "getCurrentUser")
     fun me(
         @Parameter(hidden = true) @AuthenticationPrincipal signedIn: SignedInUser,
     ): CurrentUserResponse = authService.currentUser(signedIn)
+
+    @DeleteMapping("/me")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(operationId = "deleteCurrentUser")
+    fun deleteMe(
+        @Parameter(hidden = true) @AuthenticationPrincipal signedIn: SignedInUser,
+        request: HttpServletRequest,
+    ) {
+        accountService.delete(signedIn)
+        // This request's own session first, so that it is not saved again and its cookie is expired.
+        request.getSession(false)?.invalidate()
+        userSessions.endAll(signedIn.userId)
+    }
 
     @GetMapping("/csrf", produces = [MediaType.APPLICATION_JSON_VALUE])
     @Operation(operationId = "getCsrfToken")
