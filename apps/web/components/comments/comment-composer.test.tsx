@@ -197,4 +197,19 @@ describe("CommentComposer", () => {
       );
     },
   );
+
+  it.each([
+    ["a new comment", {}, "Comment"],
+    ["an edit", { editing: { commentId: 7, source: "Old" } }, "Save"],
+  ])("tells a reader banned meanwhile, when %s", async (_, props, verb) => {
+    mutation.mockResolvedValue(problem(403, { code: "user_banned" }));
+    composer(props);
+
+    await userEvent.type(box(), "New");
+    await userEvent.click(send(verb));
+
+    expect(screen.getByRole("alert").textContent).toBe(
+      "You can't comment on this site. Your text is kept.",
+    );
+  });
 });

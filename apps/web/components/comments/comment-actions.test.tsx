@@ -392,3 +392,107 @@ describe("deleting a comment", () => {
     );
   });
 });
+
+describe("banning from a comment", () => {
+  const ban = () => screen.getByRole("button", { name: "Ban Grace" });
+  const confirm = () => screen.getByRole("button", { name: "Ban" });
+  const wipe = () =>
+    screen.getByRole("checkbox", {
+      name: /^Also delete all comments and likes/,
+    });
+  const target = { ban: { userId: 41, banned: false } };
+
+  beforeEach(() => {
+    mutation.mockReset();
+    router.push.mockReset();
+    router.refresh.mockReset();
+  });
+
+  it("is not offered without a user to ban", () => {
+    actions();
+
+    expect(screen.queryByRole("button", { name: "Ban Grace" })).toBeNull();
+  });
+
+  it("asks first, and keeps the content unless told otherwise", async () => {
+    mutation.mockResolvedValue(new Response(null, { status: 201 }));
+    actions(target);
+
+    await userEvent.click(ban());
+    expect(screen.getByRole("alertdialog").textContent).toContain("Ban Grace?");
+    expect(wipe().getAttribute("aria-checked")).toBe("false");
+    expect(mutation).not.toHaveBeenCalled();
+    await userEvent.click(confirm());
+
+    expect(mutation).toHaveBeenCalledWith("/api/admin/bans", {
+      method: "POST",
+      body: { userId: 41, deleteContent: false },
+    });
+    expect(router.refresh).toHaveBeenCalledOnce();
+    expect(dialog()).toBeNull();
+  });
+
+  it("deletes the content too when asked, and forgets that on cancel", async () => {
+    mutation.mockResolvedValue(new Response(null, { status: 201 }));
+    actions(target);
+
+    await userEvent.click(ban());
+    await userEvent.click(wipe());
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await userEvent.click(ban());
+    expect(wipe().getAttribute("aria-checked")).toBe("false");
+    await userEvent.click(wipe());
+    await userEvent.click(confirm());
+
+    expect(mutation).toHaveBeenCalledWith("/api/admin/bans", {
+      method: "POST",
+      body: { userId: 41, deleteContent: true },
+    });
+  });
+
+  it("reads the page again when the user is gone", async () => {
+    mutation.mockResolvedValue(problem(404, { code: "ban_target_not_found" }));
+    actions(target);
+
+    await userEvent.click(ban());
+    await userEvent.click(confirm());
+
+    expect(router.refresh).toHaveBeenCalledOnce();
+    expect(dialog()).toBeNull();
+  });
+
+  it.each([
+    ["the API refuses", () => Promise.resolve(problem(500))],
+    ["the request fails", () => Promise.reject(new TypeError("down"))],
+  ])("stays open with a message when %s", async (_, answer) => {
+    mutation.mockImplementation(answer);
+    actions(target);
+
+    await userEvent.click(ban());
+    await userEvent.click(confirm());
+
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Could not ban the user. Please try again.",
+    );
+    expect(dialog()).not.toBeNull();
+  });
+
+  it("sends an admin whose session has ended to sign-in and back", async () => {
+    mutation.mockResolvedValue(new Response(null, { status: 401 }));
+    actions(target);
+
+    await userEvent.click(ban());
+    await userEvent.click(confirm());
+
+    expect(router.push).toHaveBeenCalledWith(
+      "/login?next=%2Fposts%2Foutbox%3Fthrough%3D7%23comment-7",
+    );
+  });
+
+  it("only says so when the commenter is banned already", () => {
+    actions({ ban: { userId: 41, banned: true } });
+
+    expect(screen.queryByRole("button", { name: "Ban Grace" })).toBeNull();
+    expect(screen.getByText("Banned")).toBeTruthy();
+  });
+});

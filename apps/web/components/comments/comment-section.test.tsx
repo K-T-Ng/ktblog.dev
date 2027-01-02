@@ -205,6 +205,44 @@ describe("CommentThreads", () => {
     },
   );
 
+  it("tells a banned reader that they cannot comment", async () => {
+    engagementRead.mockResolvedValue({ commenting: "banned" });
+    threadsRead.mockResolvedValue(own);
+
+    await threads();
+
+    expect(screen.getByRole("status").textContent).toBe(
+      "You can't comment on this site.",
+    );
+    expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
+  it("offers the admin a ban of each commenter but the admin", async () => {
+    userRead.mockResolvedValue({ displayName: "Linus", admin: true });
+    const by = (admin: boolean, banned: boolean, userId: number) => ({
+      commenter: { displayName: "Ada", avatarUrl: null, admin, userId, banned },
+    });
+    threadsRead.mockResolvedValue({
+      threads: [
+        {
+          comment: comment(1, by(false, false, 41)),
+          replies: [
+            comment(2, by(true, false, 1)),
+            comment(3, by(false, true, 42)),
+          ],
+        },
+      ],
+      nextThrough: null,
+    });
+
+    await threads();
+
+    expect(actionsOf(1)).toContain("Ban");
+    expect(actionsOf(2)).not.toContain("Ban");
+    expect(actionsOf(3)).not.toContain("Ban");
+    expect(within(item(3)).getByText("Banned")).toBeTruthy();
+  });
+
   it("still lets a commenter delete when the API cannot say who may write", async () => {
     engagementRead.mockResolvedValue(null);
     threadsRead.mockResolvedValue(own);

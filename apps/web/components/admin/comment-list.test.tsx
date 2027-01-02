@@ -103,7 +103,7 @@ describe("CommentList", () => {
     expect(row.textContent).toContain("on An outbox");
     expect(row.textContent).toContain("Post hidden");
     expect(within(row).queryByRole("link")).toBeNull();
-    expect(within(row).queryByRole("button")).toBeNull();
+    expect(within(row).queryByRole("button", { name: /^Delete/ })).toBeNull();
   });
 
   it("deletes a comment after asking, and reads the page again", async () => {
@@ -157,6 +157,25 @@ describe("CommentList", () => {
     expect(router.push).toHaveBeenCalledWith(
       "/login?next=%2Fadmin%2Fcomments%3Fpage%3D2",
     );
+  });
+
+  it("offers a ban of a commenter who can still be banned", async () => {
+    mutation.mockResolvedValue(new Response(null, { status: 201 }));
+    await list([
+      comment(3, { post: { visible: false } }),
+      comment(2, { commenter: { displayName: "Bob", banned: true } }),
+      comment(1, { commenter: { displayName: "Ada", admin: true } }),
+    ]);
+
+    expect(screen.queryByRole("button", { name: "Ban Bob" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Ban Ada" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Ban Grace" }));
+    await userEvent.click(screen.getByRole("button", { name: "Ban" }));
+
+    expect(mutation).toHaveBeenCalledWith("/api/admin/bans", {
+      method: "POST",
+      body: { userId: 3, deleteContent: false },
+    });
   });
 
   it("says when there are none", async () => {

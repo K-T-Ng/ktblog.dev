@@ -10,6 +10,7 @@ import {
   fetchAdminPostPage,
   fetchAdminProject,
   fetchAdminProjectPage,
+  fetchBanPage,
   fetchCommentSettings,
 } from "./admin";
 
@@ -123,6 +124,12 @@ describe("admin api", () => {
       () => fetchCommentSettings(),
       "/api/admin/comment-settings",
       { paused: true },
+    ],
+    [
+      "a page of bans",
+      () => fetchBanPage(1),
+      "/api/admin/bans?page=1",
+      { items: [], page: 1, size: 10, totalItems: 0, totalPages: 0 },
     ],
   ])(
     "reads %s as the signed-in user, never cached",

@@ -4,6 +4,8 @@ import { Pencil, Reply } from "lucide-react";
 import { useRef, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 
+import { BanDialog } from "@/components/admin/ban-dialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useCommentDraft } from "@/lib/comment-draft";
 
@@ -23,6 +25,7 @@ export function CommentActions({
   source,
   canReply,
   canDelete,
+  ban = null,
   children,
 }: {
   slug: string;
@@ -34,6 +37,8 @@ export function CommentActions({
   source: string | null;
   canReply: boolean;
   canDelete: boolean;
+  /** The commenter, for the admin who may ban them; null for others. */
+  ban?: { userId: number; banned: boolean } | null;
   children: ReactNode;
 }) {
   // A reply box is open as long as it has a draft, so an unsent one reappears.
@@ -120,6 +125,17 @@ export function CommentActions({
                 commentId={commentId}
                 commenterName={commenterName}
                 mine={mine}
+              />
+            ) : null}
+            {ban?.banned ? (
+              <Badge variant="destructive" className="self-center">
+                Banned
+              </Badge>
+            ) : ban ? (
+              <BanDialog
+                userId={ban.userId}
+                name={commenterName}
+                returnPath={`/posts/${slug}?through=${commentId}#comment-${commentId}`}
               />
             ) : null}
           </div>
