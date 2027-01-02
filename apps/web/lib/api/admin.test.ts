@@ -5,10 +5,12 @@ vi.mock("next/headers", () => ({
 }));
 
 import {
+  fetchAdminCommentPage,
   fetchAdminPost,
   fetchAdminPostPage,
   fetchAdminProject,
   fetchAdminProjectPage,
+  fetchCommentSettings,
 } from "./admin";
 
 describe("admin api", () => {
@@ -108,4 +110,35 @@ describe("admin api", () => {
     await expect(fetchAdminPost(7)).resolves.toBeNull();
     await expect(fetchAdminPost(7)).rejects.toThrow("answered 500");
   });
+
+  it.each([
+    [
+      "a page of comments",
+      () => fetchAdminCommentPage(1),
+      "/api/admin/comments?page=1",
+      { items: [], page: 1, size: 10, totalItems: 0, totalPages: 0 },
+    ],
+    [
+      "the comment settings",
+      () => fetchCommentSettings(),
+      "/api/admin/comment-settings",
+      { paused: true },
+    ],
+  ])(
+    "reads %s as the signed-in user, never cached",
+    async (_, read, path, body) => {
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(Response.json(body))
+        .mockResolvedValueOnce(new Response("boom", { status: 500 }));
+      vi.stubGlobal("fetch", fetchMock);
+
+      await expect(read()).resolves.toEqual(body);
+      const request: Request = fetchMock.mock.calls[0][0];
+      expect(request.url).toBe(`http://api.test:8080${path}`);
+      expect(request.headers.get("cookie")).toBe("SESSION=abc");
+      expect(request.cache).toBe("no-store");
+      await expect(read()).rejects.toThrow("answered 500");
+    },
+  );
 });

@@ -30,6 +30,7 @@ type FlowState = Pick<
   | "name"
   | "list"
   | "unpublishWarning"
+  | "deleteWarning"
   | "status"
   | "dirty"
   | "lock"
@@ -57,7 +58,7 @@ export function ContentEditorFrame({
 }) {
   const { noun, name, list, status, lock, editing, autosave, publication } =
     editor;
-  const { unpublishWarning } = editor;
+  const { unpublishWarning, deleteWarning } = editor;
   return (
     <>
       <h1 className="sr-only">{title || "Untitled"}</h1>
@@ -86,6 +87,7 @@ export function ContentEditorFrame({
           disabled={!editing || lock.signedOut}
           pending={publication.pending}
           unpublishWarning={unpublishWarning}
+          deleteWarning={deleteWarning}
           onPublish={editor.publish}
           onConfirmed={editor.runConfirmed}
         />

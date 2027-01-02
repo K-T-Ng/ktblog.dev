@@ -80,3 +80,29 @@ export async function fetchAdminAbout() {
   }
   return data;
 }
+
+export type AdminComment = components["schemas"]["AdminCommentResponse"];
+
+export async function fetchAdminCommentPage(page: number) {
+  const { data, response } = await createApiClient().GET(
+    "/api/admin/comments",
+    { params: { query: { page } }, ...(await asSignedInUser()) },
+  );
+  if (!data) {
+    throw new Error(`GET /api/admin/comments answered ${response.status}`);
+  }
+  return data;
+}
+
+export async function fetchCommentSettings() {
+  const { data, response } = await createApiClient().GET(
+    "/api/admin/comment-settings",
+    await asSignedInUser(),
+  );
+  if (!data) {
+    throw new Error(
+      `GET /api/admin/comment-settings answered ${response.status}`,
+    );
+  }
+  return data;
+}

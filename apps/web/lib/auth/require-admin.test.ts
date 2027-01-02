@@ -42,6 +42,9 @@ describe("requireAdmin", () => {
   it("lets the admin through", async () => {
     lookUpCurrentUser.mockResolvedValue({ id: 1, admin: true });
 
-    await expect(requireAdmin("/admin/posts")).resolves.toBeUndefined();
+    await expect(requireAdmin("/admin/posts")).resolves.toEqual({
+      id: 1,
+      admin: true,
+    });
   });
 });
