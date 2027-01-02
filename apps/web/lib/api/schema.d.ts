@@ -228,6 +228,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/bans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listBans"];
+        put?: never;
+        post: operations["createBan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects": {
         parameters: {
             query?: never;
@@ -420,6 +436,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/bans/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deleteBan"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -502,6 +534,11 @@ export interface components {
         CreateEditLockRequest: {
             takeOver: boolean;
         };
+        CreateBanRequest: {
+            /** Format: int64 */
+            userId: number;
+            deleteContent?: boolean;
+        };
         ProjectPage: {
             items: components["schemas"]["ProjectResponse"][];
             /** Format: int32 */
@@ -555,7 +592,7 @@ export interface components {
             commentCount: number;
             liked: boolean;
             /** @enum {string} */
-            commenting: "allowed" | "sign_in_required";
+            commenting: "allowed" | "sign_in_required" | "banned";
         };
         CommentResponse: {
             /** Format: int64 */
@@ -679,6 +716,26 @@ export interface components {
             /** Format: date-time */
             changedAt: string;
         };
+        BanPage: {
+            items: components["schemas"]["BanResponse"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalItems: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
+        BanResponse: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** @enum {string} */
+            provider: "github" | "google";
+            displayName?: string | null;
+        };
         AdminAboutResponse: {
             /** Format: int64 */
             id: number;
@@ -706,7 +763,7 @@ export interface components {
             detail: string;
             instance?: string | null;
             /** @enum {string|null} */
-            code?: "action_not_allowed" | "comment_not_found" | "edit_lock_held" | "edit_lock_lost" | "item_not_found" | "not_commenter" | "post_not_found" | "provider_not_found" | "publish_invalid" | "rate_limited" | "revision_conflict" | "slug_taken" | "user_not_found" | null;
+            code?: "action_not_allowed" | "admin_protected" | "ban_not_found" | "ban_target_not_found" | "comment_not_found" | "edit_lock_held" | "edit_lock_lost" | "item_not_found" | "not_commenter" | "post_not_found" | "provider_not_found" | "publish_invalid" | "rate_limited" | "revision_conflict" | "slug_taken" | "user_banned" | "user_not_found" | null;
             errors?: components["schemas"]["FieldError"][] | null;
             /** Format: int64 */
             retryAfterSeconds?: number | null;
@@ -1401,6 +1458,69 @@ export interface operations {
             };
         };
     };
+    listBans: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BanPage"];
+                };
+            };
+            /** @description Problem Details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemResponse"];
+                };
+            };
+        };
+    };
+    createBan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateBanRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Problem Details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemResponse"];
+                };
+            };
+        };
+    };
     listProjects: {
         parameters: {
             query?: {
@@ -1740,6 +1860,35 @@ export interface operations {
             header: {
                 "X-Edit-Lock": string;
             };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Problem Details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemResponse"];
+                };
+            };
+        };
+    };
+    deleteBan: {
+        parameters: {
+            query?: never;
+            header?: never;
             path: {
                 id: number;
             };

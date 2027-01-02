@@ -8,4 +8,5 @@ enum class Commenting(
 ) {
     ALLOWED("allowed"),
     SIGN_IN_REQUIRED("sign_in_required"),
+    BANNED("banned"),
 }

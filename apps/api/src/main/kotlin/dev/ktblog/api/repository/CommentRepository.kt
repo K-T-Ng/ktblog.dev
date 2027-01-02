@@ -40,11 +40,6 @@ interface CommentRepository : JpaRepository<Comment, Long> {
         itemId: Long,
     ): Comment?
 
-    fun findByIdAndItemIdAndDeletedAtIsNull(
-        id: Long,
-        itemId: Long,
-    ): Comment?
-
     fun findByIdAndDeletedAtIsNull(id: Long): Comment?
 
     /** Replaces the text and marks the comment as edited. Does nothing to a deleted comment. */
@@ -80,6 +75,16 @@ interface CommentRepository : JpaRepository<Comment, Long> {
     fun erase(
         @Param("id") id: Long,
     ): Int
+
+    /** [erase] for every comment of [userId]. */
+    @Modifying
+    @Query(
+        "UPDATE Comment c SET c.body = NULL, c.deletedAt = CURRENT_TIMESTAMP " +
+            "WHERE c.user.id = :userId AND c.deletedAt IS NULL",
+    )
+    fun eraseAllOfUser(
+        @Param("userId") userId: Long,
+    )
 
     fun countByItemIdAndDeletedAtIsNull(itemId: Long): Long
 

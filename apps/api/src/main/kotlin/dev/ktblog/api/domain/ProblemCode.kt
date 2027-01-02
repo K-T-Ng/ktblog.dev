@@ -7,6 +7,9 @@ enum class ProblemCode(
     @get:JsonValue val value: String,
 ) {
     ACTION_NOT_ALLOWED("action_not_allowed"),
+    ADMIN_PROTECTED("admin_protected"),
+    BAN_NOT_FOUND("ban_not_found"),
+    BAN_TARGET_NOT_FOUND("ban_target_not_found"),
     COMMENT_NOT_FOUND("comment_not_found"),
     EDIT_LOCK_HELD("edit_lock_held"),
     EDIT_LOCK_LOST("edit_lock_lost"),
@@ -18,5 +21,6 @@ enum class ProblemCode(
     RATE_LIMITED("rate_limited"),
     REVISION_CONFLICT("revision_conflict"),
     SLUG_TAKEN("slug_taken"),
+    USER_BANNED("user_banned"),
     USER_NOT_FOUND("user_not_found"),
 }

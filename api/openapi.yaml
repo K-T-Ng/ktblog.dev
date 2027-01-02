@@ -590,6 +590,62 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemResponse"
+  /api/admin/bans:
+    get:
+      tags:
+      - admin-ban-controller
+      operationId: listBans
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          maximum: 100000
+          minimum: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 10
+          maximum: 50
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BanPage"
+        default:
+          description: Problem Details
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
+    post:
+      tags:
+      - admin-ban-controller
+      operationId: createBan
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateBanRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+        default:
+          description: Problem Details
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
   /api/projects:
     get:
       tags:
@@ -879,6 +935,27 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemResponse"
+  /api/admin/bans/{id}:
+    delete:
+      tags:
+      - admin-ban-controller
+      operationId: deleteBan
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "204":
+          description: No Content
+        default:
+          description: Problem Details
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
 components:
   schemas:
     UpdateCommentRequest:
@@ -1122,6 +1199,16 @@ components:
           type: boolean
       required:
       - takeOver
+    CreateBanRequest:
+      type: object
+      properties:
+        userId:
+          type: integer
+          format: int64
+        deleteContent:
+          type: boolean
+      required:
+      - userId
     ProjectPage:
       type: object
       properties:
@@ -1253,6 +1340,7 @@ components:
           enum:
           - allowed
           - sign_in_required
+          - banned
       required:
       - commentCount
       - commenting
@@ -1571,6 +1659,53 @@ components:
       - status
       - summary
       - title
+    BanPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BanResponse"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+      required:
+      - items
+      - page
+      - size
+      - totalItems
+      - totalPages
+    BanResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        createdAt:
+          type: string
+          format: date-time
+        provider:
+          type: string
+          enum:
+          - github
+          - google
+        displayName:
+          type:
+          - string
+          - "null"
+      required:
+      - createdAt
+      - id
+      - provider
     AdminAboutResponse:
       type: object
       properties:
@@ -1644,6 +1779,9 @@ components:
           - "null"
           enum:
           - action_not_allowed
+          - admin_protected
+          - ban_not_found
+          - ban_target_not_found
           - comment_not_found
           - edit_lock_held
           - edit_lock_lost
@@ -1655,6 +1793,7 @@ components:
           - rate_limited
           - revision_conflict
           - slug_taken
+          - user_banned
           - user_not_found
         errors:
           type:

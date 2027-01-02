@@ -4,6 +4,7 @@ import dev.ktblog.api.domain.Commenting
 import dev.ktblog.api.domain.SignedInUser
 import dev.ktblog.api.dto.PostEngagementResponse
 import dev.ktblog.api.entity.PostLikeId
+import dev.ktblog.api.exception.UserBannedException
 import dev.ktblog.api.exception.UserNotFoundException
 import dev.ktblog.api.repository.CommentRepository
 import dev.ktblog.api.repository.PostLikeRepository
@@ -20,6 +21,7 @@ class EngagementService(
     private val postLikeRepository: PostLikeRepository,
     private val userRepository: UserRepository,
     private val commentRepository: CommentRepository,
+    private val banService: BanService,
     private val observationRegistry: ObservationRegistry,
 ) {
     @ObservedRead("engagement.get")
@@ -35,9 +37,16 @@ class EngagementService(
             likeCount = postLikeRepository.countByIdItemId(itemId),
             commentCount = commentRepository.countByItemIdAndDeletedAtIsNull(itemId),
             liked = userId != null && postLikeRepository.existsById(PostLikeId(itemId, userId)),
-            commenting = if (userId != null) Commenting.ALLOWED else Commenting.SIGN_IN_REQUIRED,
+            commenting = commentingOf(userId),
         )
     }
+
+    private fun commentingOf(userId: Long?): Commenting =
+        when {
+            userId == null -> Commenting.SIGN_IN_REQUIRED
+            banService.isBanned(userId) -> Commenting.BANNED
+            else -> Commenting.ALLOWED
+        }
 
     @ObservedWrite("like.create")
     @Transactional
@@ -59,13 +68,17 @@ class EngagementService(
         postLikeRepository.deleteIfPresent(id.itemId, id.userId)
     }
 
-    /** The like [user] may have on the post, for a write by a user who still exists. */
+    /**
+     * The like [user] may have on the post. Locks the user's row, so that a ban that erases likes cannot miss one that
+     * is being added.
+     */
     private fun likeOf(
         slug: String,
         user: SignedInUser,
     ): PostLikeId {
         observationRegistry.describeWrite(userId = user.userId)
-        if (!userRepository.existsById(user.userId)) throw UserNotFoundException()
+        userRepository.lock(user.userId) ?: throw UserNotFoundException()
+        if (banService.isBanned(user.userId)) throw UserBannedException()
         return PostLikeId(postRepository.visibleItemId(slug), user.userId)
     }
 }

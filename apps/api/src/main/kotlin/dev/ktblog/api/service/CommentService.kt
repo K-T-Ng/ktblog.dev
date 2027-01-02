@@ -9,10 +9,8 @@ import dev.ktblog.api.entity.Comment
 import dev.ktblog.api.exception.CommentNotFoundException
 import dev.ktblog.api.exception.NotCommenterException
 import dev.ktblog.api.exception.RateLimitedException
-import dev.ktblog.api.exception.UserNotFoundException
 import dev.ktblog.api.repository.CommentRepository
 import dev.ktblog.api.repository.PostRepository
-import dev.ktblog.api.repository.UserRepository
 import io.micrometer.observation.ObservationRegistry
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -24,7 +22,7 @@ private const val THREADS_PER_STEP = 20
 class CommentService(
     private val postRepository: PostRepository,
     private val commentRepository: CommentRepository,
-    private val userRepository: UserRepository,
+    private val commenters: Commenters,
     private val adminAllowlist: AdminAllowlist,
     private val outbox: Outbox,
     private val observationRegistry: ObservationRegistry,
@@ -75,18 +73,20 @@ class CommentService(
     ): Long {
         observationRegistry.describeWrite(userId = user.userId)
         // The lock comes first: it makes parallel posts of one user count each other against the rate limit.
-        userRepository.lock(user.userId) ?: throw UserNotFoundException()
+        commenters.lock(user.userId)
+        commenters.refuseBanned(user.userId)
         val itemId = postRepository.visibleItemId(slug)
         val target =
             replyToId?.let {
-                commentRepository.findByIdAndItemIdAndDeletedAtIsNull(it, itemId) ?: throw CommentNotFoundException(it)
+                commentRepository.findByIdAndItemId(it, itemId)?.takeIf { found -> found.deletedAt == null }
+                    ?: throw CommentNotFoundException(it)
             }
         checkRateLimit(user)
         val comment =
             commentRepository.save(
                 Comment(
                     itemId = itemId,
-                    user = userRepository.getReferenceById(user.userId),
+                    user = commenters.reference(user.userId),
                     threadId = target?.let { it.threadId ?: it.id },
                     replyToId = target?.id,
                     body = body,
@@ -108,6 +108,7 @@ class CommentService(
     ) {
         val comment = commentToChange(id, user)
         if (comment.user?.id != user.userId) throw NotCommenterException()
+        commenters.refuseBanned(user.userId)
         if (comment.body == body) return
         checkEditInterval(id, user)
         // The admin may have deleted it since it was read.
@@ -137,7 +138,7 @@ class CommentService(
     ): Comment {
         observationRegistry.describeWrite(userId = user.userId)
         observationRegistry.currentObservation?.highCardinalityKeyValue("comment.id", id.toString())
-        userRepository.lock(user.userId) ?: throw UserNotFoundException()
+        commenters.lock(user.userId)
         return commentRepository
             .findByIdAndDeletedAtIsNull(id)
             ?.takeIf { postRepository.existsByItemIdAndVisibleTrue(it.itemId) }
