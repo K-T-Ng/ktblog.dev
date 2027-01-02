@@ -39,7 +39,7 @@ Requests are denied by default: any route not listed in `SecurityConfig` require
   - `domain/Provider.kt`
   - `SignInService.profileOf`
   - the registration in `oauth2-clients.yml` and its credentials in `application.yml`
-  - a new Liquibase changeset for the `users.provider` `CHECK`
+  - a new Liquibase changeset for the `users.provider` and `bans.provider` `CHECK`s
   - the env table in `AGENTS.md`, and the variables in `infra/` and `deploy.yml`
   - credential placeholders in `apps/api/pom.xml` (OpenAPI generation), `apps/api/src/test/resources/application.yml` and `.github/workflows/infra.yml`
   - the secrets table in `docs/runbooks/provision-production.md`
