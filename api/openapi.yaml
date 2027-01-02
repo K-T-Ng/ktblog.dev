@@ -841,6 +841,19 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemResponse"
+    delete:
+      tags:
+      - auth-controller
+      operationId: deleteCurrentUser
+      responses:
+        "204":
+          description: No Content
+        default:
+          description: Problem Details
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemResponse"
   /api/auth/csrf:
     get:
       tags:
