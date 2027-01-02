@@ -320,6 +320,11 @@
   box-shadow: inset 2px 0 0 var(--primary);
 }
 
+/* Code in comments has no window frame. */
+.comment-body pre {
+  border: 1px solid var(--border);
+}
+
 /* GFM (spec 3.9) */
 .table-scroll {
   margin-block: 1.5rem;
@@ -502,10 +507,10 @@
 .heading-anchor:focus-visible {
   opacity: 1;
 }
-.code-window .line span[style*="--shiki-token-function"] {
+:is(.code-window, .comment-body) .line span[style*="--shiki-token-function"] {
   font-weight: 500;
 }
-.code-window .line span[style*="--shiki-token-comment"] {
+:is(.code-window, .comment-body) .line span[style*="--shiki-token-comment"] {
   font-style: italic;
 }
 

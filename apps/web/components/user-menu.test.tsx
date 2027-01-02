@@ -21,7 +21,8 @@ beforeEach(() => {
 });
 
 import { SignInLink } from "./sign-in-link";
-import { initials, UserMenu, UserSummary } from "./user-menu";
+import { UserMenu, UserSummary } from "./user-menu";
+import { initials } from "@/lib/initials";
 
 const user = {
   id: 7,

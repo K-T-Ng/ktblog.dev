@@ -84,6 +84,14 @@ function TocList({
           );
         })}
         <li>
+          <a
+            href="#comments"
+            className="text-muted-foreground hover:text-foreground block border-l-2 border-transparent py-0.5 pl-3"
+          >
+            Comments
+          </a>
+        </li>
+        <li>
           <button
             type="button"
             onClick={scrollToTop}
