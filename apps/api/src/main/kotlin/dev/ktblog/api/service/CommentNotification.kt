@@ -27,6 +27,7 @@ private const val TIMEOUT_SECONDS = 5L
 class CommentNotification(
     private val commentRepository: CommentRepository,
     private val postRepository: PostRepository,
+    private val banService: BanService,
     private val jsonMapper: JsonMapper,
     @Value("\${ktblog.discord.webhook-url}") private val webhookUrl: String,
     @Value("\${ktblog.site-url}") private val siteUrl: String,
@@ -42,7 +43,11 @@ class CommentNotification(
         val id = jsonMapper.treeToValue(payload, CommentEvent::class.java).commentId
         val comment = commentRepository.findByIdAndDeletedAtIsNull(id)
         val post = comment?.let { postRepository.findByItemId(it.itemId) }?.takeIf { it.visible }
-        return if (comment == null || post == null) Delivery.Skipped else send(message(type, comment, post))
+        return if (comment == null || post == null || banService.isCommenterBanned(id)) {
+            Delivery.Skipped
+        } else {
+            send(message(type, comment, post))
+        }
     }
 
     private fun message(

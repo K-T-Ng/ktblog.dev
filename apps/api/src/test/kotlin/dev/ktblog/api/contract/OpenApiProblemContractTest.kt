@@ -48,6 +48,9 @@ class OpenApiProblemContractTest(
         assertThat(read<List<String>>("$.components.schemas.ProblemResponse.properties.code.enum"))
             .containsExactlyInAnyOrder(
                 "action_not_allowed",
+                "admin_protected",
+                "ban_not_found",
+                "ban_target_not_found",
                 "comment_not_found",
                 "edit_lock_held",
                 "edit_lock_lost",
@@ -59,6 +62,7 @@ class OpenApiProblemContractTest(
                 "rate_limited",
                 "revision_conflict",
                 "slug_taken",
+                "user_banned",
                 "user_not_found",
             )
     }

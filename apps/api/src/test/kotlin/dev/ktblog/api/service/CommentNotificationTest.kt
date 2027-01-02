@@ -50,6 +50,7 @@ class CommentNotificationTest(
     @BeforeEach
     fun seed() {
         jdbc.sql("DELETE FROM outbox_events").update()
+        jdbc.sql("DELETE FROM bans").update()
         jdbc.sql("DELETE FROM content_items").update()
         jdbc.sql("DELETE FROM users WHERE provider_user_id LIKE 'notify-%'").update()
         jdbc
@@ -130,6 +131,8 @@ class CommentNotificationTest(
             "UPDATE comments SET body = NULL, deleted_at = now()",
             "DELETE FROM content_items",
             "UPDATE posts SET visible = FALSE",
+            "INSERT INTO bans (provider, provider_user_id) SELECT provider, provider_user_id FROM users " +
+                "ON CONFLICT DO NOTHING",
         ],
     )
     fun `nothing is sent when the comment can no longer be read at delivery`(change: String) {

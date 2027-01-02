@@ -29,4 +29,10 @@ interface PostLikeRepository : Repository<PostLike, PostLikeId> {
         @Param("itemId") itemId: Long,
         @Param("userId") userId: Long,
     )
+
+    @Modifying
+    @Query("DELETE FROM post_likes WHERE user_id = :userId", nativeQuery = true)
+    fun deleteAllOfUser(
+        @Param("userId") userId: Long,
+    )
 }
