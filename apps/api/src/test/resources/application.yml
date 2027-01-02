@@ -51,6 +51,10 @@ management:
         otlp:
           enabled: false
 ktblog:
+  site-url: http://localhost:8080
+  discord:
+    # Nothing listens there; the tests of the notification bring their own server.
+    webhook-url: http://localhost:1/webhook
   outbox:
     # Off, so that tests decide when events are delivered.
     delivery-cron: "-"

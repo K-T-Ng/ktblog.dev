@@ -39,6 +39,8 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-placeholder}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-placeholder}
       ADMIN_GITHUB_USER_IDS: ${ADMIN_GITHUB_USER_IDS:-0}
+      DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:-placeholder}
+      SITE_URL: ${SITE_URL:-http://localhost:${CADDY_PORT:-8080}}
       SPRING_LIQUIBASE_CONTEXTS: dev
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
       OTEL_SERVICE_NAME: ktblog-api

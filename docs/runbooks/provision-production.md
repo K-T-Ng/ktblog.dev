@@ -111,12 +111,15 @@ usermod -aG docker deploy
 | `OAUTH_GITHUB_CLIENT_ID`, `OAUTH_GITHUB_CLIENT_SECRET` | production GitHub OAuth App (GitHub rejects secret names starting with `GITHUB_`; the deploy writes them to `.env` as `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`) (callback `https://ktblog.dev/api/auth/callback/github`) |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | production Google OAuth client (callback `https://ktblog.dev/api/auth/callback/google`) |
 | `ADMIN_GITHUB_USER_IDS` | comma-separated numeric GitHub user ids of the admin |
+| `DISCORD_WEBHOOK_URL` | webhook of the Discord channel for comment notifications (channel settings → Integrations → Webhooks), without `'`. Anyone with the URL can post to the channel |
 | `GRAFANA_CLOUD_OTLP_ENDPOINT` | OTLP endpoint from Grafana Cloud |
 | `GRAFANA_CLOUD_INSTANCE_ID` | Grafana Cloud instance ID |
 | `GRAFANA_CLOUD_API_TOKEN` | token from step 1 |
 | `BACKUP_R2_ENDPOINT` | `https://<account-id>.r2.cloudflarestorage.com` (§10.1) |
 | `BACKUP_R2_ACCESS_KEY_ID`, `BACKUP_R2_SECRET_ACCESS_KEY` | the bucket-scoped R2 token (§10.1) |
 | `BACKUP_ENCRYPTION_PASSWORD` | the backup password, without `'` (§10.2) |
+
+`SITE_URL`, the public base URL in links of notifications, is not a secret: the deploy workflow sets it to `https://ktblog.dev`.
 
 4. Container images are pulled from `ghcr.io/k-t-ng/ktblog-api` and `ktblog-web`. Make both packages public in GitHub (Package settings), or run `docker login ghcr.io` on the VPS as `deploy` with a read-only `read:packages` token.
 

@@ -210,6 +210,8 @@
                                 <GOOGLE_CLIENT_ID>openapi-generation</GOOGLE_CLIENT_ID>
                                 <GOOGLE_CLIENT_SECRET>openapi-generation</GOOGLE_CLIENT_SECRET>
                                 <ADMIN_GITHUB_USER_IDS>0</ADMIN_GITHUB_USER_IDS>
+                                <DISCORD_WEBHOOK_URL>http://localhost/openapi-generation</DISCORD_WEBHOOK_URL>
+                                <SITE_URL>http://localhost</SITE_URL>
                             </environmentVariables>
                             <arguments>
                                 <argument>--server.port=${openapi.server.port}</argument>
