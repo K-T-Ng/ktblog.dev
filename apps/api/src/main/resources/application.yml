@@ -63,5 +63,8 @@ management:
       export:
         url: ${OTEL_EXPORTER_OTLP_ENDPOINT}/v1/metrics
 ktblog:
+  outbox:
+    # How often due events are delivered; "-" turns it off.
+    delivery-cron: "*/5 * * * * *"
   auth:
     admin-github-user-ids: ${ADMIN_GITHUB_USER_IDS}
