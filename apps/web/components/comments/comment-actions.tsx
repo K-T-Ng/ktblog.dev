@@ -1,7 +1,8 @@
 "use client";
 
 import { Reply } from "lucide-react";
-import { useState } from "react";
+import { useRef } from "react";
+import { flushSync } from "react-dom";
 
 import { Button } from "@/components/ui/button";
 import { useCommentDraft } from "@/lib/comment-draft";
@@ -22,20 +23,23 @@ export function CommentActions({
 }) {
   // A reply box is open as long as it has a draft, so an unsent one reappears.
   const [draft, setDraft] = useCommentDraft(slug, commentId);
-  const [asked, setAsked] = useState(false);
+  const replyRef = useRef<HTMLButtonElement>(null);
+  const boxRef = useRef<HTMLTextAreaElement>(null);
 
   return (
     <>
       <div className="mt-1 -ml-2">
         <Button
+          ref={replyRef}
           variant="ghost"
           size="xs"
           className="text-muted-foreground"
           aria-label={`Reply to ${commenterName}`}
           aria-expanded={draft !== null}
           onClick={() => {
-            setAsked(true);
-            setDraft(draft ?? "");
+            // The box has to exist before it can take the focus.
+            flushSync(() => setDraft(draft ?? ""));
+            boxRef.current?.focus();
           }}
         >
           <Reply aria-hidden="true" />
@@ -48,10 +52,11 @@ export function CommentActions({
             slug={slug}
             name={name}
             replyToId={commentId}
-            autoFocus={asked}
+            textRef={boxRef}
             onCancel={() => {
-              setAsked(false);
               setDraft(null);
+              // Cancel goes away with the box, and would take the focus along.
+              replyRef.current?.focus();
             }}
           />
         </div>

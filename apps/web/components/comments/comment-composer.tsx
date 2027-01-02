@@ -1,7 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useId, useState, useTransition, type FormEvent } from "react";
+import {
+  useId,
+  useState,
+  useTransition,
+  type FormEvent,
+  type Ref,
+} from "react";
 
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -36,13 +42,13 @@ export function CommentComposer({
   slug,
   name,
   replyToId,
-  autoFocus,
+  textRef,
   onCancel,
 }: {
   slug: string;
   name: string | null;
   replyToId?: number;
-  autoFocus?: boolean;
+  textRef?: Ref<HTMLTextAreaElement>;
   onCancel?: () => void;
 }) {
   const router = useRouter();
@@ -94,7 +100,7 @@ export function CommentComposer({
         value={text}
         onChange={(event) => setDraft(event.target.value)}
         readOnly={pending}
-        autoFocus={autoFocus}
+        ref={textRef}
         maxLength={MAX_LENGTH}
         rows={reply ? 2 : 3}
         placeholder={

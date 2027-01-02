@@ -170,20 +170,27 @@ describe("CommentThreads", () => {
     expect(screen.getByText("Linus")).toBeTruthy();
   });
 
-  it("asks a signed-out reader to sign in, and back to the comments", async () => {
-    engagementRead.mockResolvedValue({ commenting: "sign_in_required" });
-    threadsRead.mockResolvedValue(oneThread);
+  it.each([
+    [{}, "/login?next=%2Fposts%2Fa%23comments"],
+    [{ through: "25" }, "/login?next=%2Fposts%2Fa%3Fthrough%3D25%23comments"],
+    [{ through: "nonsense" }, "/login?next=%2Fposts%2Fa%23comments"],
+  ])(
+    "asks a signed-out reader to sign in, and back to the comments shown (%j)",
+    async (searchParams, signIn) => {
+      engagementRead.mockResolvedValue({ commenting: "sign_in_required" });
+      threadsRead.mockResolvedValue(oneThread);
 
-    await threads();
+      await threads(searchParams);
 
-    expect(
-      screen
-        .getByRole("link", { name: "Sign in to comment" })
-        .getAttribute("href"),
-    ).toBe("/login?next=%2Fposts%2Fa%23comments");
-    expect(screen.queryByRole("textbox")).toBeNull();
-    expect(screen.queryByRole("button", { name: /^Reply/ })).toBeNull();
-  });
+      expect(
+        screen
+          .getByRole("link", { name: "Sign in to comment" })
+          .getAttribute("href"),
+      ).toBe(signIn);
+      expect(screen.queryByRole("textbox")).toBeNull();
+      expect(screen.queryByRole("button", { name: /^Reply/ })).toBeNull();
+    },
+  );
 
   it("offers no writing when the API cannot say who may", async () => {
     engagementRead.mockResolvedValue(null);

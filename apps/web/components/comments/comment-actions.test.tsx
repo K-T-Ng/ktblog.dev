@@ -65,4 +65,27 @@ describe("CommentActions", () => {
     expect(box()!.value).toBe("Half");
     expect(document.activeElement).toBe(document.body);
   });
+
+  it.each([
+    ["it has just opened", false],
+    ["it was restored from a draft", true],
+  ])("puts the focus in the open box when %s", async (_, restored) => {
+    if (restored) sessionStorage.setItem("comment-draft:outbox:7", "Half");
+    actions();
+    if (!restored) await userEvent.click(reply());
+    (document.activeElement as HTMLElement).blur();
+
+    await userEvent.click(reply());
+
+    expect(document.activeElement).toBe(box());
+  });
+
+  it("returns the focus to Reply after Cancel", async () => {
+    actions();
+    await userEvent.click(reply());
+
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(document.activeElement).toBe(reply());
+  });
 });

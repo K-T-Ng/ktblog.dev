@@ -37,11 +37,10 @@ export async function CommentThreads({
   searchParams: SearchParams;
 }) {
   const { through } = await searchParams;
+  const shownThrough =
+    typeof through === "string" ? parseItemId(through) : null;
   const [threadWindow, engagement, user] = await Promise.all([
-    fetchCommentThreads(
-      slug,
-      typeof through === "string" ? parseItemId(through) : null,
-    ),
+    fetchCommentThreads(slug, shownThrough),
     fetchEngagement(slug),
     getCurrentUser(),
   ]);
@@ -116,7 +115,7 @@ export async function CommentThreads({
       <div className="mt-8">
         {canComment ? <CommentComposer slug={slug} name={name} /> : null}
         {engagement?.commenting === "sign_in_required" ? (
-          <SignInToComment slug={slug} />
+          <SignInToComment slug={slug} through={shownThrough} />
         ) : null}
       </div>
       <CommentTarget />
@@ -124,14 +123,23 @@ export async function CommentThreads({
   );
 }
 
-function SignInToComment({ slug }: { slug: string }) {
+function SignInToComment({
+  slug,
+  through,
+}: {
+  slug: string;
+  through: number | null;
+}) {
+  // As many threads as now, so that an unsent reply among them shows again.
+  const shown = through === null ? "" : `?through=${through}`;
+
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed px-4 py-3 text-sm">
       <p className="text-muted-foreground mr-auto">
         Join in with your GitHub or Google sign-in.
       </p>
       <Link
-        href={`/login?next=${encodeURIComponent(`/posts/${slug}#comments`)}`}
+        href={`/login?next=${encodeURIComponent(`/posts/${slug}${shown}#comments`)}`}
         className={buttonVariants()}
       >
         Sign in to comment
