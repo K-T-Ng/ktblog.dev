@@ -1,6 +1,6 @@
 "use client";
 
-import { LogOut, PenLine } from "lucide-react";
+import { CircleUserRound, LogOut, PenLine } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -68,6 +68,10 @@ export function UserMenu({ user }: { user: CurrentUser }) {
       <DropdownMenuContent align="end" className="min-w-48">
         <UserSummary user={user} />
         <DropdownMenuSeparator />
+        <DropdownMenuItem render={<Link href="/account" />}>
+          <CircleUserRound aria-hidden="true" />
+          Account
+        </DropdownMenuItem>
         {user.admin ? (
           <DropdownMenuItem render={<Link href="/admin" />}>
             <PenLine aria-hidden="true" />

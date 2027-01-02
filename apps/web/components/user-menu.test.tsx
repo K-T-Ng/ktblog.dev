@@ -132,6 +132,17 @@ describe("UserMenu sign out", () => {
     expect(screen.queryByRole("menuitem", { name: "Admin" })).toBeNull();
   });
 
+  it("links to the account page", async () => {
+    const actor = userEvent.setup();
+    render(<UserMenu user={user} />);
+    await actor.click(
+      screen.getByRole("button", { name: "Account menu for Ada Lovelace" }),
+    );
+
+    const link = await screen.findByRole("menuitem", { name: "Account" });
+    expect(link.getAttribute("href")).toBe("/account");
+  });
+
   it("clears the failure when a retry succeeds", async () => {
     mutation
       .mockResolvedValueOnce(new Response(null, { status: 500 }))
