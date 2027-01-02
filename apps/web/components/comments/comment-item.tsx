@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 import { DateLabel } from "@/components/date-label";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -13,11 +14,13 @@ export function CommentItem({
   comment,
   html,
   reply = false,
+  actions,
 }: {
   slug: string;
   comment: PostComment;
   html: string;
   reply?: boolean;
+  actions?: ReactNode;
 }) {
   const { id, commenter, createdAt, editedAt, replyingTo } = comment;
 
@@ -62,6 +65,7 @@ export function CommentItem({
               className="comment-body prose prose-sm dark:prose-invert mt-1 max-w-none break-words"
               dangerouslySetInnerHTML={{ __html: html }}
             />
+            {actions}
           </div>
         </>
       ) : (

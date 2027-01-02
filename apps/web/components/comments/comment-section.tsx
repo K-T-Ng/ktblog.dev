@@ -5,9 +5,12 @@ import { EmptyState } from "@/components/empty-state";
 import { buttonVariants } from "@/components/ui/button";
 import { fetchCommentThreads, type PostComment } from "@/lib/api/comments";
 import { fetchEngagement } from "@/lib/api/engagement";
+import { getCurrentUser } from "@/lib/auth/current-user";
 import { renderComment } from "@/lib/comment-markdown";
 import { parseItemId } from "@/lib/item-id";
 
+import { CommentActions } from "./comment-actions";
+import { CommentComposer } from "./comment-composer";
 import { CommentItem } from "./comment-item";
 import { CommentTarget } from "./comment-target";
 import { CommentsSkeleton } from "./comments-skeleton";
@@ -34,10 +37,13 @@ export async function CommentThreads({
   searchParams: SearchParams;
 }) {
   const { through } = await searchParams;
-  const threadWindow = await fetchCommentThreads(
-    slug,
-    typeof through === "string" ? parseItemId(through) : null,
-  );
+  const shownThrough =
+    typeof through === "string" ? parseItemId(through) : null;
+  const [threadWindow, engagement, user] = await Promise.all([
+    fetchCommentThreads(slug, shownThrough),
+    fetchEngagement(slug),
+    getCurrentUser(),
+  ]);
 
   if (!threadWindow) {
     return (
@@ -47,9 +53,8 @@ export async function CommentThreads({
       </div>
     );
   }
-  if (threadWindow.threads.length === 0) {
-    return <EmptyState>No comments yet. Be the first.</EmptyState>;
-  }
+  const canComment = engagement?.commenting === "allowed";
+  const name = user?.displayName ?? null;
 
   const item = async (comment: PostComment, reply?: boolean) => (
     <li key={comment.id}>
@@ -58,6 +63,16 @@ export async function CommentThreads({
         comment={comment}
         html={await renderComment(comment.body ?? "")}
         reply={reply}
+        actions={
+          canComment && comment.commenter ? (
+            <CommentActions
+              slug={slug}
+              commentId={comment.id}
+              commenterName={comment.commenter.displayName}
+              name={name}
+            />
+          ) : null
+        }
       />
     </li>
   );
@@ -80,7 +95,11 @@ export async function CommentThreads({
 
   return (
     <>
-      <ul className="divide-y">{threads}</ul>
+      {threads.length > 0 ? (
+        <ul className="divide-y">{threads}</ul>
+      ) : (
+        <EmptyState>No comments yet. Be the first.</EmptyState>
+      )}
       {threadWindow.nextThrough != null ? (
         <div className="mt-4 text-center">
           <Link
@@ -93,8 +112,39 @@ export async function CommentThreads({
           </Link>
         </div>
       ) : null}
+      <div className="mt-8">
+        {canComment ? <CommentComposer slug={slug} name={name} /> : null}
+        {engagement?.commenting === "sign_in_required" ? (
+          <SignInToComment slug={slug} through={shownThrough} />
+        ) : null}
+      </div>
       <CommentTarget />
     </>
+  );
+}
+
+function SignInToComment({
+  slug,
+  through,
+}: {
+  slug: string;
+  through: number | null;
+}) {
+  // As many threads as now, so that an unsent reply among them shows again.
+  const shown = through === null ? "" : `?through=${through}`;
+
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed px-4 py-3 text-sm">
+      <p className="text-muted-foreground mr-auto">
+        Join in with your GitHub or Google sign-in.
+      </p>
+      <Link
+        href={`/login?next=${encodeURIComponent(`/posts/${slug}${shown}#comments`)}`}
+        className={buttonVariants()}
+      >
+        Sign in to comment
+      </Link>
+    </div>
   );
 }
 

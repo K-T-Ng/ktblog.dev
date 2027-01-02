@@ -3,14 +3,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const threadsRead = vi.hoisted(() => vi.fn());
 const engagementRead = vi.hoisted(() => vi.fn());
+const userRead = vi.hoisted(() => vi.fn());
 // Tested on its own in Node: Shiki cannot load its engine under jsdom.
 vi.mock("@/lib/comment-markdown", () => ({
   renderComment: async (body: string) => `<p>rendered ${body}</p>`,
 }));
 vi.mock("@/lib/api/comments", () => ({ fetchCommentThreads: threadsRead }));
 vi.mock("@/lib/api/engagement", () => ({ fetchEngagement: engagementRead }));
+vi.mock("@/lib/auth/current-user", () => ({ getCurrentUser: userRead }));
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ refresh: vi.fn() }),
+  useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
 }));
 
@@ -37,7 +39,22 @@ const threads = async (searchParams: Record<string, string | string[]> = {}) =>
 const item = (id: number) => document.getElementById(`comment-${id}`)!;
 
 describe("CommentThreads", () => {
-  beforeEach(() => threadsRead.mockReset());
+  beforeEach(() => {
+    sessionStorage.clear();
+    threadsRead.mockReset();
+    engagementRead.mockResolvedValue({ commenting: "allowed" });
+    userRead.mockResolvedValue({ displayName: "Linus" });
+  });
+
+  const oneThread = {
+    threads: [
+      {
+        comment: comment(1, { body: null, commenter: null }),
+        replies: [comment(2)],
+      },
+    ],
+    nextThrough: null,
+  };
 
   it("shows threads and replies in the order of the API", async () => {
     threadsRead.mockResolvedValue({
@@ -137,6 +154,55 @@ describe("CommentThreads", () => {
 
     expect(screen.getByText("No comments yet. Be the first.")).toBeTruthy();
     expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.getByRole("textbox", { name: "Your comment" })).toBeTruthy();
+  });
+
+  it("offers a user a reply to each comment that is not deleted, and a new comment", async () => {
+    threadsRead.mockResolvedValue(oneThread);
+
+    await threads();
+
+    expect(
+      within(item(2)).getByRole("button", { name: "Reply to Ada Lovelace" }),
+    ).toBeTruthy();
+    expect(within(item(1)).queryByRole("button")).toBeNull();
+    expect(screen.getByRole("textbox", { name: "Your comment" })).toBeTruthy();
+    expect(screen.getByText("Linus")).toBeTruthy();
+  });
+
+  it.each([
+    [{}, "/login?next=%2Fposts%2Fa%23comments"],
+    [{ through: "25" }, "/login?next=%2Fposts%2Fa%3Fthrough%3D25%23comments"],
+    [{ through: "nonsense" }, "/login?next=%2Fposts%2Fa%23comments"],
+  ])(
+    "asks a signed-out reader to sign in, and back to the comments shown (%j)",
+    async (searchParams, signIn) => {
+      engagementRead.mockResolvedValue({ commenting: "sign_in_required" });
+      threadsRead.mockResolvedValue(oneThread);
+
+      await threads(searchParams);
+
+      expect(
+        screen
+          .getByRole("link", { name: "Sign in to comment" })
+          .getAttribute("href"),
+      ).toBe(signIn);
+      expect(screen.queryByRole("textbox")).toBeNull();
+      expect(screen.queryByRole("button", { name: /^Reply/ })).toBeNull();
+    },
+  );
+
+  it("offers no writing when the API cannot say who may", async () => {
+    engagementRead.mockResolvedValue(null);
+    threadsRead.mockResolvedValue(oneThread);
+
+    await threads();
+
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(
+      screen.queryByRole("link", { name: "Sign in to comment" }),
+    ).toBeNull();
   });
 
   it("offers Try again when the comments cannot be loaded", async () => {
