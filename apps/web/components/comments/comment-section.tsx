@@ -9,7 +9,6 @@ import { getCurrentUser } from "@/lib/auth/current-user";
 import { renderComment } from "@/lib/comment-markdown";
 import { parseItemId } from "@/lib/item-id";
 
-import { CommentActions } from "./comment-actions";
 import { CommentComposer } from "./comment-composer";
 import { CommentItem } from "./comment-item";
 import { CommentTarget } from "./comment-target";
@@ -56,6 +55,22 @@ export async function CommentThreads({
   const canComment = engagement?.commenting === "allowed";
   const name = user?.displayName ?? null;
 
+  // What the reader may do with one comment; null for nothing at all.
+  const actionsOn = ({ id, body, commenter, mine }: PostComment) => {
+    const canDelete = mine || (user?.admin ?? false);
+    if (!commenter || (!canComment && !canDelete)) return null;
+    return {
+      slug,
+      commentId: id,
+      commenterName: commenter.displayName,
+      name,
+      mine,
+      source: mine && canComment ? (body ?? null) : null,
+      canReply: canComment,
+      canDelete,
+    };
+  };
+
   const item = async (comment: PostComment, reply?: boolean) => (
     <li key={comment.id}>
       <CommentItem
@@ -63,16 +78,7 @@ export async function CommentThreads({
         comment={comment}
         html={await renderComment(comment.body ?? "")}
         reply={reply}
-        actions={
-          canComment && comment.commenter ? (
-            <CommentActions
-              slug={slug}
-              commentId={comment.id}
-              commenterName={comment.commenter.displayName}
-              name={name}
-            />
-          ) : null
-        }
+        actions={actionsOn(comment)}
       />
     </li>
   );

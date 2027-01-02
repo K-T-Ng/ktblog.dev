@@ -170,6 +170,50 @@ describe("CommentThreads", () => {
     expect(screen.getByText("Linus")).toBeTruthy();
   });
 
+  const own = {
+    threads: [{ comment: comment(1, { mine: true }), replies: [comment(2)] }],
+    nextThrough: null,
+  };
+
+  const actionsOf = (id: number) =>
+    within(item(id))
+      .queryAllByRole("button")
+      .map((button) => button.textContent);
+
+  it.each([
+    ["a user", "allowed", false, ["Reply", "Edit", "Delete"], ["Reply"]],
+    [
+      "the admin",
+      "allowed",
+      true,
+      ["Reply", "Edit", "Delete"],
+      ["Reply", "Delete"],
+    ],
+    ["a banned user", "banned", false, ["Delete"], []],
+    ["a user during a pause", "paused", false, ["Delete"], []],
+  ])(
+    "offers %s on their own and on another comment what they may do",
+    async (_, commenting, admin, onOwn, onOther) => {
+      engagementRead.mockResolvedValue({ commenting });
+      userRead.mockResolvedValue({ displayName: "Linus", admin });
+      threadsRead.mockResolvedValue(own);
+
+      await threads();
+
+      expect(actionsOf(1)).toEqual(onOwn);
+      expect(actionsOf(2)).toEqual(onOther);
+    },
+  );
+
+  it("still lets a commenter delete when the API cannot say who may write", async () => {
+    engagementRead.mockResolvedValue(null);
+    threadsRead.mockResolvedValue(own);
+
+    await threads();
+
+    expect(actionsOf(1)).toEqual(["Delete"]);
+  });
+
   it.each([
     [{}, "/login?next=%2Fposts%2Fa%23comments"],
     [{ through: "25" }, "/login?next=%2Fposts%2Fa%3Fthrough%3D25%23comments"],

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { ComponentProps } from "react";
 
 import { DateLabel } from "@/components/date-label";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -7,6 +7,8 @@ import { Badge } from "@/components/ui/badge";
 import type { PostComment } from "@/lib/api/comments";
 import { initials } from "@/lib/initials";
 import { cn } from "@/lib/utils";
+
+import { CommentActions } from "./comment-actions";
 
 /** One comment, or the placeholder of a deleted one. `html` is its rendered body. */
 export function CommentItem({
@@ -20,9 +22,16 @@ export function CommentItem({
   comment: PostComment;
   html: string;
   reply?: boolean;
-  actions?: ReactNode;
+  /** Left out for a reader who may do nothing with this comment. */
+  actions?: Omit<ComponentProps<typeof CommentActions>, "children"> | null;
 }) {
   const { id, commenter, createdAt, editedAt, replyingTo } = comment;
+  const text = (
+    <div
+      className="comment-body prose prose-sm dark:prose-invert mt-1 max-w-none break-words"
+      dangerouslySetInnerHTML={{ __html: html }}
+    />
+  );
 
   return (
     <div
@@ -61,11 +70,11 @@ export function CommentItem({
                 replying to {replyingTo}
               </p>
             ) : null}
-            <div
-              className="comment-body prose prose-sm dark:prose-invert mt-1 max-w-none break-words"
-              dangerouslySetInnerHTML={{ __html: html }}
-            />
-            {actions}
+            {actions ? (
+              <CommentActions {...actions}>{text}</CommentActions>
+            ) : (
+              text
+            )}
           </div>
         </>
       ) : (
