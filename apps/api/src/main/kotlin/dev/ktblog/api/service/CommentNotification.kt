@@ -39,7 +39,7 @@ class CommentNotification(
         type: String,
         payload: JsonNode,
     ): Delivery {
-        val id = payload.get("commentId").asLong()
+        val id = jsonMapper.treeToValue(payload, CommentEvent::class.java).commentId
         val comment = commentRepository.findByIdAndDeletedAtIsNull(id)
         val post = comment?.let { postRepository.findByItemId(it.itemId) }?.takeIf { it.visible }
         return if (comment == null || post == null) Delivery.Skipped else send(message(type, comment, post))
@@ -70,7 +70,9 @@ class CommentNotification(
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(jsonMapper.writeValueAsString(body)))
                 .build()
-        val response = client.send(request, HttpResponse.BodyHandlers.discarding())
+        // The request timeout ends with the headers, so the body, which nothing reads, must not be waited for.
+        val response = client.send(request, HttpResponse.BodyHandlers.ofInputStream())
+        response.body().close()
         val status = response.statusCode()
         if (status in SUCCESS) return Delivery.Delivered
         // Discord gives the wait in seconds.

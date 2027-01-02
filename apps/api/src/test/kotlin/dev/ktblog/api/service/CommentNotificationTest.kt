@@ -159,15 +159,31 @@ class CommentNotificationTest(
     }
 
     @Test
-    fun `a call that Discord does not answer is given up after 5 seconds`() {
+    fun `a call that Discord does not answer is given up after 5 seconds, and the URL is not logged`(
+        output: CapturedOutput,
+    ) {
         discord.delayMillis = 8_000
         posted(newUser("Ada"))
-        val started = System.nanoTime()
 
-        consumer.deliverDue()
+        val seconds = secondsToDeliver()
 
-        assertThat((System.nanoTime() - started) / 1e9).isBetween(4.5, 7.5)
+        assertThat(seconds).isBetween(4.5, 7.5)
         assertThat(events()).isEqualTo(1)
+        assertThat(output).contains("HttpTimeoutException")
+        assertNoSecret(output)
+    }
+
+    @Test
+    fun `an answer whose body never ends is not waited for`() {
+        discord.status = 429
+        discord.retryAfter = "600"
+        discord.bodyStallMillis = 12_000
+        posted(newUser("Ada"))
+
+        val seconds = secondsToDeliver()
+
+        assertThat(seconds).isLessThan(4.0)
+        assertThat(secondsUntilDue()).isCloseTo(600.0, within(15.0))
     }
 
     @ParameterizedTest
@@ -182,17 +198,6 @@ class CommentNotificationTest(
         consumer.deliverDue()
 
         assertThat(discord.messages).hasSize(1)
-        assertNoSecret(output)
-    }
-
-    @Test
-    fun `the webhook URL stays out of spans and logs when Discord cannot be reached`(output: CapturedOutput) {
-        discord.delayMillis = 8_000
-        posted(newUser("Ada"))
-
-        consumer.deliverDue()
-
-        assertThat(output).contains("HttpTimeoutException")
         assertNoSecret(output)
     }
 
@@ -243,6 +248,12 @@ class CommentNotificationTest(
                 .single(),
     )
 
+    private fun secondsToDeliver(): Double {
+        val started = System.nanoTime()
+        consumer.deliverDue()
+        return (System.nanoTime() - started) / 1e9
+    }
+
     private fun events() = jdbc.sql("SELECT count(*) FROM outbox_events").query(Int::class.java).single()
 
     private fun secondsUntilDue() =
@@ -267,6 +278,9 @@ class CommentNotificationTest(
 
         @Volatile var delayMillis = 0L
 
+        /** How long the body stays unfinished after the headers have gone out. */
+        @Volatile var bodyStallMillis = 0L
+
         private val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
         val url get() = "http://localhost:${server.address.port}/api/webhooks/1/$SECRET"
 
@@ -280,7 +294,14 @@ class CommentNotificationTest(
                 }
                 Thread.sleep(delayMillis)
                 retryAfter?.let { exchange.responseHeaders.add("Retry-After", it) }
-                exchange.sendResponseHeaders(status, -1)
+                if (bodyStallMillis == 0L) {
+                    exchange.sendResponseHeaders(status, -1)
+                } else {
+                    // Length 0 announces a body of unknown length.
+                    exchange.sendResponseHeaders(status, 0)
+                    exchange.responseBody.flush()
+                    Thread.sleep(bodyStallMillis)
+                }
                 exchange.close()
             }
             server.executor = Executors.newCachedThreadPool { Thread(it).apply { isDaemon = true } }
@@ -292,6 +313,7 @@ class CommentNotificationTest(
             status = 204
             retryAfter = null
             delayMillis = 0
+            bodyStallMillis = 0
         }
     }
 
