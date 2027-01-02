@@ -1,26 +1,68 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { use, useState, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+const mutation = vi.hoisted(() => vi.fn());
+const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
+vi.mock("@/lib/api/mutation", () => ({ apiMutation: mutation }));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
 import { CommentActions } from "./comment-actions";
 
-const actions = () =>
+const actions = (props: object = {}) =>
   render(
     <CommentActions
       slug="outbox"
       commentId={7}
       commenterName="Grace"
       name="Ada"
-    />,
+      mine={false}
+      source={null}
+      canReply
+      canDelete={false}
+      {...props}
+    >
+      <p>Rendered text</p>
+    </CommentActions>,
   );
+// Like the real `router.refresh()`, React shows nothing of it until the new
+// page has arrived.
+function slowRefresh(comment: (text: string) => ReactNode) {
+  const page = Promise.withResolvers<string>();
+  let show: (next: Promise<string>) => void;
+  function Page() {
+    const [shown, setShown] = useState<Promise<string> | string>("Old text");
+    show = setShown;
+    return comment(typeof shown === "string" ? shown : use(shown));
+  }
+  router.refresh.mockImplementation(() => show(page.promise));
+  return {
+    Page,
+    arrive: (text: string) => act(async () => page.resolve(text)),
+  };
+}
+const own = { mine: true, source: "Old **text**", canDelete: true };
+const button = (name: string) =>
+  screen.getByRole<HTMLButtonElement>("button", { name });
+const dialog = () => screen.queryByRole("alertdialog");
+const problem = (status: number, extra: object = {}) =>
+  Response.json(
+    { title: "Problem", status, detail: "No.", ...extra },
+    { status, headers: { "content-type": "application/problem+json" } },
+  );
+const noContent = () => new Response(null, { status: 204 });
 
 const reply = () => screen.getByRole("button", { name: "Reply to Grace" });
 const box = () => screen.queryByRole<HTMLTextAreaElement>("textbox");
 
 describe("CommentActions", () => {
-  beforeEach(() => sessionStorage.clear());
+  beforeEach(() => {
+    sessionStorage.clear();
+    mutation.mockReset();
+    router.push.mockReset();
+    router.refresh.mockReset();
+  });
 
   it("opens a reply box under the comment, ready to type", async () => {
     actions();
@@ -87,5 +129,237 @@ describe("CommentActions", () => {
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
     expect(document.activeElement).toBe(reply());
+  });
+});
+
+describe("editing a comment", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    mutation.mockReset();
+    router.push.mockReset();
+    router.refresh.mockReset();
+  });
+
+  const open = () => userEvent.click(button("Edit"));
+
+  it("puts a box with the written Markdown in place of the text", async () => {
+    actions(own);
+
+    await open();
+
+    expect(
+      screen.getByRole<HTMLTextAreaElement>("textbox", {
+        name: "Edit your comment",
+      }),
+    ).toBe(document.activeElement);
+    expect(box()!.value).toBe("Old **text**");
+    expect(screen.queryByText("Rendered text")).toBeNull();
+    expect(screen.queryByText(/Commenting publicly/)).toBeNull();
+  });
+
+  it("saves the new text and shows the refreshed comment", async () => {
+    mutation.mockResolvedValue(noContent());
+    actions(own);
+    await open();
+    await userEvent.clear(box()!);
+    await userEvent.type(box()!, "New text");
+
+    await userEvent.click(button("Save"));
+
+    expect(mutation).toHaveBeenCalledExactlyOnceWith("/api/comments/7", {
+      method: "PUT",
+      body: { body: "New text" },
+    });
+    expect(router.refresh).toHaveBeenCalledOnce();
+    expect(box()).toBeNull();
+    expect(screen.getByText("Rendered text")).toBeTruthy();
+    expect(document.activeElement).toBe(button("Edit"));
+    expect(sessionStorage.length).toBe(0);
+  });
+
+  it("keeps the box until the new text has arrived", async () => {
+    mutation.mockResolvedValue(noContent());
+    const { Page, arrive } = slowRefresh((text) => (
+      <CommentActions
+        slug="outbox"
+        commentId={7}
+        commenterName="Grace"
+        name="Ada"
+        canReply
+        {...own}
+      >
+        <p>{text}</p>
+      </CommentActions>
+    ));
+    render(<Page />);
+    await open();
+
+    await userEvent.click(button("Save"));
+
+    expect(button("Saving…").disabled).toBe(true);
+    expect(screen.queryByText("Old text")).toBeNull();
+
+    await arrive("New text");
+
+    expect(screen.getByText("New text")).toBeTruthy();
+    expect(box()).toBeNull();
+  });
+
+  it("goes back to the text as it was with Cancel", async () => {
+    actions(own);
+    await open();
+    await userEvent.type(box()!, " and more");
+
+    await userEvent.click(button("Cancel"));
+
+    expect(screen.getByText("Rendered text")).toBeTruthy();
+    expect(document.activeElement).toBe(button("Edit"));
+    expect(sessionStorage.length).toBe(0);
+    expect(mutation).not.toHaveBeenCalled();
+  });
+
+  it("opens again on an unsaved change, which a reply does not share", async () => {
+    const first = actions(own);
+    await open();
+    await userEvent.type(box()!, "!");
+    first.unmount();
+
+    actions(own);
+
+    expect(screen.getAllByRole("textbox")).toHaveLength(1);
+    expect(box()!.value).toBe("Old **text**!");
+  });
+
+  it.each([
+    [
+      problem(429, { code: "rate_limited", retryAfterSeconds: 12 }),
+      "This comment was edited a moment ago. You can save again in 12 seconds. Your text is kept.",
+    ],
+    [
+      problem(429, { code: "rate_limited", retryAfterSeconds: 1 }),
+      "This comment was edited a moment ago. You can save again in 1 second. Your text is kept.",
+    ],
+    [
+      problem(404, { code: "comment_not_found" }),
+      "This comment has been deleted. Your text is kept.",
+    ],
+    [
+      problem(500),
+      "Could not save your change. Your text is still here, please try again.",
+    ],
+  ])("keeps the text with a message (%#)", async (answer, message) => {
+    mutation.mockResolvedValue(answer);
+    actions(own);
+    await open();
+
+    await userEvent.click(button("Save"));
+
+    expect((await screen.findByRole("alert")).textContent).toBe(message);
+    expect(box()!.value).toBe("Old **text**");
+    expect(router.refresh).not.toHaveBeenCalled();
+  });
+
+  it("sends a reader whose session has ended to sign-in and back", async () => {
+    mutation.mockResolvedValue(problem(401));
+    actions(own);
+    await open();
+
+    await userEvent.click(button("Save"));
+
+    expect(router.push).toHaveBeenCalledWith(
+      "/login?next=%2Fposts%2Foutbox%3Fthrough%3D7%23comment-7",
+    );
+  });
+});
+
+describe("deleting a comment", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    mutation.mockReset();
+    router.push.mockReset();
+    router.refresh.mockReset();
+  });
+
+  const ask = () => userEvent.click(button("Delete"));
+  const confirm = () =>
+    userEvent.click(within(dialog()!).getByRole("button", { name: "Delete" }));
+
+  it.each([
+    [own, "The text is removed for good."],
+    [{ canDelete: true }, "The comment by Grace is removed for good."],
+  ])("asks first (%#)", async (props, text) => {
+    actions(props);
+
+    await ask();
+
+    expect(within(dialog()!).getByText("Delete this comment?")).toBeTruthy();
+    expect(within(dialog()!).getByText(text)).toBeTruthy();
+    await userEvent.click(button("Cancel"));
+    expect(dialog()).toBeNull();
+    expect(mutation).not.toHaveBeenCalled();
+  });
+
+  it("deletes once confirmed, and stays open until that is done", async () => {
+    const answer = Promise.withResolvers<Response>();
+    mutation.mockReturnValue(answer.promise);
+    actions(own);
+
+    await ask();
+    await confirm();
+
+    expect(mutation).toHaveBeenCalledExactlyOnceWith("/api/comments/7", {
+      method: "DELETE",
+    });
+    expect(button("Deleting…").disabled).toBe(true);
+    expect(button("Cancel").disabled).toBe(true);
+    await userEvent.keyboard("{Escape}");
+    expect(dialog()).toBeTruthy();
+
+    await act(async () => answer.resolve(noContent()));
+
+    expect(dialog()).toBeNull();
+    expect(router.refresh).toHaveBeenCalledOnce();
+  });
+
+  it("is content when the comment is gone already", async () => {
+    mutation.mockResolvedValue(problem(404, { code: "comment_not_found" }));
+    actions(own);
+
+    await ask();
+    await confirm();
+
+    expect(dialog()).toBeNull();
+    expect(router.refresh).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["the API refuses", () => Promise.resolve(problem(500))],
+    ["the request fails", () => Promise.reject(new TypeError("down"))],
+  ])("says so in the dialog when %s", async (_, answer) => {
+    mutation.mockImplementation(answer);
+    actions(own);
+
+    await ask();
+    await confirm();
+
+    expect(within(dialog()!).getByRole("alert").textContent).toBe(
+      "Could not delete the comment. Please try again.",
+    );
+    expect(router.refresh).not.toHaveBeenCalled();
+    await userEvent.click(button("Cancel"));
+    await ask();
+    expect(within(dialog()!).queryByRole("alert")).toBeNull();
+  });
+
+  it("sends a reader whose session has ended to sign-in and back", async () => {
+    mutation.mockResolvedValue(problem(401));
+    actions(own);
+
+    await ask();
+    await confirm();
+
+    expect(router.push).toHaveBeenCalledWith(
+      "/login?next=%2Fposts%2Foutbox%3Fthrough%3D7%23comment-7",
+    );
   });
 });

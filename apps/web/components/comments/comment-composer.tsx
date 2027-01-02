@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import {
+  useEffect,
+  useEffectEvent,
   useId,
   useState,
   useTransition,
@@ -21,6 +23,25 @@ const MAX_LENGTH = 2000;
 const COUNT_FROM = 1800;
 const SEND_FAILED =
   "Could not send your comment. Your text is still here, please try again.";
+const SAVE_FAILED =
+  "Could not save your change. Your text is still here, please try again.";
+
+async function editFailureMessage(response: Response): Promise<string> {
+  try {
+    const problem: Problem = await response.json();
+    if (problem.code === "rate_limited" && problem.retryAfterSeconds != null) {
+      // Edits are seconds apart, which `waitText` would round up to a minute.
+      const seconds = problem.retryAfterSeconds;
+      return `This comment was edited a moment ago. You can save again in ${seconds} second${seconds === 1 ? "" : "s"}. Your text is kept.`;
+    }
+    if (problem.code === "comment_not_found") {
+      return "This comment has been deleted. Your text is kept.";
+    }
+  } catch {
+    // Not an answer of the API; the general message covers it.
+  }
+  return SAVE_FAILED;
+}
 
 async function failureMessage(response: Response): Promise<string> {
   try {
@@ -37,32 +58,93 @@ async function failureMessage(response: Response): Promise<string> {
   return SEND_FAILED;
 }
 
-/** Writes a new comment, or with `replyToId` a reply to that comment. */
+/**
+ * Writes a new comment, with `replyToId` a reply to that comment, or with
+ * `editing` a new text for a comment.
+ */
 export function CommentComposer({
   slug,
   name,
   replyToId,
+  editing,
   textRef,
   onCancel,
+  onSaved,
 }: {
   slug: string;
   name: string | null;
   replyToId?: number;
+  editing?: { commentId: number; source: string };
   textRef?: Ref<HTMLTextAreaElement>;
   onCancel?: () => void;
+  /** Called once the saved text of an edit is on the page. */
+  onSaved?: () => void;
 }) {
   const router = useRouter();
   const textId = useId();
-  const [draft, setDraft] = useCommentDraft(slug, replyToId);
+  const [draft, setDraft] = useCommentDraft(
+    slug,
+    editing ? `edit-${editing.commentId}` : replyToId,
+  );
   const [pending, startTransition] = useTransition();
   const [failure, setFailure] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
   const reply = replyToId !== undefined;
-  const text = draft ?? "";
+  const text = draft ?? editing?.source ?? "";
+  const label = editing
+    ? "Edit your comment"
+    : reply
+      ? "Your reply"
+      : "Your comment";
+  const verb = editing ? "Save" : reply ? "Reply" : "Comment";
 
-  // Where sign-in comes back to: far enough down the list to show the reply box.
-  const returnPath = reply
-    ? `/posts/${slug}?through=${replyToId}#comment-${replyToId}`
-    : `/posts/${slug}#comments`;
+  // `saved` is set together with the refresh, so the box stays until the new
+  // text can take its place.
+  const finishEdit = useEffectEvent(() => onSaved?.());
+  useEffect(() => {
+    if (saved) finishEdit();
+  }, [saved]);
+
+  // Where sign-in comes back to: far enough down the list to show this box.
+  const target = editing?.commentId ?? replyToId;
+  const returnPath =
+    target === undefined
+      ? `/posts/${slug}#comments`
+      : `/posts/${slug}?through=${target}#comment-${target}`;
+
+  async function post() {
+    const response = await apiMutation(
+      `/api/posts/${encodeURIComponent(slug)}/comments`,
+      { method: "POST", body: { body: text, replyToId } },
+    );
+    if (response.status === 401) {
+      router.push(`/login?next=${encodeURIComponent(returnPath)}`);
+    } else if (response.ok) {
+      const { id }: components["schemas"]["CreatedCommentResponse"] =
+        await response.json();
+      setDraft(null);
+      router.push(`/posts/${slug}?through=${id}#comment-${id}`);
+    } else {
+      setFailure(await failureMessage(response));
+    }
+  }
+
+  async function save(commentId: number) {
+    const response = await apiMutation(`/api/comments/${commentId}`, {
+      method: "PUT",
+      body: { body: text },
+    });
+    if (response.status === 401) {
+      router.push(`/login?next=${encodeURIComponent(returnPath)}`);
+    } else if (response.ok) {
+      startTransition(() => {
+        setSaved(true);
+        router.refresh();
+      });
+    } else {
+      setFailure(await editFailureMessage(response));
+    }
+  }
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -70,22 +152,9 @@ export function CommentComposer({
     setFailure(null);
     startTransition(async () => {
       try {
-        const response = await apiMutation(
-          `/api/posts/${encodeURIComponent(slug)}/comments`,
-          { method: "POST", body: { body: text, replyToId } },
-        );
-        if (response.status === 401) {
-          router.push(`/login?next=${encodeURIComponent(returnPath)}`);
-        } else if (response.ok) {
-          const { id }: components["schemas"]["CreatedCommentResponse"] =
-            await response.json();
-          setDraft(null);
-          router.push(`/posts/${slug}?through=${id}#comment-${id}`);
-        } else {
-          setFailure(await failureMessage(response));
-        }
+        await (editing ? save(editing.commentId) : post());
       } catch {
-        setFailure(SEND_FAILED);
+        setFailure(editing ? SAVE_FAILED : SEND_FAILED);
       }
     });
   }
@@ -93,7 +162,7 @@ export function CommentComposer({
   return (
     <form onSubmit={submit} className="space-y-2">
       <label htmlFor={textId} className="sr-only">
-        {reply ? "Your reply" : "Your comment"}
+        {label}
       </label>
       <Textarea
         id={textId}
@@ -114,7 +183,7 @@ export function CommentComposer({
       ) : null}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <p className="text-muted-foreground mr-auto text-xs">
-          {name ? (
+          {name && !editing ? (
             <>
               Commenting publicly as{" "}
               <strong className="text-foreground">{name}</strong> ·{" "}
@@ -137,7 +206,7 @@ export function CommentComposer({
           </Button>
         ) : null}
         <Button type="submit" size="sm" disabled={pending || !text.trim()}>
-          {pending ? "Sending…" : reply ? "Reply" : "Comment"}
+          {pending ? (editing ? "Saving…" : "Sending…") : verb}
         </Button>
       </div>
     </form>

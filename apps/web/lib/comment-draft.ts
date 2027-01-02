@@ -8,12 +8,16 @@ function subscribe(listener: () => void) {
 }
 
 /**
- * The unsent text of one comment box, kept in the browser tab so that a reload
+ * The unsent text of one comment box (a new comment, the reply to a comment, or
+ * the edit of one), kept in the browser tab so that a reload
  * or a new sign-in does not lose it. A null draft was never started or has been
  * posted or discarded; on the server it always reads as null.
  */
-export function useCommentDraft(slug: string, replyToId?: number) {
-  const key = `comment-draft:${slug}:${replyToId ?? "new"}`;
+export function useCommentDraft(
+  slug: string,
+  box: number | "new" | `edit-${number}` = "new",
+) {
+  const key = `comment-draft:${slug}:${box}`;
   const draft = useSyncExternalStore(
     subscribe,
     () => sessionStorage.getItem(key),
