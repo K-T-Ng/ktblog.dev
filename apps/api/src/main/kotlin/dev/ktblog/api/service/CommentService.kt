@@ -23,7 +23,7 @@ class CommentService(
     private val postRepository: PostRepository,
     private val commentRepository: CommentRepository,
     private val commenters: Commenters,
-    private val adminAllowlist: AdminAllowlist,
+    private val commenterDescriptions: CommenterDescriptions,
     private val outbox: Outbox,
     private val observationRegistry: ObservationRegistry,
 ) {
@@ -175,10 +175,11 @@ class CommentService(
         comments: List<Comment>,
         viewer: SignedInUser?,
     ): List<CommentThread> {
+        val described = commenterDescriptions.describe(comments.mapNotNull { it.user }, viewer)
         val byId = comments.associateBy { it.id }
         val replies = comments.filter { it.threadId != null }.groupBy { it.threadId }
 
-        fun response(comment: Comment) = response(comment, comment.replyToId?.let(byId::get), viewer)
+        fun response(comment: Comment) = response(comment, comment.replyToId?.let(byId::get), viewer, described)
         // A deleted reply is not shown, and a deleted top-level comment only holds the place above replies.
         return comments
             .filter { it.threadId == null }
@@ -196,15 +197,13 @@ class CommentService(
         comment: Comment,
         answered: Comment?,
         viewer: SignedInUser?,
+        described: Map<Long, Commenter>,
     ): CommentResponse {
         val user = comment.user.takeIf { comment.deletedAt == null }
         return CommentResponse(
             id = checkNotNull(comment.id),
             body = comment.body,
-            commenter =
-                user?.let {
-                    Commenter(it.displayName, it.avatarUrl, adminAllowlist.isAdmin(it.provider, it.providerUserId))
-                },
+            commenter = user?.let { described.getValue(checkNotNull(it.id)) },
             createdAt = checkNotNull(comment.createdAt),
             editedAt = comment.editedAt.takeIf { comment.deletedAt == null },
             // Only a reply to a reply says whom it answers, and not once that comment is deleted.

@@ -654,6 +654,9 @@ export interface components {
             displayName: string;
             avatarUrl?: string | null;
             admin: boolean;
+            /** Format: int64 */
+            userId?: number | null;
+            banned?: boolean | null;
         };
         HealthResponse: {
             /** @enum {string} */

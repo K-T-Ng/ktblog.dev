@@ -1510,6 +1510,15 @@ components:
           - "null"
         admin:
           type: boolean
+        userId:
+          type:
+          - integer
+          - "null"
+          format: int64
+        banned:
+          type:
+          - boolean
+          - "null"
       required:
       - admin
       - displayName
