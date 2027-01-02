@@ -26,6 +26,7 @@ class CommentService(
     private val commentRepository: CommentRepository,
     private val userRepository: UserRepository,
     private val adminAllowlist: AdminAllowlist,
+    private val outbox: Outbox,
     private val observationRegistry: ObservationRegistry,
 ) {
     /**
@@ -93,6 +94,7 @@ class CommentService(
             )
         val id = checkNotNull(comment.id)
         observationRegistry.currentObservation?.highCardinalityKeyValue("comment.id", id.toString())
+        announce(COMMENT_CREATED, id, user)
         return id
     }
 
@@ -110,6 +112,7 @@ class CommentService(
         checkEditInterval(id, user)
         // The admin may have deleted it since it was read.
         if (commentRepository.rewrite(id, body) == 0) throw CommentNotFoundException(id)
+        announce(COMMENT_EDITED, id, user)
     }
 
     /** Removes the text of comment [id], which [user] wrote or, as the admin, may remove. */
@@ -139,6 +142,15 @@ class CommentService(
             .findByIdAndDeletedAtIsNull(id)
             ?.takeIf { postRepository.existsByItemIdAndVisibleTrue(it.itemId) }
             ?: throw CommentNotFoundException(id)
+    }
+
+    /** The owner is not told about what the admin writes. */
+    private fun announce(
+        type: String,
+        id: Long,
+        user: SignedInUser,
+    ) {
+        if (!user.admin) outbox.append(type, CommentEvent(id))
     }
 
     private fun checkRateLimit(user: SignedInUser) {

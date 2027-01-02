@@ -46,6 +46,8 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?}
       ADMIN_GITHUB_USER_IDS: ${ADMIN_GITHUB_USER_IDS:?}
+      DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:?}
+      SITE_URL: ${SITE_URL:?}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
     # The JRE image has no curl or wget; bash's /dev/tcp sends the request; the response must report status UP (HTTP 200 alone also answers when the database is down).
     healthcheck:
