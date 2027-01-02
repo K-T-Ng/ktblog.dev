@@ -11,6 +11,7 @@ enum class ProblemCode(
     BAN_NOT_FOUND("ban_not_found"),
     BAN_TARGET_NOT_FOUND("ban_target_not_found"),
     COMMENT_NOT_FOUND("comment_not_found"),
+    COMMENTS_PAUSED("comments_paused"),
     EDIT_LOCK_HELD("edit_lock_held"),
     EDIT_LOCK_LOST("edit_lock_lost"),
     ITEM_NOT_FOUND("item_not_found"),

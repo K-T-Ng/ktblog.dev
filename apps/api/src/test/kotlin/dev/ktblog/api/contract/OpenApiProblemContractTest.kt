@@ -52,6 +52,7 @@ class OpenApiProblemContractTest(
                 "ban_not_found",
                 "ban_target_not_found",
                 "comment_not_found",
+                "comments_paused",
                 "edit_lock_held",
                 "edit_lock_lost",
                 "item_not_found",

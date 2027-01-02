@@ -100,6 +100,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/comment-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getCommentSettings"];
+        put: operations["updateCommentSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/about/draft": {
         parameters: {
             query?: never;
@@ -388,6 +404,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listAdminComments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/about": {
         parameters: {
             query?: never;
@@ -492,6 +524,9 @@ export interface components {
             /** Format: date-time */
             expiresAt: string;
         };
+        UpdateCommentSettingsRequest: {
+            paused: boolean;
+        };
         AboutStackGroup: {
             name: string;
             items: string[];
@@ -592,7 +627,7 @@ export interface components {
             commentCount: number;
             liked: boolean;
             /** @enum {string} */
-            commenting: "allowed" | "sign_in_required" | "banned";
+            commenting: "allowed" | "sign_in_required" | "paused" | "banned";
         };
         CommentResponse: {
             /** Format: int64 */
@@ -716,6 +751,46 @@ export interface components {
             /** Format: date-time */
             changedAt: string;
         };
+        AdminCommentPage: {
+            items: components["schemas"]["AdminCommentResponse"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalItems: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
+        AdminCommentPost: {
+            slug: string;
+            title: string;
+            visible: boolean;
+        };
+        AdminCommentResponse: {
+            /** Format: int64 */
+            id: number;
+            body: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            editedAt?: string | null;
+            post: components["schemas"]["AdminCommentPost"];
+            commenter: components["schemas"]["AdminCommenter"];
+        };
+        AdminCommenter: {
+            /** Format: int64 */
+            userId: number;
+            displayName: string;
+            avatarUrl?: string | null;
+            /** @enum {string} */
+            provider: "github" | "google";
+            admin: boolean;
+            banned: boolean;
+        };
+        CommentSettingsResponse: {
+            paused: boolean;
+        };
         BanPage: {
             items: components["schemas"]["BanResponse"][];
             /** Format: int32 */
@@ -763,7 +838,7 @@ export interface components {
             detail: string;
             instance?: string | null;
             /** @enum {string|null} */
-            code?: "action_not_allowed" | "admin_protected" | "ban_not_found" | "ban_target_not_found" | "comment_not_found" | "edit_lock_held" | "edit_lock_lost" | "item_not_found" | "not_commenter" | "post_not_found" | "provider_not_found" | "publish_invalid" | "rate_limited" | "revision_conflict" | "slug_taken" | "user_banned" | "user_not_found" | null;
+            code?: "action_not_allowed" | "admin_protected" | "ban_not_found" | "ban_target_not_found" | "comment_not_found" | "comments_paused" | "edit_lock_held" | "edit_lock_lost" | "item_not_found" | "not_commenter" | "post_not_found" | "provider_not_found" | "publish_invalid" | "rate_limited" | "revision_conflict" | "slug_taken" | "user_banned" | "user_not_found" | null;
             errors?: components["schemas"]["FieldError"][] | null;
             /** Format: int64 */
             retryAfterSeconds?: number | null;
@@ -1084,6 +1159,66 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Problem Details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemResponse"];
+                };
+            };
+        };
+    };
+    getCommentSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentSettingsResponse"];
+                };
+            };
+            /** @description Problem Details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemResponse"];
+                };
+            };
+        };
+    };
+    updateCommentSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCommentSettingsRequest"];
+            };
+        };
         responses: {
             /** @description No Content */
             204: {
@@ -1783,6 +1918,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminPostResponse"];
+                };
+            };
+            /** @description Problem Details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemResponse"];
+                };
+            };
+        };
+    };
+    listAdminComments: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCommentPage"];
                 };
             };
             /** @description Problem Details */
