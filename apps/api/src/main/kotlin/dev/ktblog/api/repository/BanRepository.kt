@@ -37,6 +37,17 @@ interface BanRepository : JpaRepository<Ban, Long> {
         @Param("userId") userId: Long,
     ): Boolean
 
+    /** Those of [userIds] whose identity is banned. */
+    @Query(
+        """
+        SELECT u.id FROM bans b JOIN users u USING (provider, provider_user_id) WHERE u.id IN (:userIds)
+        """,
+        nativeQuery = true,
+    )
+    fun findBannedUserIds(
+        @Param("userIds") userIds: Collection<Long>,
+    ): List<Long>
+
     @Query(
         """
         SELECT EXISTS (

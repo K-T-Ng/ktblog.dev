@@ -45,6 +45,7 @@ class CommentControllerTest(
         // Deleting an item removes its post and comments too.
         jdbc.sql("DELETE FROM content_items").update()
         jdbc.sql("DELETE FROM users WHERE provider_user_id LIKE 'comment-%'").update()
+        jdbc.sql("DELETE FROM bans WHERE provider_user_id LIKE 'comment-%'").update()
         insertPost("visible")
     }
 
@@ -62,7 +63,7 @@ class CommentControllerTest(
         assertThat(response).bodyJson().isStrictlyEqualTo(
             """
             {"threads": [{"comment": {"id": $id, "body": "First!",
-              "commenter": {"displayName": "Ada", "avatarUrl": null, "admin": false},
+              "commenter": {"displayName": "Ada", "avatarUrl": null, "admin": false, "userId": null, "banned": null},
               "createdAt": "$createdAt", "editedAt": null, "replyingTo": null, "mine": false},
               "replies": []}], "nextThrough": null}
             """,
@@ -168,9 +169,12 @@ class CommentControllerTest(
         val statistics = entityManagerFactory.unwrap(SessionFactory::class.java).statistics
         statistics.isStatisticsEnabled = true
         try {
+            val owner = newUser("Owner", admin = true, providerUserId = ADMIN_GITHUB_ID)
+
+            // The admin's list reads the most: it also says who is banned.
             fun queriesToList(): Long {
                 statistics.clear()
-                assertThat(list()).hasStatusOk()
+                assertThat(list(viewer = owner)).hasStatusOk()
                 return statistics.prepareStatementCount
             }
             val thread = insertThreads(newUser("Ada"), 1).single()
@@ -192,6 +196,37 @@ class CommentControllerTest(
         posted(newUser("Owner", admin = true, providerUserId = ADMIN_GITHUB_ID), "from the author")
 
         assertThat(list().read<Boolean>("$.threads[0].comment.commenter.admin")).isTrue()
+    }
+
+    @Test
+    fun `the admin reads who wrote each comment and whether they are banned`() {
+        val ada = newUser("Ada")
+        val bob = newUser("Bob")
+        val thread = posted(ada, "thread")
+        posted(bob, "reply", replyToId = thread)
+        ban("comment-Bob")
+
+        val response = list(viewer = newUser("Owner", admin = true, providerUserId = ADMIN_GITHUB_ID))
+
+        assertThat(response.read<Int>("$.threads[0].comment.commenter.userId")).isEqualTo(ada.userId.toInt())
+        assertThat(response.read<Boolean>("$.threads[0].comment.commenter.banned")).isFalse()
+        assertThat(response.read<Int>("$.threads[0].replies[0].commenter.userId")).isEqualTo(bob.userId.toInt())
+        assertThat(response.read<Boolean>("$.threads[0].replies[0].commenter.banned")).isTrue()
+    }
+
+    @Test
+    fun `nobody but the admin reads who wrote a comment or who is banned`() {
+        val ada = newUser("Ada")
+        val thread = posted(ada, "thread")
+        posted(newUser("Bob"), "reply", replyToId = thread)
+        ban("comment-Bob")
+
+        listOf(null, ada, newUser("Eve")).forEach { viewer ->
+            val response = list(viewer = viewer)
+
+            assertThat(response.read<List<Any?>>("$.threads..commenter.userId")).containsExactly(null, null)
+            assertThat(response.read<List<Any?>>("$.threads..commenter.banned")).containsExactly(null, null)
+        }
     }
 
     @Test
@@ -491,6 +526,13 @@ class CommentControllerTest(
         val response = comment(user, body, replyToId)
         assertThat(response).hasStatus(HttpStatus.CREATED)
         return response.read("$.id")
+    }
+
+    private fun ban(providerUserId: String) {
+        jdbc
+            .sql("INSERT INTO bans (provider, provider_user_id) VALUES ('github', :id)")
+            .param("id", providerUserId)
+            .update()
     }
 
     /** Top-level comments written straight to the database, which the rate limit does not stop. */

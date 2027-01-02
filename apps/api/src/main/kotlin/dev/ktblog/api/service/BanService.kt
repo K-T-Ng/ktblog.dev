@@ -64,5 +64,7 @@ class BanService(
 
     fun isBanned(userId: Long): Boolean = banRepository.existsForUser(userId)
 
+    fun bannedAmong(userIds: Collection<Long>): Set<Long> = banRepository.findBannedUserIds(userIds).toSet()
+
     fun isCommenterBanned(commentId: Long): Boolean = banRepository.existsForCommenter(commentId)
 }
