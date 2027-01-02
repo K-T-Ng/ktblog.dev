@@ -17,7 +17,8 @@ describe("AccountPanel", () => {
   it("shows the avatar, name and provider", () => {
     render(<AccountPanel user={reader} />);
 
-    expect(screen.getByText("AL")).toBeTruthy();
+    // Hidden from screen readers, which read the name next to it.
+    expect(screen.getByText("AL").getAttribute("aria-hidden")).toBe("true");
     expect(screen.getByText("Ada Lovelace")).toBeTruthy();
     expect(screen.getByText("via GitHub")).toBeTruthy();
     expect(screen.queryByText("Admin")).toBeNull();

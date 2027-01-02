@@ -20,7 +20,9 @@ export function AccountPanel({ user }: { user: CurrentUser }) {
             {user.avatarUrl ? (
               <AvatarImage src={user.avatarUrl} alt="" />
             ) : null}
-            <AvatarFallback>{initials(user.displayName)}</AvatarFallback>
+            <AvatarFallback aria-hidden="true">
+              {initials(user.displayName)}
+            </AvatarFallback>
           </Avatar>
           <div>
             <p className="font-heading flex items-center gap-2 text-lg font-bold">
